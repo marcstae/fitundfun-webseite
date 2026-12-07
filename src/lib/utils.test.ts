@@ -46,6 +46,11 @@ test("contentDisposition: Gedankenstrich, Umlaute und Anführungszeichen sind g�
   );
 });
 
+test("contentDisposition: Word wird heruntergeladen, PDF bleibt Ansicht", () => {
+  assert.match(contentDisposition("Packliste.docx"), /^attachment; /);
+  assert.match(contentDisposition("Packliste.PDF"), /^inline; /);
+});
+
 test("formatDateRange: gleiches Jahr", () => {
   assert.equal(formatDateRange("2026-01-31", "2026-02-07"), "31. Jan – 7. Feb 2026");
 });

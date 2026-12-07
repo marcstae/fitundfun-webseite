@@ -143,8 +143,12 @@ export function documentHref(doc: Pick<DokumentRecord, "collection" | "id" | "na
   return `/api/download/${doc.collection}/${doc.id}/${slug}${extension}`;
 }
 
-/** Content-Disposition, die auch «–», „“ oder Emoji im Dokumentnamen übersteht (RFC 6266/5987). */
+/**
+ * Content-Disposition, die auch «–», „“ oder Emoji im Dokumentnamen übersteht (RFC 6266/5987).
+ * PDF öffnet als Ansicht im Browser; Word wird heruntergeladen, statt auf dem Handy nur als Vorschau zu erscheinen.
+ */
 export function contentDisposition(filename: string): string {
+  const art = filename.toLowerCase().endsWith(".pdf") ? "inline" : "attachment";
   const ascii = filename
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -153,7 +157,7 @@ export function contentDisposition(filename: string): string {
     /['()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
   );
-  return `inline; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+  return `${art}; filename="${ascii}"; filename*=UTF-8''${utf8}`;
 }
 
 

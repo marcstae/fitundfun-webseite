@@ -2,7 +2,8 @@ const pbUrl = process.env.NEXT_PUBLIC_PB_URL || "http://localhost:8090";
 
 const csp = [
   "default-src 'self'",
-  `img-src 'self' data: blob: ${pbUrl}`,
+  // icons.duckduckgo.com: Favicons der Herkunft im Cockpit (Statistik).
+  `img-src 'self' data: blob: ${pbUrl} https://icons.duckduckgo.com`,
   `media-src 'self' blob: ${pbUrl}`,
   "font-src 'self' https://fonts.gstatic.com data:",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",

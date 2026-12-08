@@ -20,9 +20,9 @@ function speichern(daten) {
   $app.save(record);
 }
 
-function abfrage(sql, felder, von) {
+function abfrage(sql, felder, zeitraum) {
   const zeilen = arrayOf(new DynamicModel(felder));
-  $app.db().newQuery(sql).bind({ von: von }).all(zeilen);
+  $app.db().newQuery(sql).bind({ von: zeitraum.von, bis: zeitraum.bis }).all(zeilen);
   return zeilen;
 }
 
@@ -36,25 +36,28 @@ const RANGLISTEN = [
   ["regionen", "region"],
 ];
 
-/** Alle Zahlen des Cockpits ab Tag «von» (YYYY-MM-DD, Schweizer Zeit) bis heute. */
-function auswerten(von) {
+/** Alle Zahlen des Cockpits vom Tag «von» bis «bis» (YYYY-MM-DD, Schweizer Zeit). */
+function auswerten(von, bis) {
+  const zeitraum = { von: von, bis: bis };
   const ergebnis = {
+    // Ältester Tag überhaupt: daraus entstehen die Saison-Knöpfe.
+    aeltester: abfrage("SELECT COALESCE(MIN(tag), '') AS tag FROM statistik", { tag: "" }, zeitraum)[0].tag,
     summen: abfrage(
       `SELECT COUNT(DISTINCT besucher) AS besucher,
               COUNT(CASE WHEN typ = 'seite' THEN 1 END) AS seitenaufrufe,
               COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads,
               COUNT(DISTINCT CASE WHEN typ = 'freischaltung' THEN besucher END) AS freischaltungen,
               COUNT(DISTINCT CASE WHEN geraet = 'handy' THEN besucher END) AS handy
-       FROM statistik WHERE tag >= {:von}`,
+       FROM statistik WHERE tag BETWEEN {:von} AND {:bis}`,
       { besucher: 0, seitenaufrufe: 0, downloads: 0, freischaltungen: 0, handy: 0 },
-      von
+      zeitraum
     )[0],
     tage: abfrage(
       `SELECT tag, COUNT(DISTINCT besucher) AS besucher,
               COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads
-       FROM statistik WHERE tag >= {:von} GROUP BY tag ORDER BY tag`,
+       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} GROUP BY tag ORDER BY tag`,
       { tag: "", besucher: 0, downloads: 0 },
-      von
+      zeitraum
     ),
     dokumente: abfrage(
       `SELECT s.sammlung, s.dokument, COALESCE(d.name, di.name, '') AS name, COALESCE(l.jahr, 0) AS jahr,
@@ -63,40 +66,44 @@ function auswerten(von) {
        LEFT JOIN dokumente d ON s.sammlung = 'dokumente' AND d.id = s.dokument
        LEFT JOIN dokumente_intern di ON s.sammlung = 'dokumente_intern' AND di.id = s.dokument
        LEFT JOIN lager l ON l.id = COALESCE(d.lager, di.lager)
-       WHERE s.typ = 'download' AND s.tag >= {:von}
+       WHERE s.typ = 'download' AND s.tag BETWEEN {:von} AND {:bis}
        GROUP BY s.sammlung, s.dokument
        ORDER BY jahr DESC, downloads DESC, name`,
       { sammlung: "", dokument: "", name: "", jahr: 0, downloads: 0, zuletzt: "" },
-      von
+      zeitraum
     ),
     seiten: abfrage(
       `SELECT pfad AS name, COUNT(*) AS anzahl FROM statistik
-       WHERE typ = 'seite' AND tag >= {:von} GROUP BY pfad ORDER BY anzahl DESC, pfad LIMIT 10`,
+       WHERE typ = 'seite' AND tag BETWEEN {:von} AND {:bis} GROUP BY pfad ORDER BY anzahl DESC, pfad LIMIT 10`,
       { name: "", anzahl: 0 },
-      von
+      zeitraum
     ),
   };
   RANGLISTEN.forEach(([schluessel, feld]) => {
     ergebnis[schluessel] = abfrage(
       `SELECT ${feld} AS name, COUNT(DISTINCT besucher) AS anzahl FROM statistik
-       WHERE tag >= {:von} AND ${feld} != '' GROUP BY ${feld} ORDER BY anzahl DESC, name LIMIT 10`,
+       WHERE tag BETWEEN {:von} AND {:bis} AND ${feld} != '' GROUP BY ${feld} ORDER BY anzahl DESC, name LIMIT 10`,
       { name: "", anzahl: 0 },
-      von
+      zeitraum
     );
   });
   return ergebnis;
 }
 
-/** Rohdaten älter als die Aufbewahrung im Cockpit löschen (leer = 30 Monate). */
+/**
+ * Ganze Saisons löschen, die älter sind als die Aufbewahrung im Cockpit: die laufende Saison und so viele
+ * abgeschlossene davor ("1", "2", "5"; leer = 2). Gleiche Regel wie aeltesteSaison in src/lib/statistik.ts.
+ */
 function aufraeumen() {
   let wert = "";
   try {
     wert = $app.findRecordsByFilter("einstellungen", "id != ''", "", 1, 0)[0].getString("statistik_aufbewahrung");
   } catch {}
   if (wert === "unbegrenzt") return;
-  const grenze = new Date();
-  grenze.setMonth(grenze.getMonth() - (parseInt(wert, 10) || 30));
-  const tag = grenze.toISOString().slice(0, 10);
+  // Läuft um 03:30 Schweizer Zeit; das UTC-Datum ist dann dasselbe.
+  const heute = new Date();
+  const laufende = heute.getUTCMonth() >= 9 ? heute.getUTCFullYear() : heute.getUTCFullYear() - 1;
+  const tag = `${laufende - (parseInt(wert, 10) || 2)}-10-01`;
   const geloescht = $app.db().newQuery("DELETE FROM statistik WHERE tag < {:tag}").bind({ tag: tag }).execute();
   console.log(`fitundfun: Statistik vor ${tag} gelöscht:`, geloescht.rowsAffected());
 }

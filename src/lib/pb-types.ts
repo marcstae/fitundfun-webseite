@@ -95,7 +95,7 @@ export interface EinstellungenRecord {
   akzentfarbe?: string;
   /** #rrggbb für dunklen Grund; leer = Standard-Signalorange. */
   akzentfarbe_dunkel?: string;
-  /** Monate, die Rohdaten der Statistik bleiben ("13", "25", "30", "unbegrenzt"); leer = 30. */
+  /** Abgeschlossene Saisons, die die Statistik behält ("1", "2", "5", "unbegrenzt"); leer = 2. */
   statistik_aufbewahrung?: string;
   created: string;
   updated: string;

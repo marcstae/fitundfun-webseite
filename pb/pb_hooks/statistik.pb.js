@@ -11,9 +11,12 @@ routerAdd("POST", "/api/statistik", (e) => {
 
 routerAdd("GET", "/api/statistik", (e) => {
   require(`${__hooks}/backup.js`).nurCockpit(e.auth);
-  const von = e.request.url.query().get("von");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(von)) throw new BadRequestError("Ungültiger Zeitraum.");
-  return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von));
+  const q = e.request.url.query();
+  const von = q.get("von");
+  const bis = q.get("bis") || "9999-12-31";
+  const tag = /^\d{4}-\d{2}-\d{2}$/;
+  if (!tag.test(von) || !tag.test(bis) || bis < von) throw new BadRequestError("Ungültiger Zeitraum.");
+  return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis));
 }, $apis.requireAuth("users"));
 
 // Nach dem täglichen Backup (03:00, Schweizer Zeit laut backup.pb.js).

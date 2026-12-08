@@ -54,9 +54,42 @@ function auswerten(von, bis) {
     )[0],
     tage: abfrage(
       `SELECT tag, COUNT(DISTINCT besucher) AS besucher,
-              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads
+              COUNT(CASE WHEN typ = 'seite' THEN 1 END) AS seitenaufrufe,
+              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads,
+              COUNT(DISTINCT CASE WHEN typ = 'freischaltung' THEN besucher END) AS freischaltungen,
+              COUNT(DISTINCT CASE WHEN geraet = 'handy' THEN besucher END) AS handy
        FROM statistik WHERE tag BETWEEN {:von} AND {:bis} GROUP BY tag ORDER BY tag`,
+      { tag: "", besucher: 0, seitenaufrufe: 0, downloads: 0, freischaltungen: 0, handy: 0 },
+      zeitraum
+    ),
+    // Alle Tage (durch die Aufbewahrung begrenzt): Saisons im Vergleich.
+    alleTage: abfrage(
+      `SELECT tag, COUNT(DISTINCT besucher) AS besucher,
+              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads
+       FROM statistik GROUP BY tag ORDER BY tag`,
       { tag: "", besucher: 0, downloads: 0 },
+      zeitraum
+    ),
+    dokumentTage: abfrage(
+      `SELECT dokument, tag, COUNT(DISTINCT besucher) AS downloads FROM statistik
+       WHERE typ = 'download' AND tag BETWEEN {:von} AND {:bis} GROUP BY dokument, tag ORDER BY tag`,
+      { dokument: "", tag: "", downloads: 0 },
+      zeitraum
+    ),
+    // Downloads je Dokument seit seiner letzten Änderung (neue Fassung, umbenannt …), unabhängig vom Zeitraum.
+    dokumentSeit: abfrage(
+      `SELECT s.dokument, COUNT(DISTINCT s.besucher) AS downloads FROM statistik s
+       LEFT JOIN dokumente d ON s.sammlung = 'dokumente' AND d.id = s.dokument
+       LEFT JOIN dokumente_intern di ON s.sammlung = 'dokumente_intern' AND di.id = s.dokument
+       WHERE s.typ = 'download' AND s.created >= COALESCE(d.updated, di.updated, '') GROUP BY s.dokument`,
+      { dokument: "", downloads: 0 },
+      zeitraum
+    ),
+    // Stunde in UTC (created); die Schweizer Stunde rechnet die Website. Ohne Umami-Import (Uhrzeit fehlt).
+    stunden: abfrage(
+      `SELECT tag, CAST(strftime('%H', created) AS INTEGER) AS stunde, COUNT(DISTINCT besucher) AS besucher
+       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND quelle = '' GROUP BY tag, stunde`,
+      { tag: "", stunde: 0, besucher: 0 },
       zeitraum
     ),
     dokumente: abfrage(

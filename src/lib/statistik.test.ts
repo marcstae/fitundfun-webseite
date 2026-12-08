@@ -9,6 +9,11 @@ import {
   istBot,
   regionName,
   aeltesteSaison,
+  anteile,
+  heatmap,
+  saisonKurven,
+  vergleichsZeitraum,
+  veraenderung,
   saisonJahr,
   saisonName,
   saisons,
@@ -146,7 +151,7 @@ test("verlauf: Lücken mit 0 füllen; über 60 Tage Wochen ab Montag", () => {
   assert.equal(lang[0].bis, "2026-10-04"); // erste, angebrochene Woche bis Sonntag
   assert.equal(lang[1].von, "2026-10-05"); // Montag
   const woche = lang.find((b) => b.von === "2027-01-04");
-  assert.deepEqual(woche, { von: "2027-01-04", bis: "2027-01-10", besucher: 5, downloads: 5 });
+  assert.deepEqual(woche, { von: "2027-01-04", bis: "2027-01-10", besucher: 5, seitenaufrufe: 0, downloads: 5, freischaltungen: 0, handy: 0 });
   assert.equal(lang.reduce((s, b) => s + b.downloads, 0), 5);
 });
 
@@ -166,4 +171,55 @@ test("standort: Land und Kanton aus den Cloudflare-Headern, unbekannt und Tor le
   assert.deepEqual(standort(h({})), { land: "", region: "" });
   assert.equal(regionName("CH-ZH"), "Zürich");
   assert.equal(regionName("DE-BY"), "Deutschland (BY)");
+});
+
+test("zeitraum: freie Auswahl (Klick auf eine Säule), nur gültig und bis heute", () => {
+  assert.deepEqual(zeitraum(undefined, "2027-01-10", "2027-01-04", "2027-01-10"), { key: "auswahl", von: "2027-01-04", bis: "2027-01-10" });
+  for (const [von, bis] of [["2027-01-10", "2027-01-04"], ["2027-01-04", "2027-01-11"], ["x", "2027-01-05"], ["2010-01-01", "2027-01-01"]]) {
+    assert.equal(zeitraum("7", "2027-01-10", von, bis).key, "7", `${von}–${bis}`);
+  }
+});
+
+test("vergleichsZeitraum: Saison mit Vorsaison bis zum gleichen Tag, sonst gleich lang davor", () => {
+  assert.deepEqual(vergleichsZeitraum({ key: "saison-2026", von: "2026-10-01", bis: "2027-01-10" }), { key: "saison-2025", von: "2025-10-01", bis: "2026-01-10", label: "Vorsaison 2025/26" });
+  assert.deepEqual(vergleichsZeitraum({ key: "saison-2024", von: "2024-10-01", bis: "2025-09-30" }), { key: "saison-2023", von: "2023-10-01", bis: "2024-09-29", label: "Vorsaison 2023/24" }, "Schaltjahr: 365 Tage ab 1.10.");
+  assert.deepEqual(vergleichsZeitraum({ key: "30", von: "2026-12-12", bis: "2027-01-10" }), { key: "vorher", von: "2026-11-12", bis: "2026-12-11", label: "30 Tage davor" });
+  assert.equal(vergleichsZeitraum({ key: "auswahl", von: "2027-01-10", bis: "2027-01-10" }).label, "Vortag");
+});
+
+test("veraenderung und anteile", () => {
+  assert.equal(veraenderung(120, 100), 20);
+  assert.equal(veraenderung(50, 100), -50);
+  assert.equal(veraenderung(5, 0), null);
+  assert.deepEqual(anteile([1, 1, 1]), [34, 33, 33]);
+  assert.equal(anteile([7, 2, 1]).reduce((a, b) => a + b), 100);
+  assert.deepEqual(anteile([0, 0]), [0, 0]);
+});
+
+test("saisonKurven: kumuliert je Saison, ausgerichtet auf den Lagerbeginn", () => {
+  const tage = [
+    { tag: "2025-12-01", besucher: 1, downloads: 2 },
+    { tag: "2026-01-10", besucher: 1, downloads: 3 },
+    { tag: "2026-12-01", besucher: 1, downloads: 4 },
+  ];
+  const kurven = saisonKurven(tage, { 2025: "2026-01-17" }, "downloads", "2026-12-05");
+  assert.deepEqual(kurven.map((k) => k.jahr), [2026, 2025]);
+  const k25 = kurven[1];
+  assert.equal(k25.amLager, true);
+  assert.deepEqual(k25.punkte.find((p) => p.tag === "2026-01-17"), { x: 0, y: 5, tag: "2026-01-17" });
+  assert.equal(k25.punkte.at(-1)?.tag, "2026-09-30");
+  assert.equal(kurven[0].amLager, false);
+  assert.deepEqual(kurven[0].punkte.at(-1), { x: 65, y: 4, tag: "2026-12-05" }, "ohne Lager: ab 1. Oktober, bis heute");
+});
+
+test("heatmap: Schweizer Stunde im Winter (+1) und Sommer (+2), Montag = 0", () => {
+  const r = heatmap([
+    { tag: "2027-01-11", stunde: 18, besucher: 3 }, // Montag 19 Uhr
+    { tag: "2027-07-12", stunde: 18, besucher: 2 }, // Montag 20 Uhr (Sommerzeit)
+    { tag: "2027-01-17", stunde: 23, besucher: 1 }, // Sonntag 0 Uhr (Schweizer Datum)
+  ]);
+  assert.equal(r[0][19], 3);
+  assert.equal(r[0][20], 2);
+  assert.equal(r[6][0], 1);
+  assert.equal(r.flat().reduce((a, b) => a + b), 6);
 });

@@ -23,6 +23,7 @@ import {
   tagesnamen,
   vergleichsZeitraum,
   veraenderung,
+  vergleichbarkeit,
   verlauf,
   ZEITRAEUME,
   zeitraum,
@@ -111,8 +112,6 @@ export default async function AdminStatistikPage({
           daten={daten}
           // Veränderung nur, wenn es für den ganzen Vergleichszeitraum Daten gibt (sonst irreführend hoch).
           vorher={aeltester && aeltester <= vergleich.von ? vorher : null}
-          // Eindeutige Besucher erst ab der Umstellung vergleichbar (vorher nur pro Tag eindeutig).
-          besucherVergleichbar={!!daten.eindeutigAb && vergleich.von >= daten.eindeutigAb}
           vergleich={vergleich}
           gewaehlt={gewaehlt}
           heute={heute}
@@ -135,7 +134,6 @@ export default async function AdminStatistikPage({
 function Inhalt({
   daten,
   vorher,
-  besucherVergleichbar,
   vergleich,
   gewaehlt,
   heute,
@@ -144,7 +142,6 @@ function Inhalt({
 }: {
   daten: Auswertung;
   vorher: Auswertung | null;
-  besucherVergleichbar: boolean;
   vergleich: Zeitraum & { label: string };
   gewaehlt: Zeitraum;
   heute: string;
@@ -162,18 +159,11 @@ function Inhalt({
     alleLager.find((l) => l.status === "veroeffentlicht") ??
     null;
 
-  // Langzeit: Besucher je Tag bzw. Woche, die Vorperiode auf denselben Positionen (graue Linie). Pro Tag
-  // immer vergleichbar (Personen pro Tag, vor und nach der Umstellung); pro Woche erst, wenn auch die
-  // Vorperiode danach liegt: Vorher zählte eine Person an drei Tagen einer Woche dreifach.
+  // Langzeit: Besucher je Tag bzw. Woche, die Vorperiode auf denselben Positionen (graue Linie), soweit
+  // vergleichbar (Umstellung aufs Saison-Salz, siehe vergleichbarkeit).
+  const v = vergleichbarkeit(daten.eindeutigAb, gewaehlt, vergleich, proWoche, !!vorher);
   const jetzt = langzeit(daten, gewaehlt.von, gewaehlt.bis);
-  const davor = vorher && (!proWoche || besucherVergleichbar) ? langzeit(vorher, vergleich.von, vergleich.bis) : [];
-  const ab = daten.eindeutigAb;
-  const gemischt = proWoche && !!ab && gewaehlt.von < ab;
-  const ohneVergleich = proWoche && !!ab && !!vorher && !besucherVergleichbar;
-  const umstellung =
-    gemischt || ohneVergleich
-      ? ` Bis ${mitJahr(ab)} zählte dieselbe Person an jedem Tag neu${gemischt ? ", die Wochen davor sind darum höher" : ""}${ohneVergleich ? "; darum noch ohne Vergleich" : ""}.`
-      : "";
+  const davor = vorher && v.linie ? langzeit(vorher, vergleich.von, vergleich.bis) : [];
   const punkte = jetzt.map((p, i) => ({
     zeitraum: zeitraumText(p),
     datum: kurzDatum(p.von),
@@ -200,7 +190,7 @@ function Inhalt({
     <>
       {/* Status zuerst (umgekehrte Pyramide): Zahl, Veränderung, Mini-Verlauf. Zählweise unten in «So wird gezählt». */}
       <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Kachel titel="Besucher" wert={summen.besucher} reihe={jetzt.map((p) => p.besucher)} vorher={besucherVergleichbar ? vorher?.summen.besucher : undefined} vergleich={vergleich.label} />
+        <Kachel titel="Besucher" wert={summen.besucher} reihe={jetzt.map((p) => p.besucher)} vorher={v.besucher ? vorher?.summen.besucher : undefined} vergleich={vergleich.label} />
         <Kachel titel="Seitenaufrufe" wert={summen.seitenaufrufe} reihe={balken.map((b) => b.seitenaufrufe)} vorher={vorher?.summen.seitenaufrufe} vergleich={vergleich.label} />
         <Kachel titel="Downloads" wert={summen.downloads} reihe={balken.map((b) => b.downloads)} vorher={vorher?.summen.downloads} vergleich={vergleich.label} />
         <Kachel titel="Freischaltungen" wert={summen.freischaltungen} reihe={balken.map((b) => b.freischaltungen)} vorher={vorher?.summen.freischaltungen} vergleich={vergleich.label} />
@@ -215,7 +205,7 @@ function Inhalt({
         <Kasten titel="Letzte 48 Stunden" text="Besucher pro Stunde, Schweizer Zeit. Gilt immer, egal welcher Zeitraum gewählt ist.">
           <StundenDiagramm stunden={stunden} beschriftung={tagesnamen(stunden)} />
         </Kasten>
-        <Kasten titel={`Besucher pro ${proWoche ? "Woche" : "Tag"}`} text={`${davor.length ? `Im gewählten Zeitraum; grau zum Vergleich ${vergleich.label}.` : "Im gewählten Zeitraum."}${umstellung}`}>
+        <Kasten titel={`Besucher pro ${proWoche ? "Woche" : "Tag"}`} text={`${davor.length ? `Im gewählten Zeitraum; grau zum Vergleich ${vergleich.label}.` : "Im gewählten Zeitraum."}${v.hinweis}`}>
           <LangzeitDiagramm punkte={punkte} titelAktuell={titelAktuell} titelVorher={davor.length ? vergleich.label : null} />
           <Tabelle punkte={punkte} proWoche={proWoche} titelVorher={davor.length ? vergleich.label : null} />
         </Kasten>

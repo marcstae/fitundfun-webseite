@@ -17,6 +17,7 @@ import {
   heatmap,
   saisonKurven,
   vergleichsZeitraum,
+  vergleichbarkeit,
   veraenderung,
   saisonJahr,
   saisonName,
@@ -186,6 +187,33 @@ test("vergleichsZeitraum: Saison mit Vorsaison bis zum gleichen Tag, sonst gleic
   assert.deepEqual(vergleichsZeitraum({ key: "saison-2024", von: "2024-10-01", bis: "2025-09-30" }), { key: "saison-2023", von: "2023-10-01", bis: "2024-09-29", label: "Vorsaison 2023/24" }, "Schaltjahr: 365 Tage ab 1.10.");
   assert.deepEqual(vergleichsZeitraum({ key: "30", von: "2026-12-12", bis: "2027-01-10" }), { key: "vorher", von: "2026-11-12", bis: "2026-12-11", label: "30 Tage davor" });
   assert.equal(vergleichsZeitraum({ key: "1", von: "2027-01-10", bis: "2027-01-10" }).label, "Vortag");
+});
+
+test("vergleichbarkeit: Besucher pro Woche erst nach der Umstellung aufs Saison-Salz vergleichen, pro Tag immer", () => {
+  const ab = "2026-01-01";
+  const mitte = zeitraum("saison-2025", "2026-12-08");
+  // Umstellung mitten in der Saison: pro Woche ohne Vergleich (Kachel und Linie), mit Erklärung.
+  assert.deepEqual(vergleichbarkeit(ab, mitte, vergleichsZeitraum(mitte), true, true), {
+    besucher: false,
+    linie: false,
+    hinweis: " Bis 1. Jan. 2026 zählte dieselbe Person an jedem Tag neu, die Wochen davor sind darum höher; darum noch ohne Vergleich.",
+  });
+  // Saison ganz nach der Umstellung, Vorsaison nicht: nur «ohne Vergleich».
+  const danach = zeitraum("saison-2026", "2026-12-08");
+  assert.deepEqual(vergleichbarkeit(ab, danach, vergleichsZeitraum(danach), true, true), {
+    besucher: false,
+    linie: false,
+    hinweis: " Bis 1. Jan. 2026 zählte dieselbe Person an jedem Tag neu; darum noch ohne Vergleich.",
+  });
+  // Pro Tag über die Umstellung hinweg: Linie bleibt (Personen pro Tag), die Summe in der Kachel nicht.
+  const tage = zeitraum("30", "2026-01-10");
+  assert.deepEqual(vergleichbarkeit(ab, tage, vergleichsZeitraum(tage), false, true), { besucher: false, linie: true, hinweis: "" });
+  // Beide Perioden nach der Umstellung: alles vergleichbar.
+  const spaeter = zeitraum("saison-2027", "2028-03-01");
+  assert.deepEqual(vergleichbarkeit(ab, spaeter, vergleichsZeitraum(spaeter), true, true), { besucher: true, linie: true, hinweis: "" });
+  // Ohne Daten der Vorperiode keine Linie; ohne Umstellungsdatum nie ein Besucher-Vergleich.
+  assert.equal(vergleichbarkeit(ab, spaeter, vergleichsZeitraum(spaeter), true, false).linie, false);
+  assert.deepEqual(vergleichbarkeit("", mitte, vergleichsZeitraum(mitte), true, true), { besucher: false, linie: false, hinweis: "" });
 });
 
 test("veraenderung und anteile", () => {

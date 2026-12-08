@@ -47,7 +47,6 @@ flowchart TB
     direction LR
     T["cloudflared"] -->|"172.17.0.1:3843"| W["web: Next.js 16<br/>SSR, Server Actions"]
     T -->|"172.17.0.1:8090"| P["pb: PocketBase 0.42<br/>API, Auth, Dateien"]
-    T --> M["Umami<br/>zum Vergleich, wird abgelöst"]
     W -->|"intern pb:8090"| P
     P --- D[("pb_data und Backups<br/>SQLite, Uploads, Zip täglich")]
   end
@@ -86,8 +85,8 @@ sequenceDiagram
 | Schema als Code | Über 30 PocketBase-Migrationen in JavaScript, nur angehängt, nie geändert; darunter die Übernahme von Jimdo. | [`pb/pb_migrations`](pb/pb_migrations) |
 | Sicherheit | Zugriffsregeln pro Sammlung, Prüfung des Lagerpassworts über einen scrypt-Hash, signiertes Cookie, Limit von 10 Fehlversuchen pro IP und 50 insgesamt pro Stunde, Sicherheits-Header inklusive CSP. | [`family-access.ts`](src/lib/family-access.ts), [`next.config.mjs`](next.config.mjs) |
 | Backup und Wiederherstellung | PocketBase sichert im laufenden Betrieb (`VACUUM INTO`, kein Stopp) täglich um 03:00 Schweizer Zeit in einen eigenen Ordner. Zeitplan, Download, Upload und Wiederherstellung im Cockpit über eigene Hooks mit der Cockpit-Regel statt eines Superusers; vorher entsteht ein Sicherheitsbackup. Eine neue `.env` gleicht der Start-Hook ab. | [`backup.pb.js`](pb/pb_hooks/backup.pb.js), [`backup-verwaltung.tsx`](src/components/admin/backup-verwaltung.tsx) |
-| Statistik | Eigene Zählung ohne Cookies und ohne IP-Adressen: Seitenaufrufe per Beacon, PDF-Downloads auf dem Server (auch direkt aus Mails geöffnete). Besucher als Hash mit Tagessalz, das nur im Speicher liegt. Bots, Link-Vorschauen und Cockpit-Besuche zählen nicht. Auswertung im Cockpit mit SQL im Hook, Aufbewahrung wählbar. | [`statistik.ts`](src/lib/statistik.ts), [`statistik.pb.js`](pb/pb_hooks/statistik.pb.js) |
-| Betrieb | Deploy nach grüner CI von Hand: bauen, Backup, starten, Cache neu aufbauen. Umami läuft zum Vergleich parallel, bis die eigene Statistik bestätigt ist. | [Betrieb](#-betrieb), [`layout.tsx`](src/app/layout.tsx) |
+| Statistik | Eigene Zählung ohne Cookies und ohne IP-Adressen: Seitenaufrufe per Beacon, PDF-Downloads auf dem Server (auch direkt aus Mails geöffnete). Besucher als Hash mit Tagessalz, das nur im Speicher liegt. Bots, Link-Vorschauen und Cockpit-Besuche zählen nicht. Auswertung im Cockpit mit SQL im Hook, Aufbewahrung wählbar. Löst Umami ab; dessen Daten ab 13.11.2026 sind übernommen. | [`statistik.ts`](src/lib/statistik.ts), [`statistik.pb.js`](pb/pb_hooks/statistik.pb.js) |
+| Betrieb | Deploy nach grüner CI von Hand: bauen, Backup, starten, Cache neu aufbauen. | [Betrieb](#-betrieb), [`layout.tsx`](src/app/layout.tsx) |
 
 ## 🧰 Betrieb
 

@@ -16,32 +16,36 @@ Gepflegt von einer Lagerleitung ohne Technikkenntnisse, betrieben auf einem Heim
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare_Tunnel-F38020?logo=cloudflare&logoColor=white)
 
-[**Live ansehen**](https://fitund.fun) · [Funktionen](#-funktionen) · [Architektur](#-architektur) · [DevOps](#-devops) · [Betrieb](#-betrieb)
+[**Live ansehen**](https://fitund.fun) · [Funktionen](#-funktionen) · [Architektur](#-architektur) · [DevOps](#-devops) · [Betrieb](#-betrieb) · [Doku](docs/betrieb.md)
 
 <img src="docs/screenshots-handy.webp" alt="Startseite, Menü und Lagerseite mit Dokumenten auf dem Handy" width="100%">
 
 </div>
 
-Die Website ersetzt eine Jimdo-Seite. Über 100 Dokumente seit 2011 hat eine Datenmigration übernommen. Rund 80 % der Aufrufe kommen vom Handy, darum ist alles mobile-first gebaut: Die Dokumente des aktuellen Lagers sind zwei Fingertipps entfernt.
+Die Website hat eine Jimdo-Seite abgelöst; über 100 Dokumente seit 2011 hat eine Datenmigration übernommen. Rund 80 % der Aufrufe kommen vom Handy, darum ist alles mobile-first: Die Dokumente des aktuellen Lagers sind zwei Fingertipps entfernt.
 
 ## ✨ Funktionen
 
 | 👨‍👩‍👧 Für Familien | 🛠️ Für die Lagerleitung (Cockpit) |
 |---|---|
-| **Dokumente zuerst:** alle PDFs des Lagers auf einer Seite, mit einem Tipp geöffnet | **Übersicht:** Entwurf und aktives Lager im Fokus, fehlende Angaben auf einen Blick |
+| **Dokumente zuerst:** alle Unterlagen des Lagers auf einer Seite, mit einem Tipp geöffnet | **Übersicht:** Entwurf und aktives Lager im Fokus, fehlende Angaben auf einen Blick |
 | **Lagerpasswort einmal pro Gerät:** schaltet geschützte Dokumente, Fotoalbum und Kontaktangaben für 400 Tage frei | **Lager-Lebenszyklus:** Entwurf → veröffentlicht → archiviert; die Datenbank erlaubt nur ein aktives Lager |
-| **Links aus Mails bleiben gültig,** auch nach einer neuen Fassung; ohne Passwort erst zur Abfrage, dann direkt zur Datei | **Dokumente:** hochladen, neue Fassung ersetzen, sortieren, Link für Mails kopieren; neue Dokumente sind standardmässig geschützt |
-| **Live-Schneehöhe** vom SLF-Messnetz und Countdown «Noch 86-mal schlafen» | **Inhalte:** Kontakte mit eigenen Gruppen und Sichtbarkeit pro Telefon und E-Mail, Lagerhaus, nützliche Links |
-| **Kontakt mit Anruf-Links** (E.164), die Pistenrettung immer sichtbar | **Design ohne Code:** Startbild, Video und zwei Akzentfarben mit WCAG-Kontrastprüfung (≥ 4.5:1) |
-| **Lagerhaus, Fotos und Video:** Route in Google Maps, Immich-Album, YouTube ohne Cookies | **Nichts geht verloren:** Backups mit Zeitplan, Download und Wiederherstellung; Rückfrage bei ungespeicherten Änderungen, auch beim Zurück-Knopf |
+| **Links aus Mails bleiben gültig,** auch nach einer neuen Fassung; ohne Passwort erst zur Abfrage, dann direkt zur Datei | **Dokumente:** hochladen, neue Fassung ersetzen, sortieren, Link für Mails kopieren; neue sind standardmässig geschützt |
+| **Live-Schneehöhe** vom SLF-Messnetz und Countdown «Noch 60-mal schlafen» | **Statistik ohne Cookies:** letzte 48 Stunden, Besucher pro Woche mit Vorsaison, Reichweite je Dokument, Herkunft und Kantone |
+| **Kontakt mit Anruf-Links,** die Pistenrettung immer sichtbar | **Inhalte und Design:** Kontakte mit Sichtbarkeit pro Angabe, Lagerhaus, Links, Startbild, Video und Akzentfarben mit Kontrastprüfung |
+| **Lagerhaus, Fotos und Video:** Route in Google Maps, Immich-Album, YouTube ohne Cookies | **Nichts geht verloren:** tägliche Backups mit Wiederherstellung im Cockpit, Rückfrage bei ungespeicherten Änderungen |
 
-<p align="center"><img src="docs/screenshot-cockpit.webp" alt="Cockpit-Übersicht mit Entwurf und aktivem Lager" width="88%"></p>
+<p align="center">
+  <img src="docs/screenshot-cockpit.webp" alt="Cockpit-Übersicht mit Entwurf und aktivem Lager" width="49%">
+  <img src="docs/screenshot-statistik.webp" alt="Statistik im Cockpit mit Kennzahlen, letzten 48 Stunden und Besuchern pro Woche (Beispieldaten)" width="49%">
+  <br><sub>Cockpit-Übersicht · Statistik (mit Beispieldaten)</sub>
+</p>
 
 ## 🧱 Architektur
 
 ```mermaid
 flowchart TB
-  U["Familien und Lagerleitung"] -->|HTTPS| CF["Cloudflare Edge<br/>TLS, Bot-Schutz"]
+  U["Familien und Lagerleitung"] -->|"HTTPS: fitund.fun, api.fitund.fun"| CF["Cloudflare Edge<br/>TLS, DNSSEC, Firewall"]
   CF ---|"Tunnel, vom Server aus aufgebaut"| H
   subgraph H["Heimserver"]
     direction LR
@@ -54,6 +58,9 @@ flowchart TB
 ```
 
 Geschütztes verlässt PocketBase nie direkt Richtung Familien: `web` prüft das Lagerpasswort-Cookie und reicht Dateien selbst durch.
+
+<details>
+<summary><b>🔐 Ablauf: Link aus der Mail, mit Lagerpasswort</b></summary>
 
 ```mermaid
 sequenceDiagram
@@ -74,19 +81,31 @@ sequenceDiagram
   W-->>F: PDF, ohne PocketBase-URL und Token
 ```
 
+</details>
+
 ## 🔄 DevOps
 
 | Praxis | Umsetzung | Wo |
 |---|---|---|
-| Continuous Integration | Typecheck, Lint, Unit-Tests, `npm audit` der Laufzeitpakete, Build und ein Browser-Test gegen das echte Next.js (headless Chrome über DevTools, ohne Test-Framework). Actions auf Commit-SHA gepinnt, nur Leserechte, zusätzlich jeden Montag. | [`ci.yml`](.github/workflows/ci.yml) |
-| Abhängigkeiten | Dependabot wöchentlich für npm (gruppiert) und monatlich für Actions, neue Versionen erst nach 7 Tagen. Majors, die Next.js noch nicht trägt, bewusst ausgeschlossen. | [`dependabot.yml`](.github/dependabot.yml) |
-| Container | Multi-Stage-Build mit `output: standalone`, Prozesse ohne Root-Rechte, Healthchecks, Log-Rotation (3 × 50 MB). | [`Dockerfile`](Dockerfile), [`pb/Dockerfile`](pb/Dockerfile) |
-| Netzwerk | Ports nur an `127.0.0.1` und die Docker-Bridge gebunden, öffentlich nur über den Cloudflare Tunnel. Die Client-IP fürs Rate-Limit kommt aus `CF-Connecting-IP`. | [`docker-compose.yml`](docker-compose.yml) |
-| Schema als Code | Über 30 PocketBase-Migrationen in JavaScript, nur angehängt, nie geändert; darunter die Übernahme von Jimdo. | [`pb/pb_migrations`](pb/pb_migrations) |
-| Sicherheit | Zugriffsregeln pro Sammlung, Prüfung des Lagerpassworts über einen scrypt-Hash, signiertes Cookie, Limit von 10 Fehlversuchen pro IP und 50 insgesamt pro Stunde, Sicherheits-Header inklusive CSP. | [`family-access.ts`](src/lib/family-access.ts), [`next.config.mjs`](next.config.mjs) |
-| Backup und Wiederherstellung | PocketBase sichert im laufenden Betrieb (`VACUUM INTO`, kein Stopp) täglich um 03:00 Schweizer Zeit in einen eigenen Ordner. Zeitplan, Download, Upload und Wiederherstellung im Cockpit über eigene Hooks mit der Cockpit-Regel statt eines Superusers; vorher entsteht ein Sicherheitsbackup. Eine neue `.env` gleicht der Start-Hook ab, und nach jedem Start (auch nach einer Wiederherstellung) verwirft er den Cache der Website. | [`backup.pb.js`](pb/pb_hooks/backup.pb.js), [`backup-verwaltung.tsx`](src/components/admin/backup-verwaltung.tsx) |
-| Statistik | Eigene Zählung ohne Cookies und ohne IP-Adressen: Seitenaufrufe per Beacon, PDF-Downloads auf dem Server (auch direkt aus Mails geöffnete). Besucher als Hash mit einem Salz je Saison in PocketBase, das am 1. Oktober gelöscht wird (bis 8.12.2026 ein Tagessalz, darum erst danach über mehrere Tage vergleichbar). Bots, Link-Vorschauen und Cockpit-Besuche zählen nicht. Auswertung im Cockpit mit SQL im Hook, nach Zeitraum oder Saison (1. Oktober bis 30. September): letzte 48 Stunden, Besucher pro Tag oder Woche mit der Vorperiode, Saisonkurven ab Lagerbeginn, Heatmap Wochentag × Stunde, Reichweite je Dokument, Herkunft mit Webmail als «E-Mail». Aufbewahrung in ganzen Saisons, standardmässig zwei abgeschlossene. Löst Umami ab; dessen Daten ab 13.11.2026 sind übernommen. | [`statistik.ts`](src/lib/statistik.ts), [`statistik.pb.js`](pb/pb_hooks/statistik.pb.js) |
-| Betrieb | Deploy nach grüner CI von Hand: bauen, Backup, starten, Cache neu aufbauen. | [Betrieb](#-betrieb), [`layout.tsx`](src/app/layout.tsx) |
+| Continuous Integration | Typecheck, Lint, Unit-Tests, `npm audit`, Build und Browser-Test gegen das echte Next.js; Actions auf Commit-SHA gepinnt, nur Leserechte | [`ci.yml`](.github/workflows/ci.yml) |
+| Tests | Browser- und Server-Tests auf einer Datenkopie, Live-Prüfung nach jedem Deploy, beides ohne Test-Framework | [`tests/`](tests) |
+| Abhängigkeiten | Dependabot für npm und Actions, neue Versionen erst nach 7 Tagen | [`dependabot.yml`](.github/dependabot.yml) |
+| Container | Multi-Stage-Build, ohne Root-Rechte, Healthchecks, Log-Rotation | [`Dockerfile`](Dockerfile), [`pb/Dockerfile`](pb/Dockerfile) |
+| Netzwerk | Ports nur lokal, öffentlich nur über den Cloudflare Tunnel; DNSSEC, Zugang aus der Schweiz und den Nachbarländern | [`docker-compose.yml`](docker-compose.yml), [Betriebshandbuch](docs/betrieb.md) |
+| Schema als Code | 41 PocketBase-Migrationen in JavaScript, nur angehängt, nie geändert; darunter die Übernahme von Jimdo | [`pb/pb_migrations`](pb/pb_migrations) |
+| Sicherheit | Zugriffsregeln pro Sammlung, Lagerpasswort als scrypt-Hash, signiertes Cookie, Rate-Limits, CSP | [`family-access.ts`](src/lib/family-access.ts), [`next.config.mjs`](next.config.mjs) |
+| Backup | täglich im laufenden Betrieb, Wiederherstellung im Cockpit, Kopie vor jedem Deploy | [`backup.pb.js`](pb/pb_hooks/backup.pb.js), [`deploy.sh`](scripts/deploy.sh) |
+| Statistik | eigene Zählung ohne Cookies und ohne IP-Adressen, auch Downloads direkt aus Mails | [`statistik.ts`](src/lib/statistik.ts), [`statistik.pb.js`](pb/pb_hooks/statistik.pb.js) |
+
+<details>
+<summary><b>🔎 Details zu Tests, Sicherheit, Backup und Statistik</b></summary>
+
+- **Tests:** Unit-Tests (`npm test`) und ein Browser-Test des Speicherschutzes laufen in der CI. `bash tests/alle.sh` startet eine Test-PocketBase und `next start` auf einer Datenkopie mit Wegwerf-Konten und prüft Server-Grenzfälle, Statistik, die ganze Website, Backup, Saisons und Grafiken im echten Chrome über das DevTools-Protokoll. `bash tests/produktion.sh` prüft nach jedem Deploy die Live-Website (DNS und DNSSEC, Weiterleitungen, Seiten, CORS, Dokument-Links), nur lesend und ohne Statistik-Zählung.
+- **Sicherheit:** Limit von 10 Fehlversuchen pro IP und 50 insgesamt pro Stunde beim Lagerpasswort; die Client-IP kommt aus `CF-Connecting-IP`. Ein neues Lagerpasswort meldet alle Geräte ab. Sicherheits-Header inklusive CSP; die Cockpit-Rechte hängen an der Rolle, einen Superuser gibt es im Betrieb nicht.
+- **Backup:** PocketBase sichert im laufenden Betrieb (`VACUUM INTO`, kein Stopp) täglich um 03:00 Schweizer Zeit in einen eigenen Ordner. Zeitplan, Download, Upload und Wiederherstellung im Cockpit über eigene Hooks mit der Cockpit-Regel statt eines Superusers; vorher entsteht ein Sicherheitsbackup. Nach jedem Start (auch nach einer Wiederherstellung) verwirft ein Hook den Cache der Website. `scripts/deploy.sh` kopiert `pb_data` vor jedem Deploy und behält die neuesten fünf Kopien.
+- **Statistik:** Seitenaufrufe per Beacon, PDF-Downloads auf dem Server (auch direkt aus Mails geöffnete). Besucher als Hash mit einem Salz je Saison in PocketBase, das am 1. Oktober gelöscht wird. Bots, Link-Vorschauen und Cockpit-Besuche zählen nicht. Auswertung mit SQL im Hook, nach Zeitraum oder Saison (1. Oktober bis 30. September), Aufbewahrung in ganzen Saisons. Löst Umami ab; dessen Daten ab 13.11.2026 sind übernommen. Begründungen: [Entscheidungen](docs/entscheidungen.md) E-06 bis E-10.
+
+</details>
 
 ## 🧰 Betrieb
 

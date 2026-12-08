@@ -1,30 +1,53 @@
 "use client";
 
-import { Fragment } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
   DatabaseBackup,
   ExternalLink,
-  Files,
   Globe,
+  House,
   LayoutDashboard,
+  Link2,
   LogOut,
+  Mail,
   Settings,
+  type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/components/providers";
 import { INHALTSSEITEN_BEREICHE } from "@/lib/inhaltsseiten";
 import { cn } from "@/lib/utils";
 
-const nav = [
-  { href: "/admin", label: "Übersicht", icon: LayoutDashboard, exact: true },
-  { href: "/admin/lager", label: "Lager", icon: CalendarDays },
-  { href: "/admin/website", label: "Website", icon: Globe },
-  // Unterpunkte klappen auf, sobald «Inhaltsseiten» offen ist; ohne Auswahl gilt der erste.
-  { href: "/admin/inhaltsseiten", label: "Inhaltsseiten", icon: Files, unterpunkte: INHALTSSEITEN_BEREICHE },
-  { href: "/admin/konto", label: "Konto", icon: Settings },
-  { href: "/admin/backups", label: "Backups", icon: DatabaseBackup },
+type Punkt = { href: string; label: string; icon: LucideIcon; exact?: boolean };
+
+// Feste Gruppen statt Unterpunkten: alles mit einem Klick erreichbar, Inhalte und Verwaltung getrennt.
+const gruppen: { titel: string; punkte: Punkt[] }[] = [
+  {
+    titel: "",
+    punkte: [
+      { href: "/admin", label: "Übersicht", icon: LayoutDashboard, exact: true },
+      { href: "/admin/lager", label: "Lager", icon: CalendarDays },
+    ],
+  },
+  {
+    titel: "Inhalte",
+    punkte: [
+      { href: "/admin/website", label: "Startseite", icon: Globe },
+      ...INHALTSSEITEN_BEREICHE.map((b) => ({
+        href: `/admin/inhaltsseiten/${b.key}`,
+        label: b.label,
+        icon: { kontakt: Mail, links: Link2, lagerhaus: House }[b.key],
+      })),
+    ],
+  },
+  {
+    titel: "Verwaltung",
+    punkte: [
+      { href: "/admin/konto", label: "Konto", icon: Settings },
+      { href: "/admin/backups", label: "Backups", icon: DatabaseBackup },
+    ],
+  },
 ];
 
 export function AdminShell({
@@ -35,7 +58,6 @@ export function AdminShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const bereich = useSearchParams().get("bereich");
   const router = useRouter();
   const { logout } = useAuth();
 
@@ -72,49 +94,37 @@ export function AdminShell({
           </div>
         </div>
 
-        <nav className="flex flex-wrap gap-1 px-3 pb-3 lg:flex-col lg:flex-nowrap lg:px-4 lg:py-2" aria-label="Admin-Navigation">
-          {nav.map((item) => {
-            const active = item.exact
-              ? pathname === item.href
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const unterpunkte = active ? item.unterpunkte : undefined;
-            const aktiverUnterpunkt = unterpunkte?.find((u) => u.key === bereich) ?? unterpunkte?.[0];
-            return (
-              <Fragment key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={active ? (unterpunkte ? "true" : "page") : undefined}
-                  className={cn(
-                    "inline-flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-bold transition lg:w-full",
-                    active
-                      ? "bg-white text-ink"
-                      : "text-white/70 hover:bg-white/10 hover:text-white"
-                  )}
-                >
-                  <item.icon className="size-4" /> {item.label}
-                </Link>
-                {unterpunkte ? (
-                  // Handy: eigene Zeile unter der Navigation; Desktop: eingerückt unter dem Punkt.
-                  <ul aria-label={`${item.label}: Bereiche`} className="flex basis-full flex-wrap gap-1 border-l border-white/15 pl-2 lg:ml-5 lg:flex-col lg:pl-2">
-                    {unterpunkte.map((u) => (
-                      <li key={u.key}>
-                        <Link
-                          href={`${item.href}?bereich=${u.key}`}
-                          aria-current={u === aktiverUnterpunkt ? "page" : undefined}
-                          className={cn(
-                            "inline-flex h-10 items-center rounded-lg px-3 text-sm font-bold transition lg:w-full",
-                            u === aktiverUnterpunkt ? "bg-white/15 text-white" : "text-white/60 hover:bg-white/10 hover:text-white"
-                          )}
-                        >
-                          {u.label}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </Fragment>
-            );
-          })}
+        <nav className="flex flex-col gap-3 px-3 pb-3 lg:gap-5 lg:px-4 lg:py-2" aria-label="Admin-Navigation">
+          {gruppen.map((gruppe) => (
+            // Handy: jede Gruppe beginnt eine eigene Zeile; Desktop: untereinander.
+            <div key={gruppe.titel} role="group" aria-label={gruppe.titel || undefined} className="flex flex-wrap gap-1 lg:flex-col lg:flex-nowrap">
+              {gruppe.titel ? (
+                <p aria-hidden className="basis-full px-3 pt-1 text-[11px] lg:basis-auto lg:pb-1 font-bold uppercase tracking-[0.18em] text-white/55">
+                  {gruppe.titel}
+                </p>
+              ) : null}
+              {gruppe.punkte.map((item) => {
+                const active = item.exact
+                  ? pathname === item.href
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "inline-flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-bold transition lg:w-full",
+                      active
+                        ? "bg-white text-ink"
+                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                    )}
+                  >
+                    <item.icon className="size-4" /> {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="hidden border-t border-white/10 p-4 lg:mt-auto lg:block">

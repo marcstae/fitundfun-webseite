@@ -21,7 +21,7 @@ export default async function KontaktPage() {
     getSeite("kontakt").catch(() => null),
   ]);
   const zugang = await hasFamilyAccess(cookieStore.get(FAMILY_ACCESS_COOKIE)?.value);
-  // Titel, Gruppen und Personen sind im Cockpit unter «Inhaltsseiten» bearbeitbar.
+  // Titel, Gruppen und Personen sind im Cockpit unter «Kontakt» bearbeitbar.
   const sichtbar = kontakte.map((k) => sichtbarerKontakt(k, zugang));
   const gesperrt = sichtbar.some((k) => k.emailGesperrt || k.telefonGesperrt);
   const ohneGruppe = sichtbar.filter((k) => !gruppen.some((g) => g.id === k.gruppe));

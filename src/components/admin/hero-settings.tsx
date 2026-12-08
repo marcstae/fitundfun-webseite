@@ -63,7 +63,7 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
 
   return (
     <section className="rounded-[1.75rem] border border-ink/10 bg-white p-6 sm:p-8">
-      <h2 className="font-display text-2xl text-ink">Startseite</h2>
+      <h2 className="font-display text-2xl text-ink">Startbereich</h2>
       <p className="mt-2 text-sm font-semibold leading-relaxed text-muted">
         Titel, Hintergrundvideo und Vorschaubild des grossen Startbereichs.
       </p>

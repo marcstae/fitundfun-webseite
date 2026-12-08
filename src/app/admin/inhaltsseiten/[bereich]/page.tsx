@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { KontaktEditor, LagerhausEditor } from "@/components/admin/inhaltsseiten-editor";
 import { EditableLinks } from "@/components/edit/editable-links";
@@ -6,21 +7,25 @@ import { GruppenManager, KontakteManager } from "@/components/edit/kontakte-mana
 import { getKontaktgruppen, getKontakte, getSeite } from "@/lib/data";
 import { INHALTSSEITEN_BEREICHE } from "@/lib/inhaltsseiten";
 
-export const metadata = { title: "Inhaltsseiten" };
+type Props = { params: Promise<{ bereich: string }> };
 
-// Die Bereiche wählt man links in der Navigation unter «Inhaltsseiten» (admin-shell);
-// ohne Auswahl öffnet der erste (Kontakt).
-export default async function AdminInhaltsseitenPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ bereich?: string }>;
-}) {
-  const { bereich: gewaehlt } = await searchParams;
-  const bereich = INHALTSSEITEN_BEREICHE.find((b) => b.key === gewaehlt) ?? INHALTSSEITEN_BEREICHE[0];
+const finde = async ({ params }: Props) => {
+  const { bereich } = await params;
+  return INHALTSSEITEN_BEREICHE.find((b) => b.key === bereich);
+};
+
+export async function generateMetadata(props: Props) {
+  return { title: (await finde(props))?.label };
+}
+
+// Jeder Bereich steht als eigener Punkt links in der Navigation (admin-shell).
+export default async function AdminInhaltsseitenPage(props: Props) {
+  const bereich = await finde(props);
+  if (!bereich) notFound();
 
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Inhaltsseiten</p>
+      <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Inhalte</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <h1 className="camp-display text-4xl text-ink sm:text-5xl">{bereich.label}</h1>
         {bereich.seite ? (

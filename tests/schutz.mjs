@@ -1,6 +1,6 @@
 // Browser-Test des Schutzes vor ungespeicherten Änderungen gegen das echte Next.js (CI).
 // Der Zurück-Knopf-Schutz hängt am Verlaufs-Verhalten von Next.js; ein Update kann ihn still brechen.
-// Aufruf: E2E=1 npm run build && npx next start -p 3100 & node scripts/e2e-schutz.mjs http://localhost:3100
+// Aufruf: E2E=1 npm run build && npx next start -p 3100 & node tests/schutz.mjs http://localhost:3100
 // Ohne Abhängigkeiten: Chrome über das DevTools-Protokoll, WebSocket aus Node.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";

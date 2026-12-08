@@ -50,4 +50,4 @@ jobs:
           npm run build
           npx next start -p 3100 &
           for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3100/e2e/ziel && break; sleep 1; done
-          node scripts/e2e-schutz.mjs http://localhost:3100
+          node tests/schutz.mjs http://localhost:3100

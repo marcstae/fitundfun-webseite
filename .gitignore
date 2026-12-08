@@ -19,6 +19,8 @@ next-env.d.ts
 .env
 .env*.local
 .pb-local/
+# Testumgebung (tests/umgebung.sh): Datenkopie, Wegwerf-Konten, Logs
+/.test/
 
 # pb
 /pb/pb_data

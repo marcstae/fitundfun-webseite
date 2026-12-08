@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { ArrowDown, ArrowUp, CircleAlert, Lock, Mail, MousePointerClick } from "lucide-react";
 import { AufbewahrungWahl, Favicon, Heatmap, SaisonVergleich, Verlauf, type Ereignis } from "@/components/admin/statistik";
-import { getEinstellungen, getLager } from "@/lib/data";
+import { getEinstellungen } from "@/lib/data";
 import { pbRequest } from "@/lib/pb";
 import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
 import {
@@ -70,7 +70,8 @@ export default async function AdminStatistikPage({
         auswerten(vergleich),
         dokumente("dokumente"),
         dokumente("dokumente_intern"),
-        getLager().catch(() => [] as LagerRecord[]),
+        // Mit der Anmeldung lesen: Entwürfe (Lager in Vorbereitung) sind öffentlich nicht sichtbar.
+        pb.collection("lager").getFullList<LagerRecord>({ sort: "-jahr" }).catch(() => [] as LagerRecord[]),
         getEinstellungen().catch(() => null),
       ])
     : [null, null, [], [], [], null];
@@ -307,7 +308,16 @@ function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung
             {andere.map((d) => (
               <li key={`${d.sammlung}-${d.dokument}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0 break-words">
-                  {d.name || "Gelöschtes Dokument"} <span className="text-xs text-muted">{d.jahr ? `Lager ${d.jahr}` : ""}</span>
+                  {d.name || "Gelöschtes Dokument"}{" "}
+                  <span className="inline-flex items-center gap-1 text-xs text-muted">
+                    {d.jahr ? `Lager ${d.jahr}` : ""}
+                    {d.sammlung === "dokumente_intern" ? (
+                      <>
+                        {" · "}
+                        <Lock className="size-3" aria-hidden /> geschützt
+                      </>
+                    ) : null}
+                  </span>
                 </span>
                 <span className="text-xs text-muted">
                   <strong className="text-sm text-ink">{d.downloads}</strong> · zuletzt {ZULETZT.format(new Date(d.zuletzt.replace(" ", "T")))}

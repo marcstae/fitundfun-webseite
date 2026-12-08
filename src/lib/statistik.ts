@@ -80,7 +80,8 @@ const FAVICON: Record<string, string> = {
 /** Bildadresse fürs Favicon einer Herkunft; null für «Direkt» und «E-Mail» (eigenes Symbol). */
 export function herkunftIcon(name: string): string | null {
   if (name === DIREKT || name === "E-Mail") return null;
-  const ziel = FAVICON[name] ?? (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(name) ? name : null);
+  // Nur eigene Einträge: «constructor» als Herkunft (Referrer frei wählbar) träfe sonst Object.prototype.
+  const ziel = Object.hasOwn(FAVICON, name) ? FAVICON[name] : /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(name) ? name : null;
   if (!ziel) return null;
   return ziel.startsWith("/") ? ziel : `https://icons.duckduckgo.com/ip3/${ziel}.ico`;
 }
@@ -372,12 +373,12 @@ const KANTONE: Record<string, string> = {
 const LAENDER = new Intl.DisplayNames(["de-CH"], { type: "region" });
 /** Kantone ausgeschrieben, andere Regionen als Land mit Code: «Deutschland (BY)». */
 export function regionName(code: string): string {
-  if (code.startsWith("CH-") && KANTONE[code.slice(3)]) return KANTONE[code.slice(3)];
+  if (code.startsWith("CH-") && Object.hasOwn(KANTONE, code.slice(3))) return KANTONE[code.slice(3)];
   const [land, teil] = code.split("-");
   return teil ? `${LAENDER.of(land) ?? land} (${teil})` : code;
 }
 
 export function seitenName(pfad: string): string {
   const jahr = /^\/lager\/(\d{4})$/.exec(pfad)?.[1];
-  return SEITEN[pfad] ?? (jahr ? `Lager ${jahr}` : pfad);
+  return Object.hasOwn(SEITEN, pfad) ? SEITEN[pfad] : jahr ? `Lager ${jahr}` : pfad;
 }

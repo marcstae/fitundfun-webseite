@@ -65,11 +65,11 @@ test("geraet und system aus der Browserkennung", () => {
 });
 
 test("herkunft: direkt, eigene Seite, Suchmaschinen, WhatsApp, Webmail, unbekannte Domain", () => {
-  const host = "fitundfun.marcstaeuble.ch";
+  const host = "fitund.fun";
   assert.equal(herkunft("", host), DIREKT);
   assert.equal(herkunft(null, host), DIREKT);
   assert.equal(herkunft("kein url", host), DIREKT);
-  assert.equal(herkunft("https://fitundfun.marcstaeuble.ch/lager/2027", host), "");
+  assert.equal(herkunft("https://fitund.fun/lager/2027", host), "");
   assert.equal(herkunft("http://localhost:3100/lager/2027", "localhost:3100"), "");
   assert.equal(herkunft("https://www.google.ch/", host), "Google");
   assert.equal(herkunft("https://mail.google.com/mail/u/0/", host), "Gmail");

@@ -16,7 +16,7 @@ Gepflegt von einer Lagerleitung ohne Technikkenntnisse, betrieben auf einem Heim
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare_Tunnel-F38020?logo=cloudflare&logoColor=white)
 
-[**Live ansehen**](https://fitundfun.marcstaeuble.ch) · [Funktionen](#-funktionen) · [Architektur](#-architektur) · [DevOps](#-devops) · [Betrieb](#-betrieb)
+[**Live ansehen**](https://fitund.fun) · [Funktionen](#-funktionen) · [Architektur](#-architektur) · [DevOps](#-devops) · [Betrieb](#-betrieb)
 
 <img src="docs/screenshots-handy.webp" alt="Startseite, Menü und Lagerseite mit Dokumenten auf dem Handy" width="100%">
 
@@ -90,6 +90,8 @@ sequenceDiagram
 
 ## 🧰 Betrieb
 
+Weiterführend: [Betriebshandbuch](docs/betrieb.md) (Domain, Cloudflare, Routinen, Stolpersteine, was nicht im Repo liegt), [Entscheidungen](docs/entscheidungen.md) (warum etwas so ist) und das [Backlog](https://github.com/marcstae/fitundfun-webseite/issues?q=is%3Aissue+is%3Aopen+label%3Abacklog) (offene Aufgaben).
+
 <details>
 <summary><b>💻 Lokal entwickeln</b></summary>
 
@@ -117,7 +119,7 @@ NEXT_PUBLIC_PB_URL=http://127.0.0.1:8090 SITE_URL=http://localhost:3000 REVALIDA
 
 `NEXT_PUBLIC_PB_URL` wird beim Build eingebacken; mit `SITE_URL` und `PB_ORIGINS` auf die öffentlichen HTTPS-Adressen setzen. Upload-Limit des Proxys ≥ 60 MB. Tunnel-Ziele: `http://172.17.0.1:3843` und `:8090`.
 
-**Deploy, erst wenn CI grün ist:** auf dem Server im Projektordner [`scripts/deploy.sh`](scripts/deploy.sh). Es zieht den neuen Stand, baut, solange alles läuft, stoppt `pb` kurz und kopiert `pb_data` nach `DEPLOY_BACKUP_DIR`, startet, wartet auf gesunde Container und baut den Cache neu auf. Bei jedem Fehler bricht es ab; scheitert die Kopie, läuft wieder das bisherige `pb`. Zur Kontrolle vorher und nachher [`scripts/datenstand.py`](scripts/datenstand.py) laufen lassen und vergleichen; es liest nur eine Kopie der Datenbank.
+**Deploy, erst wenn CI grün ist:** auf dem Server im Projektordner [`scripts/deploy.sh`](scripts/deploy.sh). Es zieht den neuen Stand, baut, solange alles läuft, stoppt `pb` kurz und kopiert `pb_data` nach `DEPLOY_BACKUP_DIR`, startet, wartet auf gesunde Container und baut den Cache neu auf. Bei jedem Fehler bricht es ab; scheitert die Kopie, läuft wieder das bisherige `pb`. Zur Kontrolle vorher und nachher [`scripts/datenstand.py`](scripts/datenstand.py) laufen lassen und vergleichen; es liest nur eine Kopie der Datenbank. Danach `bash tests/produktion.sh`: prüft die Live-Website (DNS, DNSSEC, Weiterleitungen, Seiten, CORS, Dokument-Links), nur lesend und ohne Statistik-Zählung. Das Skript behält in `DEPLOY_BACKUP_DIR` die neuesten 5 Kopien (`DEPLOY_BACKUP_BEHALTEN`); Kopien mit einer Datei `BEHALTEN` löscht es nie.
 
 > **Wichtig:** Ohne Backup kein Start: Migrationen laufen beim Start von `pb` und lassen sich nicht zurücknehmen. Zurückgehen heisst `pb` stoppen, `pb_data` durch die Kopie `pre-<neu>-von-<alt>-…` ersetzen, `git reset --hard <alt>`, `docker compose up -d --build`. Der Git-Tag `deployed` (nur auf dem Server) merkt sich, welcher Commit läuft; vor dem ersten Lauf einmal `git tag deployed <laufender Commit>`.
 
@@ -144,13 +146,13 @@ NEXT_PUBLIC_PB_URL=http://127.0.0.1:8090 SITE_URL=http://localhost:3000 REVALIDA
 
 - Dependabot-Pull-Requests mergen, wenn CI grün ist, dann mit `--pull` deployen.
 - `npm audit --omit=dev` muss 0 zeigen (prüft auch die CI); Meldungen nur in Entwicklungswerkzeugen betreffen die Website nicht.
-- PocketBase sieht Dependabot nicht: Releases seit 0.41 unter [ganigeorgiev.com](https://ganigeorgiev.com/pocketbase/pocketbase/releases), nicht mehr auf GitHub. Bei jeder Update-Runde dort nachsehen; zum Anheben in `pb/Dockerfile` `PB_VERSION` und die beiden SHA-256 aus `checksums.txt` setzen.
+- PocketBase sieht Dependabot nicht: Releases seit 0.41 unter [ganigeorgiev.com](https://ganigeorgiev.com/pocketbase/pocketbase/releases), nicht mehr auf GitHub. Bei jeder Update-Runde dort nachsehen; zum Anheben in `pb/Dockerfile` `PB_VERSION` und die beiden SHA-256 aus `checksums.txt` setzen. Offen: Update auf 0.43 ([#20](https://github.com/marcstae/fitundfun-webseite/issues/20)).
 
 **Offene Übergangslösungen** (bei jeder Update-Runde prüfen und auflösen, sobald möglich):
 
 | Thema | Heute | Auflösen, sobald | Dann |
 |---|---|---|---|
-| TypeScript 7 | `tsc` ist 7.0 (`@typescript/native`); `typescript` ist ein Alias auf `@typescript/typescript6`, weil typescript-eslint eine API braucht, die 7.0 nicht hat ([Microsofts Übergangsweg](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0)). Die npm-Warnung zum optionalen Peer `@typescript/native` ist erwartet. | TypeScript ≥ 7.1 stabil und von typescript-eslint unterstützt ([#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)): `npm view typescript-eslint@latest peerDependencies.typescript` | beide Einträge durch `typescript@^7.1` ersetzen, Dependabot-Ausnahme für den Major prüfen, volle CI inkl. `next build` |
-| ESLint 10 | 9.39.5, upstream nicht mehr unterstützt | eslint-plugin-react, -import und -jsx-a11y (aus `eslint-config-next`) erlauben ESLint 10: `npm view eslint-plugin-react peerDependencies.eslint` | `eslint@^10`, Dependabot-Ausnahme entfernen, Lint ohne `--legacy-peer-deps` grün |
+| TypeScript 7 | `tsc` ist 7.0 (`@typescript/native`); `typescript` ist ein Alias auf `@typescript/typescript6`, weil typescript-eslint eine API braucht, die 7.0 nicht hat ([Microsofts Übergangsweg](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0)). Die npm-Warnung zum optionalen Peer `@typescript/native` ist erwartet. | TypeScript ≥ 7.1 stabil und von typescript-eslint unterstützt ([#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)): `npm view typescript-eslint@latest peerDependencies.typescript` | beide Einträge durch `typescript@^7.1` ersetzen, Dependabot-Ausnahme für den Major prüfen, volle CI inkl. `next build` ([#21](https://github.com/marcstae/fitundfun-webseite/issues/21)) |
+| ESLint 10 | 9.39.5, upstream nicht mehr unterstützt | eslint-plugin-react, -import und -jsx-a11y (aus `eslint-config-next`) erlauben ESLint 10: `npm view eslint-plugin-react peerDependencies.eslint` | `eslint@^10`, Dependabot-Ausnahme entfernen, Lint ohne `--legacy-peer-deps` grün ([#22](https://github.com/marcstae/fitundfun-webseite/issues/22)) |
 
 </details>

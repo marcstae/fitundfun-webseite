@@ -35,6 +35,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      - name: Aufräumen alter Deploy-Kopien (scripts/deploy.sh)
+        run: bash tests/deploy-aufraeumen.sh
       - name: Sicherheitslücken in Laufzeitpaketen
         run: npm audit --omit=dev
       # Ohne PocketBase und Secrets, wie beim Docker-Build auf dem Server.

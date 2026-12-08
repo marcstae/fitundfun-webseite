@@ -33,6 +33,10 @@ Not lazy about: understanding the problem (read it fully and trace the real flow
 
 <!-- BEGIN:nextjs-agent-rules -->
 
+## Projektwissen
+
+Vor der Arbeit lesen: [`docs/betrieb.md`](docs/betrieb.md) (Betrieb, Konfiguration ausserhalb des Codes, Stolpersteine), [`docs/entscheidungen.md`](docs/entscheidungen.md) (warum etwas so ist) und die GitHub-Issues mit Label `backlog` (offene Aufgaben). Neues Wissen gehört dorthin, nicht nur in eine Chat-Sitzung: öffentlich und ohne Secrets oder interne Kennungen ins Repo, interne Details ins private Betriebsdokument auf dem Server (siehe `docs/betrieb.md`). Ein neuer Entscheid ist ein neuer Eintrag `E-NN`; Aufgaben für später ein Issue nach der Vorlage `.github/ISSUE_TEMPLATE/backlog.md`.
+
 ## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.

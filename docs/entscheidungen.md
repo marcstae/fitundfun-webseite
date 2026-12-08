@@ -1,0 +1,149 @@
+# Entscheidungen
+
+Warum die Website so ist, wie sie ist. Ein Eintrag pro Entscheid, neueste unten. Wer etwas davon ändern will,
+ändert zuerst hier den Eintrag (Status «ersetzt durch E-…») und begründet die neue Entscheidung.
+
+Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man deswegen tun oder lassen muss).
+
+---
+
+### E-01 Dokumente statt Verkauf
+- **Datum:** 2026-11-12
+- **Entscheid:** Die Website dient dazu, die Dokumente des Lagers schnell an alle Familien zu bringen. Sie wirbt und verkauft nicht.
+- **Begründung:** Das Lager ist nur auf Einladung. Preise stehen im Anmeldeformular. Rund 80 % der Besuche kommen vom Handy.
+- **Folgen:** Keine Preise auf der Seite und keine Preisfelder im Cockpit. Die Dokumente des aktuellen Lagers stehen zuerst und sind auf dem Handy mit wenigen Tipps erreichbar. Der Ton ist schlicht und freundlich, ohne Werbesprache.
+
+### E-02 Dokument-Links sind dauerhaft
+- **Datum:** 2026-11-12
+- **Entscheid:** Jeder Dokument-Link (`/api/download/<sammlung>/<id>/<datei>`) bleibt gültig, auch wenn eine neue Fassung hochgeladen wird. Ein geschützter Link führt ohne Freischaltung zur Passwortabfrage und danach direkt zur Datei.
+- **Begründung:** Die Lagerleitung schickt den Familien Links direkt per Mail, etwa auf Teilnehmerliste, Zimmerplan oder Letzte Info. Auf Jimdo brachen solche Links.
+- **Folgen:** Im Cockpit «Fassung hochladen, Link behalten». Links nie umbauen; bei einem Domainwechsel die alte Domain dauerhaft mit Pfad weiterleiten (siehe E-13).
+
+### E-03 Jimdo abgelöst
+- **Datum:** 2026-11-12
+- **Entscheid:** Die Migration `1700000017_import_jimdo.js` übernimmt beim ersten Start 110 Dokumente von 2011–2026. Teilnehmerlisten, Zimmerpläne und «Infos Leitende» kommen als geschützte Dokumente. Dazu kommen 11 Sponsorenlogos, die später entfernt wurden.
+- **Begründung:** Jimdo soll abgeschaltet werden.
+- **Folgen:** Bewusst nicht übernommen:
+  - Fotogalerien 2007–2010, weil Kinder darauf zu sehen sind; Fotos gehören ins geschützte Album.
+  - zwei Blogeinträge
+  - sechs Mini-Fotos von 2006
+
+  `quelle_url` für 2007–2010 zeigt noch auf Jimdo. Abschalten erst nach dem Backlog-Eintrag «Jimdo abschalten».
+
+### E-04 Schema nur über angehängte Migrationen
+- **Datum:** 2026-11-12
+- **Entscheid:** Jede Schema- oder Datenänderung ist eine **neue** Migration mit der nächsten Nummer. Bestehende werden nie geändert.
+- **Begründung:** Migrationen sind auf dem Server gelaufen und lassen sich nicht zurücknehmen.
+- **Folgen:** Vor jedem Deploy ein Backup (macht `scripts/deploy.sh`). Einmalige Datenkorrekturen mit personenbezogenen oder zeitlichen Daten nicht als Migration ins öffentliche Repo, sondern direkt auf dem Server mit Backup (siehe E-12).
+
+### E-05 Gestaltung schlicht, Entwürfe zuerst als Vorschau
+- **Datum:** 2026-11-15, ergänzt 2026-11-16 und 2026-12-08
+- **Entscheid:** Gestaltung wird anhand von Vorschaubildern entschieden, erst danach committet. Das Repository ist öffentlich und dient als Referenz.
+- **Begründung:** Entwürfe auf `main` sind sofort öffentlich, und eine Rücknahme bleibt in der Historie.
+- **Folgen:**
+  - **Abgelehnt, nicht erneut vorschlagen:**
+    - Dokumente-Karte mit Countdown und Schneehöhe im Startvideo
+    - ein Griff im Handy-Menü
+  - **Nicht gewählt, nur auf Nachfrage nennen:**
+    - sichtbare Desktop-Navigation
+    - Inhalt an den Rahmen gebunden
+    - Titel und Knöpfe als ein Block
+  - **Gewählt:**
+    - Startseite mit Video, Datum, Titel und zwei Knöpfen
+    - Handy-Menü in voller Höhe, Fusszeile unten
+    - Admin-Navigation mit festen Gruppen «Inhalte» und «Verwaltung»
+
+### E-06 Eigene Statistik statt Umami, ohne Cookie-Banner
+- **Datum:** 2026-12-08
+- **Entscheid:** Die Website zählt selbst:
+  - Seitenaufrufe per Beacon
+  - Downloads auf dem Server, auch direkt aus Mails geöffnete
+
+  Dabei gelten diese Grenzen:
+  - Es gibt keine Cookies und keinen localStorage.
+  - IP-Adressen werden nicht gespeichert.
+  - Als Region wird der Kanton erfasst, keine Stadt.
+- **Begründung:** PDF-Links aus Mails laden nie eine Seite mit Tracker. Datensparsamkeit ohne Banner.
+- **Folgen:** Nicht gezählt werden Bots, Link-Vorschauen und alles, solange man im Cockpit angemeldet ist. Dieselbe Person, dasselbe Dokument am selben Tag zählt einmal. Die Region braucht in Cloudflare «Add visitor location headers».
+
+### E-07 Wiedererkennung über eine Saison
+- **Datum:** 2026-12-08
+- **Entscheid:** Besucher werden als Hash aus Salz, IP und Browser erkannt. Das Salz gilt je Saison (1. Oktober bis 30. September), liegt in PocketBase und wird am 1. Oktober gelöscht. Vorher galt ein Tagessalz.
+- **Begründung:** Wiederkehrende Familien sollen als eine Person zählen. An der Generalversammlung besprochen, alle waren einverstanden, dass in diesem Mass erhoben wird.
+- **Folgen:** Auf der Kontaktseite steht kein Statistik-Hinweis, das ist so beschlossen. Besucherzahlen über mehrere Tage sind erst ab 8.12.2026 vergleichbar (`einstellungen.statistik_eindeutig_ab`); die Seite unterdrückt Vergleiche davor.
+
+### E-08 Aufbewahrung der Statistik in Saisons
+- **Datum:** 2026-12-08
+- **Entscheid:** Standard ist die laufende Saison plus zwei abgeschlossene, wählbar sind 1, 2, 5 oder unbegrenzt. Der Server löscht nachts ganze Saisons.
+- **Begründung:** Zwei vollständige Saisons für den Vergleich, nicht mehr als nötig.
+- **Folgen:** Beim Verkleinern fragt das Cockpit nach.
+
+### E-09 Statistik-Seite ohne Erklärtexte
+- **Datum:** 2026-12-08
+- **Entscheid:** Die Zahlen stehen ohne Hinweistexte. Es gibt keinen Kasten «So wird gezählt». Zeiträume sind 7 Tage, 30 Tage, 12 Monate, Alle und die Saisons. Oben stehen die letzten 48 Stunden und die Langzeit-Kurve, Webmail ist als «E-Mail» zusammengefasst.
+- **Begründung:** Wunsch der Lagerleitung: schlicht, das Wichtigste auf einen Blick.
+- **Folgen:** Die Zählweise steht hier (E-06, E-07) und im Code, nicht auf der Seite.
+
+### E-10 Umami-Daten übernommen, Umami bleibt für andere Seiten
+- **Datum:** 2026-12-08
+- **Entscheid:** Übernommen wurden 855 Aufrufe vom 13.11. bis 8.12.2026, mit `quelle = 'umami'`. Ihre Uhrzeit wurde am 8.12. aus der Umami-Datenbank nachgetragen, direkt auf dem Server mit Backup und ohne Zeitstempel im Repo. Der Umami-Beacon ist ausgebaut.
+- **Begründung:** Lückenlose Statistik ab dem ersten Tag.
+- **Folgen:** Den Umami-Server nicht löschen, er zählt noch andere Websites.
+
+### E-11 Ablauf bei Änderungen
+- **Datum:** 2026-11-16, bestätigt 2026-12-08
+- **Entscheid:** Jede Änderung läuft so:
+  1. Branch und Pull Request, CI muss grün sein.
+  2. Der Inhaber mergt selbst.
+  3. Danach Deploy mit `scripts/deploy.sh`, Backup und Datenvergleich vorher und nachher (`scripts/datenstand.py`).
+- **Begründung:** Möglichst kurze Ausfallzeit, absolut kein Datenverlust.
+- **Folgen:**
+  - **Kein Deploy ohne Kopie von `pb_data`.**
+  - **Vor dem Deploy:** prüfen, dass niemand im Cockpit speichert. Das zeigt das Requestlog.
+  - **Tests:** nur auf einer Datenkopie, nie auf echten Daten. `tests/produktion.sh` liest nur.
+
+### E-12 Datenkorrekturen auf dem Server
+- **Datum:** 2026-12-08
+- **Entscheid:** Einmalige Korrekturen laufen so: `pb` stoppen, Kopie von `pb_data` anlegen, jede Zeile mit Prüfung ändern, `pb` wieder starten. Danach Datenvergleich. Beispiele: Test-Downloads und Scanner-Aufrufe entfernen, Umami-Zeiten setzen.
+- **Begründung:** Das Repo ist öffentlich, solche Daten gehören nicht hinein. Eine Migration wäre für Einmaliges zu schwer.
+- **Folgen:** Jede Korrektur im privaten Betriebsdokument vermerken.
+
+### E-13 Domain fitund.fun
+- **Datum:** 2026-12-08
+- **Entscheid:**
+  - **Hauptdomain:** `fitund.fun`, PocketBase für den Browser unter `api.fitund.fun`.
+  - **`www.fitund.fun`:** leitet auf die Hauptdomain.
+  - **`fitundfun.marcstaeuble.ch`:** leitet **dauerhaft (301)** mit Pfad und Parametern weiter.
+  - **Die alte API-Adresse:** ist abgeschaltet.
+- **Begründung:** Eigene, kurze Domain. Alte Links aus Mails müssen weiter funktionieren (E-02).
+- **Folgen:**
+  - **Weiterleitung:** Die Regel in der Zone `marcstaeuble.ch` und der Tunnel-Eintrag `fitundfun.marcstaeuble.ch` bleiben dauerhaft.
+  - **Die alte Domain** nie für etwas anderes verwenden: Browser haben die 301 gespeichert.
+  - **Familien:** geben das Lagerpasswort nach dem Wechsel einmal neu ein, Cookies gelten pro Domain.
+  - **Cockpit-Logins:** Die Benutzernamen sind nur Kennungen und bleiben gültig, auch wenn sie die alte Domain enthalten.
+
+### E-14 Zugang nur aus der Schweiz und den Nachbarländern
+- **Datum:** 2026-12-08
+- **Entscheid:** Auf `fitund.fun` kommen nur Anfragen aus CH, LI, DE, AT, FR und IT durch. Ausnahme sind von Cloudflare verifizierte Bots, also Suchmaschinen und Link-Vorschauen. KI-Crawler und Archive bleiben gesperrt.
+- **Begründung:** Die Familien leben in der Schweiz. Scanner, die eine neue Domain über die Certificate-Transparency-Logs finden, sollen die Statistik nicht verfälschen. Google muss die Seite trotzdem lesen können, damit sie für «fitundfun brigels» auffindbar ist.
+- **Folgen:** Familien in den Ferien ausserhalb dieser Länder kommen nicht an die Dokumente. Ohne die Bot-Ausnahme sieht Google 403. Die Zone `marcstaeuble.ch` erlaubt weiterhin ganz Europa, ihre anderen Dienste sind davon betroffen.
+
+### E-15 DNSSEC und Mail-Schutz
+- **Datum:** 2026-12-08
+- **Entscheid:**
+  - **DNSSEC:** in Cloudflare signiert, DS-Eintrag beim Registrar Porkbun.
+  - **Mail:** SPF `v=spf1 -all` und DMARC `p=reject`, weil die Domain keine Mails verschickt.
+  - **Google:** Bestätigung der Search Console per TXT-Eintrag.
+- **Begründung:**
+  - DNSSEC schützt vor gefälschten DNS-Antworten.
+  - SPF und DMARC verhindern gefälschte Absender, etwa Phishing an Familien.
+- **Folgen:**
+  - **Nameserver wechseln oder DNSSEC ausschalten:** **zuerst** den DS-Eintrag bei Porkbun löschen und eine Stunde warten. Sonst ist die Domain für prüfende Resolver nicht mehr erreichbar.
+  - **Mails über die Domain:** SPF und DMARC vorher anpassen.
+  - **Den TXT-Eintrag von Google** nicht löschen.
+
+### E-16 Aufbewahrung der Deploy-Kopien
+- **Datum:** 2026-12-08
+- **Entscheid:** `scripts/deploy.sh` behält die neuesten 5 Kopien in `DEPLOY_BACKUP_DIR` (`DEPLOY_BACKUP_BEHALTEN`). Kopien mit einer Datei `BEHALTEN` löscht es nie, etwa den Stand vor einem grossen Umbau.
+- **Begründung:** Jeder Deploy legt etwa 72 MB dazu. Die täglichen Cockpit-Backups decken die Tage ab.
+- **Folgen:** Meilensteine von Hand mit `BEHALTEN` markieren, mit einem Satz zum Grund.

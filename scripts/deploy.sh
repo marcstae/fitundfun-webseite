@@ -6,6 +6,18 @@
 # Migrationen laufen nie ohne Backup.
 set -euo pipefail
 
+# Alte Kopien in DEPLOY_BACKUP_DIR wegräumen: Die neuesten «behalten» (Standard 5) bleiben, ebenso jede Kopie
+# mit einer Datei BEHALTEN darin (z. B. Stand vor einem grossen Umbau; zählt nicht mit). Nur Ordner pre-…-<UTC>.
+aufraeumen() {
+  local ordner=$1 behalten=${2:-5} n=0 d
+  while IFS= read -r d; do
+    [ -e "$d/BEHALTEN" ] && continue
+    n=$((n + 1))
+    [ "$n" -le "$behalten" ] && continue
+    rm -rf -- "$d" && echo "Alte Kopie gelöscht: ${d##*/}"
+  done < <(for d in "$ordner"/pre-*Z; do [ -d "$d" ] && printf '%s %s\n' "${d##*-}" "$d"; done | sort -r | cut -d' ' -f2-)
+}
+
 # Alles in einer Funktion: «git pull» kann dieses Skript ändern, Bash liest es dann nicht mitten im Lauf neu.
 main() {
   cd "$(dirname "$0")/.."
@@ -44,6 +56,7 @@ main() {
     exit 1
   fi
   git tag -f deployed >/dev/null
+  aufraeumen "$DEPLOY_BACKUP_DIR" "${DEPLOY_BACKUP_BEHALTEN:-5}"
 
   # Secret über stdin, nicht in der Prozessliste.
   printf '{"secret":"%s"}' "$REVALIDATE_SECRET" |
@@ -51,4 +64,5 @@ main() {
   echo "Fertig: $neu läuft, Cache neu aufgebaut."
 }
 
-main "$@"
+# Nur ausführen, nicht beim Einlesen durch den Test (tests/deploy-aufraeumen.sh).
+[ "${BASH_SOURCE[0]}" != "$0" ] || main "$@"

@@ -62,6 +62,11 @@ export default async function KontaktPage() {
           <KontaktBlock key={block.id} titel={block.titel} items={block.items} />
         ))}
       </div>
+
+      <p className="mt-12 max-w-2xl text-xs leading-relaxed text-muted">
+        Besucherstatistik: Wir zählen Seitenaufrufe und Downloads ohne Cookies. IP-Adressen werden nicht
+        gespeichert, und die Zahlen bleiben auf unserem eigenen Server.
+      </p>
     </div>
   );
 }

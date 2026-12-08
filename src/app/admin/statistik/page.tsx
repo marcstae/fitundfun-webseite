@@ -162,9 +162,18 @@ function Inhalt({
     alleLager.find((l) => l.status === "veroeffentlicht") ??
     null;
 
-  // Langzeit: Besucher je Tag bzw. Woche, die Vorperiode auf denselben Positionen (graue Linie).
+  // Langzeit: Besucher je Tag bzw. Woche, die Vorperiode auf denselben Positionen (graue Linie). Pro Tag
+  // immer vergleichbar (Personen pro Tag, vor und nach der Umstellung); pro Woche erst, wenn auch die
+  // Vorperiode danach liegt: Vorher zählte eine Person an drei Tagen einer Woche dreifach.
   const jetzt = langzeit(daten, gewaehlt.von, gewaehlt.bis);
-  const davor = vorher ? langzeit(vorher, vergleich.von, vergleich.bis) : [];
+  const davor = vorher && (!proWoche || besucherVergleichbar) ? langzeit(vorher, vergleich.von, vergleich.bis) : [];
+  const ab = daten.eindeutigAb;
+  const gemischt = proWoche && !!ab && gewaehlt.von < ab;
+  const ohneVergleich = proWoche && !!ab && !!vorher && !besucherVergleichbar;
+  const umstellung =
+    gemischt || ohneVergleich
+      ? ` Bis ${mitJahr(ab)} zählte dieselbe Person an jedem Tag neu${gemischt ? ", die Wochen davor sind darum höher" : ""}${ohneVergleich ? "; darum noch ohne Vergleich" : ""}.`
+      : "";
   const punkte = jetzt.map((p, i) => ({
     zeitraum: zeitraumText(p),
     datum: kurzDatum(p.von),
@@ -206,7 +215,7 @@ function Inhalt({
         <Kasten titel="Letzte 48 Stunden" text="Besucher pro Stunde, Schweizer Zeit. Gilt immer, egal welcher Zeitraum gewählt ist.">
           <StundenDiagramm stunden={stunden} beschriftung={tagesnamen(stunden)} />
         </Kasten>
-        <Kasten titel={`Besucher pro ${proWoche ? "Woche" : "Tag"}`} text={davor.length ? `Im gewählten Zeitraum; grau zum Vergleich ${vergleich.label}.` : "Im gewählten Zeitraum."}>
+        <Kasten titel={`Besucher pro ${proWoche ? "Woche" : "Tag"}`} text={`${davor.length ? `Im gewählten Zeitraum; grau zum Vergleich ${vergleich.label}.` : "Im gewählten Zeitraum."}${umstellung}`}>
           <LangzeitDiagramm punkte={punkte} titelAktuell={titelAktuell} titelVorher={davor.length ? vergleich.label : null} />
           <Tabelle punkte={punkte} proWoche={proWoche} titelVorher={davor.length ? vergleich.label : null} />
         </Kasten>

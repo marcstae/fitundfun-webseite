@@ -9,6 +9,10 @@ import {
   istBot,
   regionName,
   aeltesteSaison,
+  langzeit,
+  letzte48,
+  tagesnamen,
+  montag,
   anteile,
   heatmap,
   saisonKurven,
@@ -93,12 +97,12 @@ test("zuerichTag: Schweizer Kalendertag über Jahreswechsel und Zeitumstellung",
   assert.equal(zuerichTag(new Date("2027-03-28T22:30:00Z")), "2027-03-29"); // Sommerzeit: 00:30
 });
 
-test("besucherHash: gleich am selben Tag, anders am nächsten, 16 Hex-Zeichen", () => {
-  const a = besucherHash("203.0.113.7", IPHONE, "2027-01-10");
+test("besucherHash: gleich mit gleichem Salz (über Tage), anders mit anderem Salz oder anderer IP", () => {
+  const a = besucherHash("salz-2026", "203.0.113.7", IPHONE);
   assert.match(a, /^[0-9a-f]{16}$/);
-  assert.equal(besucherHash("203.0.113.7", IPHONE, "2027-01-10"), a);
-  assert.notEqual(besucherHash("203.0.113.8", IPHONE, "2027-01-10"), a);
-  assert.notEqual(besucherHash("203.0.113.7", IPHONE, "2027-01-11"), besucherHash("203.0.113.7", IPHONE, "2027-01-10"));
+  assert.equal(besucherHash("salz-2026", "203.0.113.7", IPHONE), a, "dieselbe Person, ganze Saison");
+  assert.notEqual(besucherHash("salz-2026", "203.0.113.8", IPHONE), a);
+  assert.notEqual(besucherHash("salz-2027", "203.0.113.7", IPHONE), a, "neue Saison: nicht verknüpfbar");
 });
 
 test("zaehltDownload: nur GET, ohne Range oder ab Byte 0", () => {
@@ -177,18 +181,11 @@ test("standort: Land und Kanton aus den Cloudflare-Headern, unbekannt und Tor le
   assert.equal(regionName("DE-BY"), "Deutschland (BY)");
 });
 
-test("zeitraum: freie Auswahl (Klick auf eine Säule), nur gültig und bis heute", () => {
-  assert.deepEqual(zeitraum(undefined, "2027-01-10", "2027-01-04", "2027-01-10"), { key: "auswahl", von: "2027-01-04", bis: "2027-01-10" });
-  for (const [von, bis] of [["2027-01-10", "2027-01-04"], ["2027-01-04", "2027-01-11"], ["x", "2027-01-05"], ["2010-01-01", "2027-01-01"]]) {
-    assert.equal(zeitraum("7", "2027-01-10", von, bis).key, "7", `${von}–${bis}`);
-  }
-});
-
 test("vergleichsZeitraum: Saison mit Vorsaison bis zum gleichen Tag, sonst gleich lang davor", () => {
   assert.deepEqual(vergleichsZeitraum({ key: "saison-2026", von: "2026-10-01", bis: "2027-01-10" }), { key: "saison-2025", von: "2025-10-01", bis: "2026-01-10", label: "Vorsaison 2025/26" });
   assert.deepEqual(vergleichsZeitraum({ key: "saison-2024", von: "2024-10-01", bis: "2025-09-30" }), { key: "saison-2023", von: "2023-10-01", bis: "2024-09-29", label: "Vorsaison 2023/24" }, "Schaltjahr: 365 Tage ab 1.10.");
   assert.deepEqual(vergleichsZeitraum({ key: "30", von: "2026-12-12", bis: "2027-01-10" }), { key: "vorher", von: "2026-11-12", bis: "2026-12-11", label: "30 Tage davor" });
-  assert.equal(vergleichsZeitraum({ key: "auswahl", von: "2027-01-10", bis: "2027-01-10" }).label, "Vortag");
+  assert.equal(vergleichsZeitraum({ key: "1", von: "2027-01-10", bis: "2027-01-10" }).label, "Vortag");
 });
 
 test("veraenderung und anteile", () => {
@@ -226,4 +223,41 @@ test("heatmap: Schweizer Stunde im Winter (+1) und Sommer (+2), Montag = 0", () 
   assert.equal(r[0][20], 2);
   assert.equal(r[6][0], 1);
   assert.equal(r.flat().reduce((a, b) => a + b), 6);
+});
+
+test("montag und langzeit: Tage bis 60, darüber Wochen mit eindeutigen Besuchern der Woche", () => {
+  assert.equal(montag("2026-12-08"), "2026-12-07");
+  assert.equal(montag("2026-12-13"), "2026-12-07");
+  assert.equal(montag("2026-12-14"), "2026-12-14");
+  const tage = [{ tag: "2026-12-08", besucher: 3, downloads: 1 }, { tag: "2026-12-09", besucher: 3, downloads: 0 }];
+  const kurz = langzeit({ tage, wochen: [] }, "2026-12-07", "2026-12-13");
+  assert.deepEqual(kurz.map((p) => p.besucher), [0, 3, 3, 0, 0, 0, 0]);
+  // Dieselben 3 Personen an zwei Tagen: Woche zählt 3, nicht 6.
+  const lang = langzeit({ tage, wochen: [{ montag: "2026-12-07", besucher: 3, downloads: 1 }] }, "2026-10-01", "2026-12-13");
+  assert.deepEqual(lang.find((p) => p.von === "2026-12-07"), { von: "2026-12-07", bis: "2026-12-13", besucher: 3, downloads: 1 });
+});
+
+test("tagesnamen: zu jeder Stunde «Heute», nie zwei Namen (oder Name und «jetzt») näher als 12 Stunden", () => {
+  for (let h = 0; h < 24; h++) {
+    for (const monat of [0, 6]) {
+      const { namen, jetzt } = tagesnamen(letzte48([], new Date(Date.UTC(2026, monat, 8, h, 30))));
+      const wann = `${h}:30 UTC, Monat ${monat + 1}`;
+      assert.equal(namen.at(-1)?.name, "Heute", wann);
+      assert.ok(namen.some((n) => n.name === "Gestern"), wann);
+      assert.equal(jetzt, !namen.at(-1)!.rechts, `${wann}: entweder «jetzt» oder «Heute» rechts`);
+      namen.forEach((n, i) => {
+        if (!n.rechts) assert.ok((namen[i + 1]?.von ?? 48) - n.von >= 12, `${wann}: ${n.name} zu knapp`);
+      });
+    }
+  }
+});
+
+test("letzte48: 48 Stunden bis jetzt, Schweizer Zeit, «Heute»/«Gestern», Werte an der richtigen Stunde", () => {
+  const jetzt = new Date("2026-12-08T13:20:00Z"); // 14:20 Uhr in Zürich
+  const s = letzte48([{ stunde: "2026-12-08 13", besucher: 4, downloads: 1 }, { stunde: "2026-12-07 23", besucher: 2, downloads: 0 }], jetzt);
+  assert.equal(s.length, 48);
+  assert.deepEqual(s.at(-1), { tag: "2026-12-08", stunde: 14, tagName: "Heute", label: "Heute 14–15 Uhr", besucher: 4, downloads: 1 });
+  assert.equal(s.find((x) => x.besucher === 2)?.label, "Heute 0–1 Uhr", "23 UTC = 0 Uhr Schweizer Zeit");
+  assert.equal(s[0].label, "Vorgestern 15–16 Uhr");
+  assert.equal(s.filter((x) => x.tagName === "Gestern").length, 24);
 });

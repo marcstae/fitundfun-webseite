@@ -65,7 +65,9 @@ export default async function KontaktPage() {
 
       <p className="mt-12 max-w-2xl text-xs leading-relaxed text-muted">
         Besucherstatistik: Wir zählen Seitenaufrufe und Downloads ohne Cookies. IP-Adressen werden nicht
-        gespeichert, und die Zahlen bleiben auf unserem eigenen Server.
+        gespeichert. Wiederkehrende Besuche erkennen wir während einer Saison an einem unkenntlich gemachten
+        Kennwert aus IP-Adresse und Browser; den Schlüssel dazu löschen wir jedes Jahr am 1. Oktober. Die
+        Zahlen bleiben auf unserem eigenen Server.
       </p>
     </div>
   );

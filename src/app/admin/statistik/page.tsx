@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ArrowDown, ArrowUp, CircleAlert, Lock, Mail, MousePointerClick } from "lucide-react";
-import { AufbewahrungWahl, Favicon, Heatmap, SaisonVergleich, Verlauf, type Ereignis } from "@/components/admin/statistik";
+import { AufbewahrungWahl, Favicon, Heatmap, LangzeitDiagramm, SaisonVergleich, StundenDiagramm, type LangzeitPunkt } from "@/components/admin/statistik";
 import { getEinstellungen } from "@/lib/data";
 import { pbRequest } from "@/lib/pb";
 import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
@@ -12,12 +12,15 @@ import {
   heatmap,
   herkunftIcon,
   kurzDatum,
+  langzeit,
+  letzte48,
   regionName,
   saisonJahr,
   saisonKurven,
   saisonName,
   saisons,
   seitenName,
+  tagesnamen,
   vergleichsZeitraum,
   veraenderung,
   verlauf,
@@ -45,11 +48,11 @@ type Dokument = Pick<DokumentRecord, "id" | "name" | "lager" | "created" | "upda
 export default async function AdminStatistikPage({
   searchParams,
 }: {
-  searchParams: Promise<{ zeitraum?: string; von?: string; bis?: string }>;
+  searchParams: Promise<{ zeitraum?: string }>;
 }) {
-  const { zeitraum: param, von, bis } = await searchParams;
+  const { zeitraum: param } = await searchParams;
   const heute = zuerichTag();
-  const gewaehlt = zeitraum(param, heute, von, bis);
+  const gewaehlt = zeitraum(param, heute);
   const vergleich = vergleichsZeitraum(gewaehlt);
 
   // Layout und Seite rendern parallel: Ohne Anmeldung leitet das Layout um, hier nicht abfragen.
@@ -95,16 +98,8 @@ export default async function AdminStatistikPage({
         <Filtergruppe titel="Zeitraum" aktiv={gewaehlt.key} punkte={ZEITRAEUME.map((z) => ({ key: z.key, label: z.label }))} />
         <Filtergruppe titel="Saison" aktiv={gewaehlt.key} punkte={saisons(aeltester, heute).map((j) => ({ key: `saison-${j}`, label: saisonName(j) }))} />
       </nav>
-      <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm font-semibold text-muted">
-        <span>
-          {mitJahr(gewaehlt.von)}
-          {gewaehlt.bis !== gewaehlt.von ? ` – ${gewaehlt.bis === heute ? "heute" : mitJahr(gewaehlt.bis)}` : ""}
-        </span>
-        {gewaehlt.key === "auswahl" ? (
-          <Link href="/admin/statistik" className="inline-flex min-h-11 items-center text-accent hover:underline">
-            Auswahl aufheben
-          </Link>
-        ) : null}
+      <p className="mt-3 text-sm font-semibold text-muted">
+        {mitJahr(gewaehlt.von)} – {gewaehlt.bis === heute ? "heute" : mitJahr(gewaehlt.bis)}
       </p>
 
       {!daten ? (
@@ -116,7 +111,9 @@ export default async function AdminStatistikPage({
           daten={daten}
           // Veränderung nur, wenn es für den ganzen Vergleichszeitraum Daten gibt (sonst irreführend hoch).
           vorher={aeltester && aeltester <= vergleich.von ? vorher : null}
-          vergleichLabel={vergleich.label}
+          // Eindeutige Besucher erst ab der Umstellung vergleichbar (vorher nur pro Tag eindeutig).
+          besucherVergleichbar={!!daten.eindeutigAb && vergleich.von >= daten.eindeutigAb}
+          vergleich={vergleich}
           gewaehlt={gewaehlt}
           heute={heute}
           dokumente={[...oeffentlich, ...intern]}
@@ -138,7 +135,8 @@ export default async function AdminStatistikPage({
 function Inhalt({
   daten,
   vorher,
-  vergleichLabel,
+  besucherVergleichbar,
+  vergleich,
   gewaehlt,
   heute,
   dokumente,
@@ -146,7 +144,8 @@ function Inhalt({
 }: {
   daten: Auswertung;
   vorher: Auswertung | null;
-  vergleichLabel: string;
+  besucherVergleichbar: boolean;
+  vergleich: Zeitraum & { label: string };
   gewaehlt: Zeitraum;
   heute: string;
   dokumente: Dokument[];
@@ -155,33 +154,32 @@ function Inhalt({
   const { summen } = daten;
   const balken = verlauf(daten.tage, gewaehlt.von, gewaehlt.bis);
   const proWoche = balken.length > 0 && balken[0].von !== balken[0].bis;
-  const index = (tag: string) => balken.findIndex((b) => b.von <= tag && tag <= b.bis);
 
-  // Lager der Saison, in der der Zeitraum endet; sonst das veröffentlichte (Dokumente und Band).
+  // Lager der Saison, in der der Zeitraum endet; sonst das veröffentlichte (Dokumentliste).
   const lagerTag = (l: LagerRecord) => (l.datum_von || "").slice(0, 10);
   const lager =
     alleLager.find((l) => lagerTag(l) && saisonJahr(lagerTag(l)) === saisonJahr(gewaehlt.bis)) ??
     alleLager.find((l) => l.status === "veroeffentlicht") ??
     null;
-  const band = (() => {
-    if (!lager?.datum_von || !lager.datum_bis) return null;
-    const von = balken.findIndex((b) => b.bis >= lagerTag(lager));
-    const bis = balken.findLastIndex((b) => b.von <= lager.datum_bis.slice(0, 10));
-    return von >= 0 && bis >= von ? { von, bis } : null;
-  })();
-  const ereignisse: Ereignis[] = dokumente.flatMap((d) => {
-    const hoch = pbTag(d.created);
-    if (!hoch) return [];
-    const geaendert = pbTag(d.updated);
-    return [
-      { index: index(hoch), text: `«${d.name}» hochgeladen` },
-      ...(geaendert !== hoch ? [{ index: index(geaendert), text: `«${d.name}» geändert` }] : []),
-    ].filter((e) => e.index >= 0);
-  });
+
+  // Langzeit: Besucher je Tag bzw. Woche, die Vorperiode auf denselben Positionen (graue Linie).
+  const jetzt = langzeit(daten, gewaehlt.von, gewaehlt.bis);
+  const davor = vorher ? langzeit(vorher, vergleich.von, vergleich.bis) : [];
+  const punkte = jetzt.map((p, i) => ({
+    zeitraum: zeitraumText(p),
+    datum: kurzDatum(p.von),
+    wert: p.besucher,
+    vorher: davor[i]?.besucher ?? null,
+    vorherZeitraum: davor[i] ? zeitraumText(davor[i]) : "",
+  }));
+  const stunden = letzte48(daten.letzte48);
 
   const lagerbeginne = Object.fromEntries(alleLager.filter((l) => lagerTag(l)).map((l) => [saisonJahr(lagerTag(l)), lagerTag(l)]));
   const saison = /^saison-(\d{4})$/.exec(gewaehlt.key);
   const hervorgehoben = saison ? Number(saison[1]) : saisonJahr(heute);
+  const titelAktuell = saison
+    ? `Saison ${saisonName(hervorgehoben)}`
+    : (ZEITRAEUME.find((z) => z.key === gewaehlt.key)?.label ?? "");
   const kurven = saisonKurven(daten.alleTage, lagerbeginne, "downloads", heute).map((k) => ({
     jahr: k.jahr,
     label: saisonName(k.jahr),
@@ -191,11 +189,12 @@ function Inhalt({
 
   return (
     <>
+      {/* Status zuerst (umgekehrte Pyramide): Zahl, Veränderung, Mini-Verlauf. Zählweise unten in «So wird gezählt». */}
       <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Kachel titel="Besucher" wert={summen.besucher} hinweis="pro Tag gezählt" reihe={balken.map((b) => b.besucher)} vorher={vorher?.summen.besucher} vergleich={vergleichLabel} />
-        <Kachel titel="Seitenaufrufe" wert={summen.seitenaufrufe} reihe={balken.map((b) => b.seitenaufrufe)} vorher={vorher?.summen.seitenaufrufe} vergleich={vergleichLabel} />
-        <Kachel titel="Downloads" wert={summen.downloads} hinweis="pro Person und Tag" reihe={balken.map((b) => b.downloads)} vorher={vorher?.summen.downloads} vergleich={vergleichLabel} />
-        <Kachel titel="Lagerpasswort" wert={summen.freischaltungen} hinweis="richtig eingegeben" reihe={balken.map((b) => b.freischaltungen)} vorher={vorher?.summen.freischaltungen} vergleich={vergleichLabel} />
+        <Kachel titel="Besucher" wert={summen.besucher} reihe={jetzt.map((p) => p.besucher)} vorher={besucherVergleichbar ? vorher?.summen.besucher : undefined} vergleich={vergleich.label} />
+        <Kachel titel="Seitenaufrufe" wert={summen.seitenaufrufe} reihe={balken.map((b) => b.seitenaufrufe)} vorher={vorher?.summen.seitenaufrufe} vergleich={vergleich.label} />
+        <Kachel titel="Downloads" wert={summen.downloads} reihe={balken.map((b) => b.downloads)} vorher={vorher?.summen.downloads} vergleich={vergleich.label} />
+        <Kachel titel="Freischaltungen" wert={summen.freischaltungen} reihe={balken.map((b) => b.freischaltungen)} vorher={vorher?.summen.freischaltungen} vergleich={vergleich.label} />
         <Kachel
           titel="Mit dem Handy"
           wert={summen.besucher ? `${Math.round((summen.handy / summen.besucher) * 100)} %` : "–"}
@@ -203,38 +202,33 @@ function Inhalt({
         />
       </dl>
 
-      <Kasten titel="Verlauf" text={`${summen.besucher} Besucher und ${summen.downloads} Downloads, ${proWoche ? "pro Woche" : "pro Tag"}.`}>
-        <Verlauf
-          saeulen={balken.map((b) => ({
-            zeitraum: zeitraumText(b),
-            datum: kurzDatum(b.von),
-            href: `/admin/statistik?von=${b.von}&bis=${b.bis}`,
-            besucher: b.besucher,
-            downloads: b.downloads,
-          }))}
-          ereignisse={ereignisse}
-          lager={band}
-        />
-        <Tabelle balken={balken} proWoche={proWoche} />
-      </Kasten>
-
       <div className="grid gap-5 lg:grid-cols-2">
-        <Kasten titel="Saisonvergleich" text="Downloads seit dem 1. Oktober, aufsummiert und auf den Lagerbeginn der Saison ausgerichtet.">
-          <SaisonVergleich kurven={kurven} einheit="Downloads" />
+        <Kasten titel="Letzte 48 Stunden" text="Besucher pro Stunde, Schweizer Zeit. Gilt immer, egal welcher Zeitraum gewählt ist.">
+          <StundenDiagramm stunden={stunden} beschriftung={tagesnamen(stunden)} />
         </Kasten>
-        <Kasten titel="Wann und womit" text="Besucher nach Wochentag und Stunde, Schweizer Zeit. Die aus Umami übernommenen Besuche fehlen hier, ihnen fehlt die Uhrzeit.">
-          <Heatmap raster={heatmap(daten.stunden)} />
-          <GeraeteBalken geraete={daten.geraete} />
+        <Kasten titel={`Besucher pro ${proWoche ? "Woche" : "Tag"}`} text={davor.length ? `Im gewählten Zeitraum; grau zum Vergleich ${vergleich.label}.` : "Im gewählten Zeitraum."}>
+          <LangzeitDiagramm punkte={punkte} titelAktuell={titelAktuell} titelVorher={davor.length ? vergleich.label : null} />
+          <Tabelle punkte={punkte} proWoche={proWoche} titelVorher={davor.length ? vergleich.label : null} />
         </Kasten>
       </div>
 
       <DokumenteLager daten={daten} balken={balken} lager={lager} dokumente={dokumente.filter((d) => d.lager === lager?.id)} />
 
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Kasten titel="Saisonvergleich" text="Downloads seit dem 1. Oktober, aufsummiert und auf den Lagerbeginn der Saison ausgerichtet.">
+          <SaisonVergleich kurven={kurven} einheit="Downloads" />
+        </Kasten>
+        <Kasten titel="Wann und womit" text="Besucher nach Wochentag und Stunde, Schweizer Zeit.">
+          <Heatmap raster={heatmap(daten.stunden)} />
+          <GeraeteBalken geraete={daten.geraete} />
+        </Kasten>
+      </div>
+
       <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <Rangliste titel="Seiten" text="Aufrufe" zeilen={daten.seiten.map((z) => ({ ...z, name: seitenName(z.name) }))} />
         <Rangliste
           titel="Herkunft"
-          text="Besucher; «Direkt» heisst ohne Herkunft, etwa aus einer Mail-App, einem Lesezeichen oder eingetippt"
+          text="Besucher. «E-Mail»: Link im Webmail geöffnet, die Symbole zeigen welche Dienste. «Direkt»: ohne erkennbare Herkunft, etwa aus der Mail-App auf dem Handy, einem Lesezeichen oder eingetippt."
           zeilen={daten.herkunft}
           symbol={herkunftSymbol}
         />
@@ -245,21 +239,50 @@ function Inhalt({
           <Rangliste titel="Regionen" text="Besucher; Kanton oder Bundesland laut Cloudflare" zeilen={daten.regionen.map((z) => ({ ...z, name: regionName(z.name) }))} />
         ) : null}
       </div>
+
+      <SoWirdGezaehlt eindeutigAb={daten.eindeutigAb} />
     </>
+  );
+}
+
+/** Zählweise an einer Stelle statt Hinweisen unter jeder Zahl. */
+function SoWirdGezaehlt({ eindeutigAb }: { eindeutigAb: string }) {
+  return (
+    <details className="mt-5 rounded-[1.5rem] border border-ink/10 bg-white p-5 text-sm sm:p-6">
+      <summary className="cursor-pointer font-display text-xl text-ink">So wird gezählt</summary>
+      <ul className="mt-3 list-disc space-y-1.5 pl-5 font-semibold leading-relaxed text-muted">
+        <li>
+          <span className="text-ink">Besucher</span> sind verschiedene Personen, ohne Cookies erkannt an einem Kennwert aus
+          IP-Adresse und Browser, der jede Saison wechselt.
+          {eindeutigAb ? ` Vor dem ${kurzDatum(eindeutigAb)} ${eindeutigAb.slice(0, 4)} zählt dieselbe Person an jedem Tag neu.` : ""} Wechselt die IP-Adresse (Handy), kann eine Person doppelt zählen.
+        </li>
+        <li>
+          <span className="text-ink">Downloads:</span> Lädt jemand dasselbe Dokument am gleichen Tag mehrmals, zählt es einmal.
+        </li>
+        <li>
+          <span className="text-ink">Freischaltungen:</span> wie oft das Lagerpasswort richtig eingegeben wurde.
+        </li>
+        <li>
+          <span className="text-ink">Nicht gezählt:</span> Bots und Link-Vorschauen (WhatsApp, iMessage …) sowie alles, solange man im
+          Cockpit angemeldet ist. Eigene Kontrollen verfälschen die Zahlen so nicht; zum Ausprobieren ein privates Fenster nehmen.
+        </li>
+      </ul>
+    </details>
   );
 }
 
 /** Dokumente des Lagers, auch nie geöffnete: Downloads im Zeitraum, Verlauf, seit der letzten Änderung. */
 function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung; balken: Balken[]; lager: LagerRecord | null; dokumente: Dokument[] }) {
   const index = (tag: string) => balken.findIndex((b) => b.von <= tag && tag <= b.bis);
-  const seit = new Map(daten.dokumentSeit.map((d) => [d.dokument, d.downloads]));
+  const seit = new Map(daten.dokumentSeit.map((d) => [d.dokument, d.personen]));
+  const personen = new Map(daten.dokumente.map((d) => [d.dokument, d.personen]));
   const zeilen = dokumente.map((d) => {
     const reihe = balken.map(() => 0);
     for (const t of daten.dokumentTage) {
       const i = t.dokument === d.id ? index(t.tag) : -1;
       if (i >= 0) reihe[i] += t.downloads;
     }
-    return { ...d, reihe, imZeitraum: reihe.reduce((s, w) => s + w, 0) };
+    return { ...d, reihe, imZeitraum: personen.get(d.id) ?? 0 };
   });
   const max = Math.max(1, ...zeilen.map((z) => z.imZeitraum));
   const eigene = new Set(dokumente.map((d) => d.id));
@@ -267,7 +290,7 @@ function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung
   return (
     <Kasten
       titel={lager ? `Dokumente Lager ${lager.jahr}` : "Dokumente"}
-      text="Downloads im Zeitraum (eine Person pro Dokument und Tag), Verlauf und Downloads seit der letzten Änderung des Dokuments. Nicht geöffnete sind markiert."
+      text="Wie viele verschiedene Personen ein Dokument im Zeitraum geöffnet haben, Verlauf der Downloads und Personen seit der letzten Änderung. Nicht geöffnete sind markiert."
     >
       {zeilen.length ? (
         <ul className="divide-y divide-ink/5">
@@ -283,7 +306,7 @@ function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung
                   ) : null}
                   {d.updated ? (
                     <span>
-                      seit Änderung am {kurzDatum(pbTag(d.updated))}: {seit.get(d.id) ?? 0}
+                      seit Änderung am {kurzDatum(pbTag(d.updated))}: {seit.get(d.id) ?? 0} {(seit.get(d.id) ?? 0) === 1 ? "Person" : "Personen"}
                     </span>
                   ) : null}
                   {d.imZeitraum === 0 ? (
@@ -320,7 +343,7 @@ function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung
                   </span>
                 </span>
                 <span className="text-xs text-muted">
-                  <strong className="text-sm text-ink">{d.downloads}</strong> · zuletzt {ZULETZT.format(new Date(d.zuletzt.replace(" ", "T")))}
+                  <strong className="text-sm text-ink">{d.personen}</strong> {d.personen === 1 ? "Person" : "Personen"} · zuletzt {ZULETZT.format(new Date(d.zuletzt.replace(" ", "T")))}
                 </span>
               </li>
             ))}
@@ -368,26 +391,24 @@ function GeraeteBalken({ geraete }: { geraete: { name: string; anzahl: number }[
   );
 }
 
-function Tabelle({ balken, proWoche }: { balken: Balken[]; proWoche: boolean }) {
+function Tabelle({ punkte, proWoche, titelVorher }: { punkte: LangzeitPunkt[]; proWoche: boolean; titelVorher: string | null }) {
   return (
     <details className="mt-4 text-sm">
-      <summary className="cursor-pointer py-1 font-bold text-ink">Verlauf als Tabelle</summary>
+      <summary className="cursor-pointer py-1 font-bold text-ink">Als Tabelle</summary>
       <table className="mt-2 w-full text-left tabular-nums">
         <thead className="text-xs uppercase tracking-wide text-muted">
           <tr>
             <th className="py-1 font-bold">{proWoche ? "Woche" : "Tag"}</th>
             <th className="py-1 text-right font-bold">Besucher</th>
-            <th className="py-1 text-right font-bold">Aufrufe</th>
-            <th className="py-1 text-right font-bold">Downloads</th>
+            {titelVorher ? <th className="py-1 text-right font-bold">{titelVorher}</th> : null}
           </tr>
         </thead>
         <tbody>
-          {balken.map((b) => (
-            <tr key={b.von} className="border-t border-ink/5">
-              <td className="py-1">{zeitraumText(b)}</td>
-              <td className="py-1 text-right">{b.besucher}</td>
-              <td className="py-1 text-right">{b.seitenaufrufe}</td>
-              <td className="py-1 text-right">{b.downloads}</td>
+          {punkte.map((p) => (
+            <tr key={p.zeitraum} className="border-t border-ink/5">
+              <td className="py-1">{p.zeitraum}</td>
+              <td className="py-1 text-right">{p.wert}</td>
+              {titelVorher ? <td className="py-1 text-right text-muted">{p.vorher ?? "–"}</td> : null}
             </tr>
           ))}
         </tbody>
@@ -437,14 +458,12 @@ function Sparkline({ werte, hoehe = 28 }: { werte: number[]; hoehe?: number }) {
 function Kachel({
   titel,
   wert,
-  hinweis,
   reihe,
   vorher,
   vergleich,
 }: {
   titel: string;
   wert: number | string;
-  hinweis?: string;
   reihe: number[];
   vorher?: number;
   vergleich?: string;
@@ -454,7 +473,6 @@ function Kachel({
     <div className="flex flex-col rounded-[1.25rem] border border-ink/10 bg-white p-4">
       <dt className="text-sm font-semibold text-muted">{titel}</dt>
       <dd className="mt-1 text-3xl font-bold text-ink">{wert}</dd>
-      {hinweis ? <dd className="text-xs text-muted">{hinweis}</dd> : null}
       {delta !== null ? (
         <dd className={cn("mt-1 inline-flex flex-wrap items-center gap-x-1 text-xs font-bold", delta >= 0 ? "text-emerald-700" : "text-rose-700")}>
           {delta >= 0 ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
@@ -480,23 +498,26 @@ function Balkenzeile({ anzahl, max }: { anzahl: number; max: number }) {
   );
 }
 
-function herkunftSymbol(name: string) {
+function herkunftSymbol({ name, dienste }: { name: string; dienste?: string }) {
   if (name === DIREKT) return <MousePointerClick className="size-4 shrink-0 text-muted" aria-hidden />;
+  // «E-Mail»: die Favicons der Webmail-Dienste, über die jemand kam; ohne bekannten Dienst das Mail-Symbol.
+  const liste = name === "E-Mail" && dienste ? dienste.split(",").sort() : [];
+  if (liste.length)
+    return (
+      <span className="flex shrink-0 items-center gap-1" title={liste.join(", ")}>
+        {liste.map((d) => {
+          const icon = herkunftIcon(d);
+          return icon ? <Favicon key={d} src={icon} /> : null;
+        })}
+        <span className="sr-only">{liste.join(", ")}:</span>
+      </span>
+    );
   const icon = herkunftIcon(name);
   return icon ? <Favicon src={icon} /> : <Mail className="size-4 shrink-0 text-muted" aria-hidden />;
 }
 
-function Rangliste({
-  titel,
-  text,
-  zeilen,
-  symbol,
-}: {
-  titel: string;
-  text: string;
-  zeilen: { name: string; anzahl: number }[];
-  symbol?: (name: string) => React.ReactNode;
-}) {
+type Zeile = { name: string; anzahl: number; dienste?: string };
+function Rangliste({ titel, text, zeilen, symbol }: { titel: string; text: string; zeilen: Zeile[]; symbol?: (z: Zeile) => React.ReactNode }) {
   const max = Math.max(1, ...zeilen.map((z) => z.anzahl));
   return (
     <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-6">
@@ -507,7 +528,7 @@ function Rangliste({
           {zeilen.map((z) => (
             <li key={z.name}>
               <p className="flex items-center gap-2 break-words text-sm font-semibold text-ink">
-                {symbol?.(z.name)}
+                {symbol?.(z)}
                 <span className="min-w-0 break-words">{z.name}</span>
               </p>
               <Balkenzeile anzahl={z.anzahl} max={max} />

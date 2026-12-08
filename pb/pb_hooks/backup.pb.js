@@ -29,6 +29,28 @@ onBootstrap((e) => {
   }
 });
 
+// Nach jedem Start, auch nach einer Wiederherstellung (PocketBase startet dafür neu): den Cache der
+// Website verwerfen. Sonst zeigt sie bis zu 5 Minuten den alten Stand, und das Cockpit hält Datensätze,
+// die es nicht mehr gibt (Speichern scheitert). Die Website braucht dafür PocketBase nicht; neu lädt
+// sie erst beim nächsten Aufruf. Beim Deploy erneuert danach scripts/deploy.sh den Cache.
+onBootstrap((e) => {
+  e.next();
+  const schluessel = $os.getenv("REVALIDATE_SECRET");
+  if (!schluessel) return;
+  try {
+    const antwort = $http.send({
+      url: `${$os.getenv("WEB_INTERNAL_URL") || "http://web:3000"}/api/revalidate`,
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ secret: schluessel }),
+      timeout: 5,
+    });
+    console.log(`fitundfun: Website-Cache nach dem Start verworfen (${antwort.statusCode})`);
+  } catch {
+    console.log("fitundfun: Website noch nicht erreichbar, Cache nicht verworfen (beim Deploy normal)");
+  }
+});
+
 routerAdd("GET", "/api/backup", (e) => {
   const b = require(`${__hooks}/backup.js`);
   b.nurCockpit(e.auth);

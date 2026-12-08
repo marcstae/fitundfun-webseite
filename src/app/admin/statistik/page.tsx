@@ -36,9 +36,6 @@ export default async function AdminStatistikPage({ searchParams }: { searchParam
     <div>
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Auswertung</p>
       <h1 className="camp-display mt-2 text-4xl text-ink sm:text-5xl">Statistik</h1>
-      <p className="mt-3 max-w-2xl text-sm font-semibold leading-relaxed text-muted">
-        Besuche und Downloads der Website, ohne Cookies und ohne IP-Adressen.
-      </p>
 
       <nav aria-label="Zeitraum" className="mt-6 flex flex-wrap gap-2">
         {ZEITRAEUME.map((z) => (

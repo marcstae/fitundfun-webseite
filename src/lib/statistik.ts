@@ -261,6 +261,24 @@ export function vergleichsZeitraum(z: Zeitraum): Zeitraum & { label: string } {
   return { key: "vorher", von: tagPlus(z.von, -laenge), bis: tagPlus(z.von, -1), label: laenge === 1 ? "Vortag" : `${laenge} Tage davor` };
 }
 
+/**
+ * Was sich mit der Vorperiode vergleichen lässt. Vor «eindeutigAb» (Umstellung aufs Saison-Salz) zählte
+ * dieselbe Person an jedem Tag neu. Pro Tag ist das gleich (Personen pro Tag), über mehrere Tage nicht:
+ * Eine Person an drei Tagen zählte dreifach. Darum Besucher-Summen (Kachel) und Wochen erst vergleichen,
+ * wenn auch die Vorperiode nach der Umstellung liegt; dazu der Satz, warum Wochen höher sind oder der
+ * Vergleich fehlt.
+ */
+export function vergleichbarkeit(eindeutigAb: string, gewaehlt: Zeitraum, vergleich: Zeitraum, proWoche: boolean, mitVorher: boolean) {
+  const besucher = !!eindeutigAb && vergleich.von >= eindeutigAb;
+  const gemischt = proWoche && !!eindeutigAb && gewaehlt.von < eindeutigAb;
+  const ohneVergleich = proWoche && !!eindeutigAb && mitVorher && !besucher;
+  const hinweis =
+    gemischt || ohneVergleich
+      ? ` Bis ${kurzDatum(eindeutigAb)} ${eindeutigAb.slice(0, 4)} zählte dieselbe Person an jedem Tag neu${gemischt ? ", die Wochen davor sind darum höher" : ""}${ohneVergleich ? "; darum noch ohne Vergleich" : ""}.`
+      : "";
+  return { besucher, linie: mitVorher && (!proWoche || besucher), hinweis };
+}
+
 /** Veränderung in Prozent (gerundet); null, wenn es vorher nichts gab. */
 export const veraenderung = (aktuell: number, vorher: number) => (vorher > 0 ? Math.round(((aktuell - vorher) / vorher) * 100) : null);
 

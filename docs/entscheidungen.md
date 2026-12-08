@@ -19,16 +19,16 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Begründung:** Die Lagerleitung schickt den Familien Links direkt per Mail, etwa auf Teilnehmerliste, Zimmerplan oder Letzte Info. Auf Jimdo brachen solche Links.
 - **Folgen:** Im Cockpit «Fassung hochladen, Link behalten». Links nie umbauen; bei einem Domainwechsel die alte Domain dauerhaft mit Pfad weiterleiten (siehe E-13).
 
-### E-03 Jimdo abgelöst
-- **Datum:** 2026-11-12
-- **Entscheid:** Die Migration `1700000017_import_jimdo.js` übernimmt beim ersten Start 110 Dokumente von 2011–2026. Teilnehmerlisten, Zimmerpläne und «Infos Leitende» kommen als geschützte Dokumente. Dazu kommen 11 Sponsorenlogos, die später entfernt wurden.
-- **Begründung:** Jimdo soll abgeschaltet werden.
+### E-03 Inhalte von Jimdo übernommen
+- **Datum:** 2026-11-12, ergänzt 2026-12-08
+- **Entscheid:** Die Migration `1700000017_import_jimdo.js` übernimmt beim ersten Start 110 Dokumente von 2011–2026. Teilnehmerlisten, Zimmerpläne und «Infos Leitende» kommen als geschützte Dokumente. Dazu kommen 11 Sponsorenlogos, die später entfernt wurden. Seit dem 8.12.2026 ist `fitund.fun` die Hauptseite. Die Jimdo-Seite läuft noch eine Weile parallel.
+- **Begründung:** Alles soll auf einer eigenen, gepflegten Seite liegen.
 - **Folgen:** Bewusst nicht übernommen:
   - Fotogalerien 2007–2010, weil Kinder darauf zu sehen sind; Fotos gehören ins geschützte Album.
   - zwei Blogeinträge
   - sechs Mini-Fotos von 2006
 
-  `quelle_url` für 2007–2010 zeigt noch auf Jimdo. Abschalten erst nach dem Backlog-Eintrag «Jimdo abschalten».
+  `quelle_url` für 2007–2010 zeigt noch auf Jimdo. Was auf Jimdo noch fehlt, gleicht der Backlog-Eintrag «Jimdo-Seite vollständig abgleichen» ab (#25).
 
 ### E-04 Schema nur über angehängte Migrationen
 - **Datum:** 2026-11-12

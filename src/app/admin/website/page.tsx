@@ -8,9 +8,9 @@ export default async function AdminWebsitePage() {
   return (
     <div>
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Darstellung</p>
-      <h1 className="camp-display mt-2 text-4xl text-ink sm:text-5xl">Website</h1>
+      <h1 className="camp-display mt-2 text-4xl text-ink sm:text-5xl">Startseite</h1>
       <p className="mt-3 max-w-2xl text-sm font-semibold leading-relaxed text-muted">
-        Startseite und Farbe der ganzen Website. Texte der Seiten Lagerhaus und Kontakt stehen unter «Inhaltsseiten».
+        Startbereich mit Video und Farbe der ganzen Website. Texte von Kontakt und Lagerhaus haben links je einen eigenen Punkt.
       </p>
 
       <div className="mt-8 space-y-6">

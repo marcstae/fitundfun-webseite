@@ -16,7 +16,7 @@ export default async function LagerhausPage() {
     getSeite("lagerhaus"),
     getEinstellungen().catch(() => null),
   ]);
-  // Alles ist im Cockpit unter «Inhaltsseiten» bearbeitbar.
+  // Alles ist im Cockpit unter «Lagerhaus» bearbeitbar.
   const haus = lagerhausInhalt(seite?.daten);
   const einleitung = sanitizeRichText(seite?.inhalt || LAGERHAUS_EINLEITUNG);
   // Eigenes Kopfbild (erstes Bild der Seite), sonst das Vorschaubild der Startseite.

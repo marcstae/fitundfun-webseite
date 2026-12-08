@@ -2,7 +2,7 @@ import type { KontaktRecord } from "./pb-types.ts";
 import { isValidHttpUrl } from "./utils.ts";
 
 /**
- * Inhalte von Lagerhaus- und Kontaktseite, im Cockpit unter «Inhaltsseiten» bearbeitbar
+ * Inhalte von Lagerhaus- und Kontaktseite, im Cockpit je unter eigenem Punkt bearbeitbar
  * (seiten.daten). Die Standardwerte sind die bisherigen Texte: Solange nichts gespeichert
  * ist, sieht die Website gleich aus wie vorher.
  */
@@ -162,7 +162,7 @@ export function sichtbarerKontakt(kontakt: KontaktRecord, zugang: boolean) {
   };
 }
 
-/** Bereiche im Cockpit-Tab «Inhaltsseiten» (Reihenfolge = Navigation; der erste öffnet zuerst). */
+/** Eigene Punkte der Cockpit-Navigation unter /admin/inhaltsseiten/<key> (Reihenfolge = Navigation). */
 export const INHALTSSEITEN_BEREICHE = [
   { key: "kontakt", label: "Kontakt", text: "Überschrift, Kontaktpersonen und Gruppen.", seite: "/kontakt" },
   { key: "links", label: "Nützliche Links", text: "Erscheinen auf jeder Lagerseite unter «Nützliche Links».", seite: null },

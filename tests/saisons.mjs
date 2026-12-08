@@ -127,6 +127,22 @@ try {
     assert.equal(await js("document.querySelector('details thead th').textContent"), "Woche");
     assert.ok((await js("document.querySelectorAll('details tbody tr').length")) >= 52, "ganzes Jahr in Wochen");
   });
+  await pruefe("«Alle»: ab dem ältesten Eintrag, Summen über alle Saisons, ohne Vergleich", async () => {
+    await geh("/admin/statistik");
+    await js("[...document.querySelectorAll('nav[aria-label=Zeitraum] a')].find((a) => a.textContent === 'Alle').click()");
+    assert.ok(await bis(async () => (await js("location.search")) === "?zeitraum=alle"));
+    await sleep(800);
+    assert.equal(await js("document.querySelector('nav[aria-label=Zeitraum] a[aria-current=page]').textContent"), "Alle");
+    assert.equal(await js("document.querySelector('nav[aria-label=Zeitraum] + p').textContent"), "15. Jan. 2024 – heute");
+    const summe = (k) => Object.values(erwartet).reduce((s, e) => s + e[k], 0);
+    const k = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
+    assert.deepEqual([k.Besucher, k.Seitenaufrufe, k.Downloads].map(Number), [summe("besucher"), summe("seiten"), summe("downloads")]);
+    assert.equal(await js("document.querySelector('dl').textContent.includes('ggü.')"), false, "keine Veränderung");
+    const langzeit = "[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent.startsWith('Besucher pro'))";
+    assert.equal(await js(`${langzeit}.querySelector('h2').textContent`), "Besucher pro Woche");
+    assert.equal(await js(`${langzeit}.querySelectorAll('polyline[class*="stroke-ink"]').length`), 0, "keine graue Vorperiode");
+    assert.ok((await js(`${langzeit}.querySelectorAll('tbody tr').length`)) >= 150, "Wochen ab Januar 2024");
+  });
   await pruefe("Herkunft: Webmail als eine Zeile «E-Mail» mit den Favicons der Dienste, Person über zwei Dienste zählt einmal", async () => {
     // Eine Person kommt an einem Tag über Gmail, an einem anderen über Bluewin: eine Person unter «E-Mail».
     sql(`insert into statistik (id, tag, typ, pfad, sammlung, dokument, herkunft, geraet, system, land, region, besucher, created) values

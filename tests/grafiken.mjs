@@ -183,7 +183,7 @@ try {
     assert.equal(await js(`${langzeit}.querySelectorAll('tbody tr').length`), 30);
     assert.match(await js(`${langzeit}.innerText`), /30 Tage[\s\S]*30 Tage davor/);
   });
-  await pruefe("Letzte 48 Stunden: 48 Säulen, Besuch vor 2 Stunden an der richtigen Stelle, Umami-Import zählt nicht", async () => {
+  await pruefe("Letzte 48 Stunden: 48 Säulen, Besuch vor 2 Stunden an der richtigen Stelle, Umami-Import zählt mit", async () => {
     const vor2 = new Date(Date.now() - 2 * 3600e3);
     const zeit = vor2.toISOString().replace("T", " ");
     const tag = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(vor2);
@@ -196,11 +196,11 @@ try {
       const hoehen = await js(`[...document.querySelectorAll("${g} .flex-1 > div")].map((d) => parseFloat(d.style.height))`);
       assert.equal(hoehen.length, 48);
       assert.deepEqual(hoehen.flatMap((h, i) => (h > 0 ? [i] : [])), [45], "nur die Stunde vor 2 Stunden");
-      assert.equal(hoehen[45], 100, "1 Besucher (Umami nicht mitgezählt), Achse bis 1");
+      assert.equal(hoehen[45], 100, "2 Besucher (einer aus dem Umami-Import), Achse bis 2");
       await hydriert(g);
       await maus(g, 45.5 / 48);
       const tip = (await js(`${abschnitt("Letzte 48")}.querySelector('.bg-ink.rounded-lg')?.innerText || ''`)).replace(/\s+/g, " ");
-      assert.match(tip, /^(Heute|Gestern) \d+–\d+ Uhr 1 Besucher · 1 Downloads$/, tip);
+      assert.match(tip, /^(Heute|Gestern) \d+–\d+ Uhr 2 Besucher · 1 Downloads$/, tip);
       assert.match(await js(`${abschnitt("Letzte 48")}.innerText`), /Gestern[\s\S]*Heute/);
       for (const breite of [1280, 390]) {
         await send("Emulation.setDeviceMetricsOverride", { width: breite, height: 900, deviceScaleFactor: 1, mobile: breite < 600 });

@@ -255,11 +255,10 @@ try {
     assert.equal(await status(internLink), 200);
   });
 
-  await pruefe("Kontaktseite: Notfallnummer als tel:-Link, dezenter Statistik-Hinweis", async () => {
+  await pruefe("Kontaktseite: Notfallnummer als tel:-Link, kein Statistik-Hinweis (an der GV beschlossen)", async () => {
     await geh("/kontakt");
     assert.ok(await js("!!document.querySelector('a[href^=\"tel:\"]')"), "tel:-Link");
-    assert.match(await text(), /Besucherstatistik: Wir zählen Seitenaufrufe und Downloads ohne Cookies/);
-    assert.equal(await js("getComputedStyle([...document.querySelectorAll('p')].find((p) => p.textContent.startsWith('Besucherstatistik'))).fontSize"), "12px");
+    assert.doesNotMatch(await text(), /Besucherstatistik/);
   });
 
   // ---------------- Cockpit ----------------
@@ -432,7 +431,7 @@ try {
     const saisons = () => js("[...document.querySelectorAll('[role=group][aria-label=Saison] a')].map((a) => a.textContent).join(',')");
     const erwartet = await saisons();
     assert.ok(erwartet.length >= 7, `Saison-Knöpfe: ${erwartet}`);
-    for (const label of ["7 Tage", "30 Tage", "12 Monate", erwartet.split(",")[0]]) {
+    for (const label of ["7 Tage", "30 Tage", "12 Monate", "Alle", erwartet.split(",")[0]]) {
       await klick(label, "nav[aria-label=Zeitraum] a");
       assert.ok(await bis(async () => (await js("[...document.querySelectorAll('nav[aria-label=Zeitraum] a[aria-current=page]')].map((a) => a.textContent).join()")) === label), label);
       assert.equal(await saisons(), erwartet, `Saisons bei «${label}»`);

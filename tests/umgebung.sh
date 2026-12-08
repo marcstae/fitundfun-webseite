@@ -31,6 +31,8 @@ rm -rf .next/cache/fetch-cache
 nohup "$PB" serve --http 127.0.0.1:8091 --dir "$S/pb_data" --automigrate=false \
   --hooksDir pb/pb_hooks --migrationsDir pb/pb_migrations > "$S/pb.log" 2>&1 &
 for i in $(seq 1 40); do curl -sf http://127.0.0.1:8091/api/health > /dev/null && break; sleep 0.5; done
+# Die Tests zählen ab null; ein echtes Backup bringt Besuche und das echte Saison-Salz mit.
+sqlite3 "$S/pb_data/data.db" "delete from statistik; delete from statistik_salz"
 
 P=http://127.0.0.1:8091
 token() { curl -s -X POST "$P/api/collections/$1/auth-with-password" -H 'content-type: application/json' \

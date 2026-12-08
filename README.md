@@ -99,7 +99,8 @@ NEXT_PUBLIC_PB_URL=http://127.0.0.1:8090 SITE_URL=http://localhost:3000 REVALIDA
 ```
 
 - Vor jedem Commit `npm run typecheck`, `npm run lint` und `npm test`.
-- Browser-Test lokal: `E2E=1 npm run build && E2E=1 npx next start -p 3100 &`, danach `node scripts/e2e-schutz.mjs http://localhost:3100`. Die Testseiten (`*.e2e.tsx`) kommen nur mit `E2E=1` in den Build.
+- Browser-Test Speicherschutz (läuft auch in der CI): `E2E=1 npm run build && E2E=1 npx next start -p 3100 &`, danach `node tests/schutz.mjs http://localhost:3100`. Die Testseiten (`*.e2e.tsx`) kommen nur mit `E2E=1` in den Build.
+- Alle Tests auf einer Datenkopie: `bash tests/alle.sh` (mit `--ohne-build`, wenn der Build aktuell ist). Startet eine Test-PocketBase (:8091) und `next start` (:3100) mit Wegwerf-Konten, dann Server-Grenzfälle, Statistik, ganze Website, Backup, Saisons und Grafiken im Browser. Braucht eine Datenkopie in `.pb-local/pb_data` (z. B. ein entpacktes Backup-Zip; nie die echten Daten) und das PocketBase-Binary aus `pb/Dockerfile` in `.pb-local/pocketbase`, dazu Chrome, `sqlite3` und `lsof`; Details im Kopf von [`tests/umgebung.sh`](tests/umgebung.sh). Danach die Server beenden und `.test/` löschen: Es enthält die Datenkopie.
 - Schemaänderungen nur als **neue** Migration mit der nächsten Nummer. Bestehende sind auf dem Server gelaufen und bleiben unverändert, vorhandene Inhalte werden nie überschrieben.
 - Diese Next.js-Version weicht von älteren ab: vorher `node_modules/next/dist/docs/` lesen.
 - Favicon: Vorlage `docs/favicon.svg` bearbeiten, dann `node scripts/favicon.mjs` (schreibt `icon.png` und `apple-icon.png`).
@@ -116,7 +117,7 @@ NEXT_PUBLIC_PB_URL=http://127.0.0.1:8090 SITE_URL=http://localhost:3000 REVALIDA
 
 `NEXT_PUBLIC_PB_URL` wird beim Build eingebacken; mit `SITE_URL` und `PB_ORIGINS` auf die öffentlichen HTTPS-Adressen setzen. Upload-Limit des Proxys ≥ 60 MB. Tunnel-Ziele: `http://172.17.0.1:3843` und `:8090`.
 
-**Deploy, erst wenn CI grün ist:** auf dem Server im Projektordner [`scripts/deploy.sh`](scripts/deploy.sh). Es zieht den neuen Stand, baut, solange alles läuft, stoppt `pb` kurz und kopiert `pb_data` nach `DEPLOY_BACKUP_DIR`, startet, wartet auf gesunde Container und baut den Cache neu auf. Bei jedem Fehler bricht es ab; scheitert die Kopie, läuft wieder das bisherige `pb`.
+**Deploy, erst wenn CI grün ist:** auf dem Server im Projektordner [`scripts/deploy.sh`](scripts/deploy.sh). Es zieht den neuen Stand, baut, solange alles läuft, stoppt `pb` kurz und kopiert `pb_data` nach `DEPLOY_BACKUP_DIR`, startet, wartet auf gesunde Container und baut den Cache neu auf. Bei jedem Fehler bricht es ab; scheitert die Kopie, läuft wieder das bisherige `pb`. Zur Kontrolle vorher und nachher [`scripts/datenstand.py`](scripts/datenstand.py) laufen lassen und vergleichen; es liest nur eine Kopie der Datenbank.
 
 > **Wichtig:** Ohne Backup kein Start: Migrationen laufen beim Start von `pb` und lassen sich nicht zurücknehmen. Zurückgehen heisst `pb` stoppen, `pb_data` durch die Kopie `pre-<neu>-von-<alt>-…` ersetzen, `git reset --hard <alt>`, `docker compose up -d --build`. Der Git-Tag `deployed` (nur auf dem Server) merkt sich, welcher Commit läuft; vor dem ersten Lauf einmal `git tag deployed <laufender Commit>`.
 

@@ -1,5 +1,5 @@
 "use client";
-// Nur für den Browser-Test in CI (E2E=1, siehe next.config.mjs und scripts/e2e-schutz.mjs).
+// Nur für den Browser-Test in CI (E2E=1, siehe next.config.mjs und tests/schutz.mjs).
 // Im normalen Build gibt es diese Seite nicht.
 import * as React from "react";
 import Link from "next/link";

@@ -2,8 +2,9 @@
 // Statistik und Cockpit, mit Grenzfällen. Läuft nur gegen eine Testumgebung mit Datenkopie (nie gegen
 // echte Daten): Er ändert Titel und Links und setzt sie zurück, legt ein Backup an und zählt Statistik.
 // Hat die Kontaktseite noch keinen eigenen Datensatz, legt das erste Speichern ihn mit den Standardwerten an.
-// Aufruf: E2E_EDITOR_EMAIL=… E2E_EDITOR_PASSWORT=… E2E_LAGERPASSWORT=… node scripts/e2e-website.mjs http://localhost:3100
-// Ohne Abhängigkeiten: Chrome über das DevTools-Protokoll (wie e2e-schutz.mjs).
+// Aufruf: E2E_EDITOR_EMAIL=… E2E_EDITOR_PASSWORT=… E2E_LAGERPASSWORT=… node tests/website.mjs http://localhost:3100
+// (bequemer: bash tests/alle.sh, legt die Testumgebung samt Konten an)
+// Ohne Abhängigkeiten: Chrome über das DevTools-Protokoll (wie schutz.mjs).
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";

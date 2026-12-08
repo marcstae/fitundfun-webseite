@@ -9,4 +9,6 @@ README*.md
 pb_data
 pb_backups
 .pb-local
+.test
+tests
 docs

@@ -53,8 +53,8 @@ export default async function AdminStatistikPage({
 }) {
   const { zeitraum: param } = await searchParams;
   const heute = zuerichTag();
-  const gewaehlt = zeitraum(param, heute);
-  const vergleich = vergleichsZeitraum(gewaehlt);
+  const anfrage = zeitraum(param, heute);
+  const vergleich = vergleichsZeitraum(anfrage);
 
   // Layout und Seite rendern parallel: Ohne Anmeldung leitet das Layout um, hier nicht abfragen.
   const pb = pbRequest((await cookies()).toString());
@@ -70,8 +70,9 @@ export default async function AdminStatistikPage({
       .catch(() => [] as Dokument[]);
   const [daten, vorher, oeffentlich, intern, alleLager, einstellungen] = pb.authStore.isValid
     ? await Promise.all([
-        auswerten(gewaehlt),
-        auswerten(vergleich),
+        auswerten(anfrage),
+        // «Alle» hat keine Vorperiode.
+        anfrage.key === "alle" ? null : auswerten(vergleich),
         dokumente("dokumente"),
         dokumente("dokumente_intern"),
         // Mit der Anmeldung lesen: Entwürfe (Lager in Vorbereitung) sind öffentlich nicht sichtbar.
@@ -81,6 +82,8 @@ export default async function AdminStatistikPage({
     : [null, null, [], [], [], null];
 
   const aeltester = daten?.aeltester ?? "";
+  // «Alle» beginnt beim ältesten gespeicherten Tag.
+  const gewaehlt = anfrage.key === "alle" ? { ...anfrage, von: aeltester || heute } : anfrage;
   // Rückfrage vor dem Verkleinern: Welche Saisons verschwinden mit dieser Wahl heute Nacht?
   const warnungen = Object.fromEntries(
     ["1", "2", "5"].map((wert) => {
@@ -188,7 +191,7 @@ function Inhalt({
 
   return (
     <>
-      {/* Status zuerst (umgekehrte Pyramide): Zahl, Veränderung, Mini-Verlauf. Zählweise unten in «So wird gezählt». */}
+      {/* Status zuerst (umgekehrte Pyramide): Zahl, Veränderung, Mini-Verlauf. */}
       <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Kachel titel="Besucher" wert={summen.besucher} reihe={jetzt.map((p) => p.besucher)} vorher={v.besucher ? vorher?.summen.besucher : undefined} vergleich={vergleich.label} />
         <Kachel titel="Seitenaufrufe" wert={summen.seitenaufrufe} reihe={balken.map((b) => b.seitenaufrufe)} vorher={vorher?.summen.seitenaufrufe} vergleich={vergleich.label} />
@@ -202,7 +205,7 @@ function Inhalt({
       </dl>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Kasten titel="Letzte 48 Stunden" text="Besucher pro Stunde, Schweizer Zeit. Gilt immer, egal welcher Zeitraum gewählt ist.">
+        <Kasten titel="Letzte 48 Stunden" text="Besucher pro Stunde, Schweizer Zeit.">
           <StundenDiagramm stunden={stunden} beschriftung={tagesnamen(stunden)} />
         </Kasten>
         <Kasten titel={`Besucher pro ${proWoche ? "Woche" : "Tag"}`} text={`${davor.length ? `Im gewählten Zeitraum; grau zum Vergleich ${vergleich.label}.` : "Im gewählten Zeitraum."}${v.hinweis}`}>
@@ -227,7 +230,7 @@ function Inhalt({
         <Rangliste titel="Seiten" text="Aufrufe" zeilen={daten.seiten.map((z) => ({ ...z, name: seitenName(z.name) }))} />
         <Rangliste
           titel="Herkunft"
-          text="Besucher. «E-Mail»: Link im Webmail geöffnet, die Symbole zeigen welche Dienste. «Direkt»: ohne erkennbare Herkunft, etwa aus der Mail-App auf dem Handy, einem Lesezeichen oder eingetippt."
+          text="Besucher"
           zeilen={daten.herkunft}
           symbol={herkunftSymbol}
         />
@@ -239,34 +242,7 @@ function Inhalt({
         ) : null}
       </div>
 
-      <SoWirdGezaehlt eindeutigAb={daten.eindeutigAb} />
     </>
-  );
-}
-
-/** Zählweise an einer Stelle statt Hinweisen unter jeder Zahl. */
-function SoWirdGezaehlt({ eindeutigAb }: { eindeutigAb: string }) {
-  return (
-    <details className="mt-5 rounded-[1.5rem] border border-ink/10 bg-white p-5 text-sm sm:p-6">
-      <summary className="cursor-pointer font-display text-xl text-ink">So wird gezählt</summary>
-      <ul className="mt-3 list-disc space-y-1.5 pl-5 font-semibold leading-relaxed text-muted">
-        <li>
-          <span className="text-ink">Besucher</span> sind verschiedene Personen, ohne Cookies erkannt an einem Kennwert aus
-          IP-Adresse und Browser, der jede Saison wechselt.
-          {eindeutigAb ? ` Vor dem ${kurzDatum(eindeutigAb)} ${eindeutigAb.slice(0, 4)} zählt dieselbe Person an jedem Tag neu.` : ""} Wechselt die IP-Adresse (Handy), kann eine Person doppelt zählen.
-        </li>
-        <li>
-          <span className="text-ink">Downloads:</span> Lädt jemand dasselbe Dokument am gleichen Tag mehrmals, zählt es einmal.
-        </li>
-        <li>
-          <span className="text-ink">Freischaltungen:</span> wie oft das Lagerpasswort richtig eingegeben wurde.
-        </li>
-        <li>
-          <span className="text-ink">Nicht gezählt:</span> Bots und Link-Vorschauen (WhatsApp, iMessage …) sowie alles, solange man im
-          Cockpit angemeldet ist. Eigene Kontrollen verfälschen die Zahlen so nicht; zum Ausprobieren ein privates Fenster nehmen.
-        </li>
-      </ul>
-    </details>
   );
 }
 
@@ -289,7 +265,7 @@ function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung
   return (
     <Kasten
       titel={lager ? `Dokumente Lager ${lager.jahr}` : "Dokumente"}
-      text="Wie viele verschiedene Personen ein Dokument im Zeitraum geöffnet haben, Verlauf der Downloads und Personen seit der letzten Änderung. Nicht geöffnete sind markiert."
+      text="Wie viele verschiedene Personen ein Dokument im Zeitraum geöffnet haben, Verlauf der Downloads und Personen seit der letzten Änderung."
     >
       {zeilen.length ? (
         <ul className="divide-y divide-ink/5">

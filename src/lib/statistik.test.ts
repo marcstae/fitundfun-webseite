@@ -182,6 +182,10 @@ test("standort: Land und Kanton aus den Cloudflare-Headern, unbekannt und Tor le
   assert.equal(regionName("DE-BY"), "Deutschland (BY)");
 });
 
+test("zeitraum: «Alle» bis heute, Beginn vor allen Daten", () => {
+  assert.deepEqual(zeitraum("alle", "2026-12-08"), { key: "alle", von: "2000-01-01", bis: "2026-12-08" });
+});
+
 test("vergleichsZeitraum: Saison mit Vorsaison bis zum gleichen Tag, sonst gleich lang davor", () => {
   assert.deepEqual(vergleichsZeitraum({ key: "saison-2026", von: "2026-10-01", bis: "2027-01-10" }), { key: "saison-2025", von: "2025-10-01", bis: "2026-01-10", label: "Vorsaison 2025/26" });
   assert.deepEqual(vergleichsZeitraum({ key: "saison-2024", von: "2024-10-01", bis: "2025-09-30" }), { key: "saison-2023", von: "2023-10-01", bis: "2024-09-29", label: "Vorsaison 2023/24" }, "Schaltjahr: 365 Tage ab 1.10.");

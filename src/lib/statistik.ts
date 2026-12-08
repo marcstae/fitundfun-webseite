@@ -195,11 +195,12 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
 
 // ---- Auswertung fürs Cockpit ----
 
-/** Gleitende Zeiträume bis heute; dazu kommen die Saisons (siehe zeitraum). */
+/** Gleitende Zeiträume bis heute und «Alle»; dazu kommen die Saisons (siehe zeitraum). */
 export const ZEITRAEUME = [
   { key: "7", label: "7 Tage", tage: 7 },
   { key: "30", label: "30 Tage", tage: 30 },
   { key: "12m", label: "12 Monate", tage: 365 },
+  { key: "alle", label: "Alle", tage: 0 },
 ] as const;
 
 /** Startjahr der Saison, in der ein Tag liegt. Eine Saison läuft vom 1. Oktober bis 30. September. */
@@ -216,10 +217,12 @@ export const tageZwischen = (a: string, b: string) =>
 export type Zeitraum = { key: string; von: string; bis: string };
 
 /**
- * Gewählter Zeitraum aus ?zeitraum=: 7, 30, 12m oder saison-2025 (saison = die laufende).
- * Saisons enden am 30. September, die laufende heute. Unbekanntes: 30 Tage.
+ * Gewählter Zeitraum aus ?zeitraum=: 7, 30, 12m, alle oder saison-2025 (saison = die laufende).
+ * Saisons enden am 30. September, die laufende heute. Unbekanntes: 30 Tage. «Alle» fragt ab 2000 ab;
+ * die Seite setzt den Beginn danach auf den ältesten Eintrag (erst mit der Antwort bekannt).
  */
 export function zeitraum(param: string | undefined, heute = zuerichTag()): Zeitraum {
+  if (param === "alle") return { key: "alle", von: "2000-01-01", bis: heute };
   const jahr = param === "saison" ? saisonJahr(heute) : Number(/^saison-(\d{4})$/.exec(param ?? "")?.[1]);
   if (jahr >= 2000 && jahr <= saisonJahr(heute)) {
     const ende = `${jahr + 1}-09-30`;

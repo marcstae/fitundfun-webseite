@@ -108,11 +108,12 @@ function auswerten(von, bis) {
       { dokument: "", downloads: 0, personen: 0 },
       zeitraum
     ),
-    // Letzte 48 Stunden je Stunde (UTC, aus created), unabhängig vom gewählten Zeitraum. Ohne Umami-Import.
+    // Letzte 48 Stunden je Stunde (UTC, aus created), unabhängig vom gewählten Zeitraum. Der Umami-Import
+    // trägt seit dem 8.12.2026 die echte Besuchszeit in created (vorher die Importzeit, darum ausgenommen).
     letzte48: abfrage(
       `SELECT strftime('%Y-%m-%d %H', created) AS stunde, COUNT(DISTINCT besucher) AS besucher,
               COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads
-       FROM statistik WHERE created >= {:seit} AND quelle = '' GROUP BY stunde`,
+       FROM statistik WHERE created >= {:seit} GROUP BY stunde`,
       { stunde: "", besucher: 0, downloads: 0 },
       { seit: new Date(Date.now() - 49 * 3600 * 1000).toISOString().replace("T", " ") }
     ),
@@ -124,10 +125,10 @@ function auswerten(von, bis) {
       { montag: "", besucher: 0, downloads: 0 },
       zeitraum
     ),
-    // Stunde in UTC (created); die Schweizer Stunde rechnet die Website. Ohne Umami-Import (Uhrzeit fehlt).
+    // Stunde in UTC (created); die Schweizer Stunde rechnet die Website.
     stunden: abfrage(
       `SELECT tag, CAST(strftime('%H', created) AS INTEGER) AS stunde, COUNT(DISTINCT besucher) AS besucher
-       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND quelle = '' GROUP BY tag, stunde`,
+       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} GROUP BY tag, stunde`,
       { tag: "", stunde: 0, besucher: 0 },
       zeitraum
     ),

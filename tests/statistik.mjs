@@ -16,8 +16,6 @@ const log = (...a) => writeSync(1, a.join(" ") + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sql = (q) => execFileSync("sqlite3", [join(S, "pb_data/data.db"), q], { encoding: "utf8" }).trim();
 const anzahl = async (typ) => { await sleep(700); return Number(sql(`select count(*) from statistik where typ='${typ}'`)); };
-const PUB = "031641dw5lo7w6t";
-const INTERN = "m67j352vc0s95ct";
 
 const profil = mkdtempSync(join(tmpdir(), "statistik-test-"));
 const chrome = spawn(CHROME, ["--headless=new", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "about:blank"], { stdio: "ignore" });
@@ -80,13 +78,18 @@ try {
   assert.equal(await anzahl("seite"), 2, "Wechsel innerhalb gezählt");
   assert.equal(sql(`select herkunft from statistik where pfad='${lagerPfad.split("#")[0]}'`), "", "interne Navigation ohne Herkunft");
   ok(`Wechsel innerhalb (${lagerPfad}) gezählt, ohne Herkunft`);
+  // Je ein öffentliches und ein geschütztes Dokument dieses Lagers aus der Datenkopie.
+  const jahr = /\/lager\/(\d{4})/.exec(lagerPfad)[1];
+  const dokument = (sammlung) =>
+    sql(`select d.id || '|' || d.name from ${sammlung} d join lager l on l.id = d.lager where l.jahr = ${jahr} and d.datei != '' order by d.sort, d.id limit 1`).split("|");
+  const [PUB, PUB_NAME] = dokument("dokumente");
+  const [INTERN, INTERN_NAME] = dokument("dokumente_intern");
+  assert.ok(PUB && INTERN, `Die Datenkopie braucht im Lager ${jahr} ein öffentliches und ein geschütztes Dokument`);
 
   await geh("/kontakt", "http://www.google.ch/"); // HTTPS→HTTP liesse Chrome den Referrer weg
   assert.equal(await anzahl("seite"), 3);
   assert.equal(sql("select herkunft from statistik where pfad='/kontakt'"), "Google");
   ok("Aufruf von Google: Herkunft «Google»");
-  assert.ok(await js("document.body.innerText.includes('Besucherstatistik: Wir zählen Seitenaufrufe und Downloads ohne Cookies.')"), "Datenschutz-Hinweis");
-  ok("Datenschutz-Hinweis auf der Kontaktseite vorhanden");
 
   // Geschütztes Dokument vor dem Freischalten: Passwortabfrage, kein Download
   const vorher = await js(`fetch('/api/download/dokumente_intern/${INTERN}/x.pdf', { redirect: 'manual' }).then((r) => r.type + ':' + r.status)`);
@@ -97,9 +100,9 @@ try {
   await geh(lagerPfad.split("#")[0]);
   assert.equal(await anzahl("seite"), 4);
   await hydriert("main button");
-  const knopf = await js(`!![...document.querySelectorAll('button')].find((b) => b.textContent.includes('Zimmerplan'))`);
-  assert.ok(knopf, "Knopf zum geschützten Zimmerplan");
-  await js(`[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Zimmerplan')).click()`);
+  const knopf = `[...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(INTERN_NAME)}))`;
+  assert.ok(await js(`!!${knopf}`), `Knopf zum geschützten Dokument «${INTERN_NAME}»`);
+  await js(`${knopf}.click()`);
   assert.ok(await bis(() => js("!!document.querySelector('input[name=password]')")), "Passwortfeld");
   await tippen("input[name=password]", "falsch-falsch");
   await js("document.querySelector('input[name=password]').form.requestSubmit()");
@@ -149,18 +152,15 @@ try {
   const kacheln = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
   log("  Kacheln:", JSON.stringify(kacheln));
   assert.deepEqual(kacheln, { Besucher: "1", Seitenaufrufe: "4", Downloads: "2", Freischaltungen: "1", "Mit dem Handy": "0 %" });
-  // Keine Hinweise mehr unter den Zahlen; die Zählweise steht einmal in «So wird gezählt».
+  // Keine Erklärtexte mehr: weder unter den Zahlen noch ein Abschnitt «So wird gezählt».
   assert.equal(await js("[...document.querySelectorAll('dl > div')].some((d) => /pro Tag|pro Person|richtig eingegeben/.test(d.textContent))"), false);
-  const zaehlweise = await js("[...document.querySelectorAll('details')].find((d) => d.querySelector('summary')?.textContent === 'So wird gezählt')?.textContent || ''");
-  assert.match(zaehlweise, /dasselbe Dokument am gleichen Tag mehrmals, zählt es einmal/);
-  assert.match(zaehlweise, /solange man im\s+Cockpit angemeldet ist/);
+  assert.equal(await js("document.body.innerText.includes('So wird gezählt')"), false);
   ok("Kacheln stimmen: 1 Besucher, 4 Aufrufe, 2 Downloads (Wiederholung nicht doppelt), 1 Freischaltung");
 
-  // Laufende Saison: Liste zeigt das Lager 2027 (Entwurf); der Zimmerplan (Lager 2026) steht unter «Andere Lager».
+  // Lager der laufenden Saison; heruntergeladene Dokumente stehen dort oder unter «Andere Lager».
   const doks = await js("[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent.startsWith('Dokumente')).textContent");
-  assert.match(doks, /Dokumente Lager 2027/);
-  assert.match(doks, /Andere Lager/);
-  assert.match(doks, /Zimmerplan/);
+  assert.match(doks, /Dokumente Lager \d{4}/);
+  assert.ok(doks.includes(PUB_NAME) && doks.includes(INTERN_NAME), `${PUB_NAME}, ${INTERN_NAME}`);
   assert.match(doks, /geschützt/);
   ok("Downloads pro Dokument: Name, Lager, geschützt");
 

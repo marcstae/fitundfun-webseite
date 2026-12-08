@@ -189,11 +189,22 @@ export function saisonJahr(tag: string): number {
 }
 export const saisonName = (jahr: number) => `${jahr}/${String(jahr + 1).slice(2)}`;
 
+const TAG_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+/** Tage von a bis b (b − a), beide YYYY-MM-DD. */
+export const tageZwischen = (a: string, b: string) =>
+  Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+
+export type Zeitraum = { key: string; von: string; bis: string };
+
 /**
  * Gewählter Zeitraum aus ?zeitraum=: 7, 30, 12m oder saison-2025 (saison = die laufende).
- * Saisons enden am 30. September, die laufende heute. Unbekanntes: 30 Tage.
+ * Saisons enden am 30. September, die laufende heute. Mit ?von=&bis= (Klick auf eine Säule) eine
+ * freie Auswahl bis heute, höchstens zehn Jahre. Unbekanntes: 30 Tage.
  */
-export function zeitraum(param: string | undefined, heute = zuerichTag()): { key: string; von: string; bis: string } {
+export function zeitraum(param: string | undefined, heute = zuerichTag(), von?: string, bis?: string): Zeitraum {
+  if (von && bis && TAG_FORMAT.test(von) && TAG_FORMAT.test(bis) && von <= bis && bis <= heute && tageZwischen(von, bis) <= 3660) {
+    return { key: "auswahl", von, bis };
+  }
   const jahr = param === "saison" ? saisonJahr(heute) : Number(/^saison-(\d{4})$/.exec(param ?? "")?.[1]);
   if (jahr >= 2000 && jahr <= saisonJahr(heute)) {
     const ende = `${jahr + 1}-09-30`;
@@ -220,11 +231,90 @@ export function aeltesteSaison(wert: string | undefined, heute = zuerichTag()): 
   return saisonJahr(heute) - (Number(wert) || 2);
 }
 
+/**
+ * Womit der Zeitraum verglichen wird: eine Saison mit der Vorsaison bis zum gleichen Tag (abgeschlossen:
+ * ganz), sonst mit dem gleich langen Zeitraum direkt davor.
+ */
+export function vergleichsZeitraum(z: Zeitraum): Zeitraum & { label: string } {
+  const saison = /^saison-(\d{4})$/.exec(z.key);
+  if (saison) {
+    const vor = Number(saison[1]) - 1;
+    const von = `${vor}-10-01`;
+    return { key: `saison-${vor}`, von, bis: tagPlus(von, tageZwischen(z.von, z.bis)), label: `Vorsaison ${saisonName(vor)}` };
+  }
+  const laenge = tageZwischen(z.von, z.bis) + 1;
+  return { key: "vorher", von: tagPlus(z.von, -laenge), bis: tagPlus(z.von, -1), label: laenge === 1 ? "Vortag" : `${laenge} Tage davor` };
+}
+
+/** Veränderung in Prozent (gerundet); null, wenn es vorher nichts gab. */
+export const veraenderung = (aktuell: number, vorher: number) => (vorher > 0 ? Math.round(((aktuell - vorher) / vorher) * 100) : null);
+
+/** Anteile in ganzen Prozent, die zusammen 100 ergeben (grösste Reste zuerst). */
+export function anteile(werte: number[]): number[] {
+  const summe = werte.reduce((s, w) => s + w, 0);
+  if (!summe) return werte.map(() => 0);
+  const roh = werte.map((w) => (w / summe) * 100);
+  const ganz = roh.map(Math.floor);
+  const rest = 100 - ganz.reduce((s, w) => s + w, 0);
+  roh.map((r, i) => [r - ganz[i], i]).sort((a, b) => b[0] - a[0]).slice(0, rest).forEach(([, i]) => ganz[i]++);
+  return ganz;
+}
+
+export interface SaisonKurve {
+  jahr: number;
+  /** x: Tage relativ zum Lagerbeginn (oder zum 1. Oktober, wenn kein Lager bekannt), y: kumuliert. */
+  punkte: { x: number; y: number; tag: string }[];
+  amLager: boolean;
+}
+
+/** Kumulierte Werte je Saison, ausgerichtet auf den Lagerbeginn der Saison (Lager liegen nicht jedes Jahr gleich). */
+export function saisonKurven(
+  alleTage: { tag: string; besucher: number; downloads: number }[],
+  lagerbeginne: Record<number, string>,
+  feld: "besucher" | "downloads",
+  heute = zuerichTag()
+): SaisonKurve[] {
+  const proTag = new Map(alleTage.map((t) => [t.tag, t[feld]]));
+  const jahre = [...new Set(alleTage.map((t) => saisonJahr(t.tag)))].sort((a, b) => b - a);
+  return jahre.map((jahr) => {
+    const start = `${jahr}-10-01`;
+    const ende = `${jahr + 1}-09-30` < heute ? `${jahr + 1}-09-30` : heute;
+    const anker = lagerbeginne[jahr] ?? start;
+    const punkte: SaisonKurve["punkte"] = [];
+    let summe = 0;
+    for (let tag = start; tag <= ende; tag = tagPlus(tag, 1)) {
+      summe += proTag.get(tag) ?? 0;
+      punkte.push({ x: tageZwischen(anker, tag), y: summe, tag });
+    }
+    return { jahr, punkte, amLager: jahr in lagerbeginne };
+  });
+}
+
+const ZUERICH_STUNDE = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", hour: "2-digit", hourCycle: "h23" });
+/**
+ * Wochentag (0 = Montag) × Stunde in Schweizer Zeit aus Tag (Schweizer Datum) und UTC-Stunde.
+ * ponytail: Abstand zu UTC je Tag mittags bestimmt; in der Nacht der Zeitumstellung um eine Stunde daneben.
+ */
+export function heatmap(stunden: { tag: string; stunde: number; besucher: number }[]): number[][] {
+  const raster = Array.from({ length: 7 }, () => Array(24).fill(0) as number[]);
+  for (const s of stunden) {
+    const mittag = new Date(`${s.tag}T12:00:00Z`);
+    const abstand = Number(ZUERICH_STUNDE.format(mittag)) - 12;
+    const wochentag = (mittag.getUTCDay() + 6) % 7;
+    raster[wochentag][(s.stunde + abstand + 24) % 24] += s.besucher;
+  }
+  return raster;
+}
+
 export interface Auswertung {
   /** Ältester gespeicherter Tag (für die Saison-Knöpfe), leer ohne Daten. */
   aeltester: string;
   summen: { besucher: number; seitenaufrufe: number; downloads: number; freischaltungen: number; handy: number };
-  tage: { tag: string; besucher: number; downloads: number }[];
+  tage: { tag: string; besucher: number; seitenaufrufe: number; downloads: number; freischaltungen: number; handy: number }[];
+  alleTage: { tag: string; besucher: number; downloads: number }[];
+  dokumentTage: { dokument: string; tag: string; downloads: number }[];
+  dokumentSeit: { dokument: string; downloads: number }[];
+  stunden: { tag: string; stunde: number; besucher: number }[];
   dokumente: { sammlung: string; dokument: string; name: string; jahr: number; downloads: number; zuletzt: string }[];
   seiten: { name: string; anzahl: number }[];
   herkunft: { name: string; anzahl: number }[];
@@ -234,20 +324,17 @@ export interface Auswertung {
   regionen: { name: string; anzahl: number }[];
 }
 
-export interface Balken {
-  von: string;
-  bis: string;
-  besucher: number;
-  downloads: number;
-}
+const KENNZAHLEN = ["besucher", "seitenaufrufe", "downloads", "freischaltungen", "handy"] as const;
+export type Kennzahl = (typeof KENNZAHLEN)[number];
+export type Balken = { von: string; bis: string } & Record<Kennzahl, number>;
 
 /** Lückenlos pro Tag; über 60 Tage pro Woche (ab Montag) gebündelt, damit die Säulen lesbar bleiben. */
-export function verlauf(tage: Auswertung["tage"], von: string, bis: string): Balken[] {
+export function verlauf(tage: ({ tag: string } & Partial<Record<Kennzahl, number>>)[], von: string, bis: string): Balken[] {
   const proTag = new Map(tage.map((t) => [t.tag, t]));
   const alle: Balken[] = [];
   for (let tag = von; tag <= bis; tag = tagPlus(tag, 1)) {
     const t = proTag.get(tag);
-    alle.push({ von: tag, bis: tag, besucher: t?.besucher ?? 0, downloads: t?.downloads ?? 0 });
+    alle.push({ von: tag, bis: tag, ...(Object.fromEntries(KENNZAHLEN.map((k) => [k, t?.[k] ?? 0])) as Record<Kennzahl, number>) });
   }
   if (alle.length <= 60) return alle;
   const wochen: Balken[] = [];
@@ -255,7 +342,10 @@ export function verlauf(tage: Auswertung["tage"], von: string, bis: string): Bal
     const montag = new Date(`${t.von}T00:00:00Z`).getUTCDay() === 1;
     const letzte = wochen.at(-1);
     if (!letzte || montag) wochen.push({ ...t });
-    else Object.assign(letzte, { bis: t.bis, besucher: letzte.besucher + t.besucher, downloads: letzte.downloads + t.downloads });
+    else {
+      letzte.bis = t.bis;
+      for (const k of KENNZAHLEN) letzte[k] += t[k];
+    }
   }
   return wochen;
 }

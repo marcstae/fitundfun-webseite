@@ -53,12 +53,18 @@ try {
   const konsole = [];
   let dialogAntwort = true;
   const dialoge = [];
-  const send = (method, params = {}) => new Promise((r) => { const i = ++id; warten.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  // Mit Zeitlimit: Ein hängender Befehl wird zum Fehler mit Namen, statt den Lauf endlos zu blockieren.
+  const send = (method, params = {}) => new Promise((r, f) => {
+    const i = ++id;
+    const uhr = setTimeout(() => { warten.delete(i); f(new Error(`Zeitüberschreitung: ${method} ${JSON.stringify(params).slice(0, 120)}`)); }, 30000);
+    warten.set(i, (m) => { clearTimeout(uhr); warten.delete(i); r(m); });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.method === "Runtime.exceptionThrown") konsole.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
     if (m.method === "Log.entryAdded" && m.params.entry.level === "error") konsole.push(`${m.params.entry.text} ${m.params.entry.url || ""}`);
-    if (m.method === "Page.javascriptDialogOpening") { dialoge.push(m.params.message); send("Page.handleJavaScriptDialog", { accept: dialogAntwort }); }
+    if (m.method === "Page.javascriptDialogOpening") { dialoge.push(m.params.message); send("Page.handleJavaScriptDialog", { accept: dialogAntwort }).catch(() => {}); }
     warten.get(m.id)?.(m);
   };
   const js = async (expression) => {
@@ -92,7 +98,10 @@ try {
     const knopf = "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Speichern' && !b.disabled)";
     assert.ok(await bis(() => js(`!!${knopf}`)), "Speichern-Knopf");
     await js(`${knopf}.click()`);
-    assert.ok(await bis(() => js(`![...document.querySelectorAll('button')].some((b) => /^Speicher(n|t…)$/.test(b.textContent.trim()))`), 15000), "gespeichert");
+    if (!(await bis(() => js(`![...document.querySelectorAll('button')].some((b) => /^Speicher(n|t…)$/.test(b.textContent.trim()))`), 15000))) {
+      const lage = await js("JSON.stringify({ meldungen: [...document.querySelectorAll('[data-sonner-toast]')].map((t) => t.textContent.trim()), knoepfe: [...document.querySelectorAll('button')].filter((b) => /Speicher/.test(b.textContent)).map((b) => b.textContent.trim() + (b.disabled ? ' (aus)' : '')), pfad: location.pathname })");
+      throw new Error(`nicht gespeichert: ${lage}`);
+    }
   };
   const status = (p, optionen = "{}") => js(`fetch(${JSON.stringify(p)}, Object.assign({ redirect: 'manual', cache: 'no-store' }, ${optionen})).then((r) => r.type === 'opaqueredirect' ? 'umleitung' : r.status)`);
   const ohneKonsolenfehler = (wo) => {
@@ -383,6 +392,31 @@ try {
     assert.ok(await bis(async () => (await js("document.querySelectorAll('main li').length")) > vorher, 60000), "neues Backup");
   });
 
+  await pruefe("Wiederherstellen im Cockpit: Änderung nach dem Backup ist weg, öffentlich und im Editor; Speichern geht danach", async () => {
+    // Das oberste Backup ist das eben angelegte; danach eine Änderung, die verschwinden muss.
+    await geh("/admin/inhaltsseiten/kontakt");
+    await hydriert("#ko-titel");
+    const alt = await js("document.querySelector('#ko-titel').value");
+    await ersetzen("#ko-titel", "E2E nach dem Backup");
+    await speichern();
+    assert.ok(await bis(async () => (await js("fetch('/kontakt', { cache: 'no-store' }).then((r) => r.text())")).includes("E2E nach dem Backup"), 10000), "Änderung öffentlich");
+    await geh("/admin/backups");
+    await hydriert("main li button");
+    await js("[...document.querySelector('main ul li').querySelectorAll('button')].find((b) => b.textContent.trim() === 'Wiederherstellen').click()");
+    assert.ok(await bis(() => js("!!document.querySelector('[role=dialog]')")), "Rückfrage");
+    await klick("Wiederherstellen", "[role=dialog] button");
+    assert.ok(await bis(async () => /Wiederhergestellt\. Die Website zeigt jetzt diesen Stand/.test(await text()), 90000), "Meldung «Wiederhergestellt»");
+    assert.ok(await bis(async () => /Vor Wiederherstellung/.test(await text()), 10000), "Sicherheitsbackup in der Liste");
+    assert.doesNotMatch(await js("fetch('/kontakt', { cache: 'no-store' }).then((r) => r.text())"), /E2E nach dem Backup/, "öffentlich zurück");
+    await geh("/admin/inhaltsseiten/kontakt");
+    await hydriert("#ko-titel");
+    assert.equal(await js("document.querySelector('#ko-titel').value"), alt, "Editor zeigt den Stand des Backups");
+    // Speichern geht (kein veralteter Datensatz im Cache); das Leerzeichen kürzt der Editor weg.
+    await ersetzen("#ko-titel", `${alt} `);
+    await speichern();
+    assert.equal(await js("document.querySelector('#ko-titel').value"), alt);
+  });
+
   await pruefe("Statistik-Tab zeigt Zahlen und alle Ranglisten", async () => {
     await geh("/admin/statistik");
     const titel = await js("[...document.querySelectorAll('main h2')].map((h) => h.textContent)");
@@ -390,6 +424,45 @@ try {
       assert.ok(titel.includes(t), t);
     }
     assert.ok(Number(await js("document.querySelector('dl dd').textContent")) >= 1, "mindestens ein Besucher (dieser Test)");
+  });
+
+  // Jedes Auswahlfeld: eigener Pfeil mit Abstand zum Rand, gewählter Text passt neben den Pfeil.
+  const auswahlfelder = () => js(`[...document.querySelectorAll('select')].filter((s) => s.offsetParent).map((s) => {
+    const st = getComputedStyle(s);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = st.font;
+    const platz = s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+    const text = s.selectedOptions[0]?.textContent || '';
+    return { id: s.id || s.getAttribute('aria-label'), appearance: st.appearance, rechts: parseFloat(st.paddingRight),
+      pfeil: st.backgroundImage.includes('svg'), position: st.backgroundPosition, passt: ctx.measureText(text).width <= platz, text };
+  })`);
+  await pruefe("Auswahlfelder: Pfeil mit Abstand zum Rand, Text passt (Desktop und Handy)", async () => {
+    const editor = await (async () => { await geh("/admin/lager"); return js("document.querySelector('main a[href^=\"/admin/lager/\"]')?.getAttribute('href')"); })();
+    const seiten = ["/admin/statistik", editor, "/admin/backups", "/admin/inhaltsseiten/lagerhaus", "/admin/inhaltsseiten/kontakt"];
+    let gesehen = 0;
+    for (const breite of ["desktop", "handy"]) {
+      await (breite === "handy" ? handy() : desktop());
+      for (const seite of seiten) {
+        await geh(seite);
+        await sleep(500);
+        if (seite.endsWith("/kontakt")) {
+          // Gruppe wählen gibt es nur im Dialog für Kontaktpersonen.
+          await hydriert("main button");
+          await klick("Hinzufügen");
+          assert.ok(await bis(() => js("!!document.querySelector('#k-gruppe')")), "Dialog mit Gruppe");
+        }
+        for (const f of await auswahlfelder()) {
+          gesehen++;
+          assert.equal(f.appearance, "none", `${seite} ${f.id}: nativer Pfeil`);
+          // Chrome meldet «right 16px center» als «calc(100% - 16px) 50%».
+          assert.ok(f.pfeil && /right 16px|calc\(100% - 16px\)/.test(f.position) && f.rechts >= 40, `${seite} ${f.id}: Pfeil/Abstand ${f.position} ${f.rechts}`);
+          assert.ok(f.passt, `${seite} ${f.id} (${breite}): «${f.text}» passt nicht neben den Pfeil`);
+        }
+        await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      }
+    }
+    await desktop();
+    assert.ok(gesehen >= 10, `nur ${gesehen} Auswahlfelder gefunden`);
   });
 
   await pruefe("Abmelden → Login, Cockpit wieder gesperrt", async () => {

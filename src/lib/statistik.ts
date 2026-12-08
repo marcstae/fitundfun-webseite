@@ -37,9 +37,17 @@ export function system(ua: string): string {
   return "Andere";
 }
 
+// Erkennbare Dienste mit Namen (und Favicon, siehe herkunftDomain). Android meldet Apps als
+// android-app://com.google.android.gm. Unbekannte Webmail: «E-Mail»; Unbekanntes sonst: die Domain.
 const QUELLEN: [RegExp, string][] = [
-  // Webmail und Mail-Apps (Android meldet die App, z. B. android-app://com.google.android.gm).
-  [/^mail\.google\.|^outlook\.(live|office)\.com$|bluewin\.ch$|gmx\.|web\.de$|icloud\.com$|^mail\.|^com\.google\.android\.gm$|^com\.microsoft\.office\.outlook$/, "E-Mail"],
+  [/^mail\.google\.|^com\.google\.android\.gm$/, "Gmail"],
+  [/^outlook\.(live|office|office365)\.com$|^com\.microsoft\.office\.outlook$/, "Outlook"],
+  [/(^|\.)bluewin\.ch$/, "Bluewin"],
+  [/(^|\.)gmx\.(ch|de|net|at)$/, "GMX"],
+  [/(^|\.)web\.de$/, "Web.de"],
+  [/(^|\.)icloud\.com$/, "iCloud Mail"],
+  [/^mail\./, "E-Mail"],
+  [/^teams\.(microsoft|live)\.com$|^teams\.[a-z.]*\.microsoft$|^com\.microsoft\.teams$/, "Microsoft Teams"],
   [/whatsapp/, "WhatsApp"],
   [/(^|\.)google\./, "Google"],
   [/(^|\.)bing\.com$/, "Bing"],
@@ -48,7 +56,34 @@ const QUELLEN: [RegExp, string][] = [
   [/(^|\.)facebook\.com$|^fb\.me$/, "Facebook"],
   [/instagram\.com$/, "Instagram"],
 ];
-export const DIREKT = "Direkt / E-Mail";
+/** Ohne Herkunft: Mail-Apps (iPhone), Lesezeichen, eingetippte Adresse. */
+export const DIREKT = "Direkt";
+
+// Domain für den Icon-Dienst von DuckDuckGo; ein Pfad (/icons/…) ist ein eigenes Icon. Gmail: DuckDuckGo
+// liefert für gmail.com dasselbe «G» wie für Google, darum das Gmail-Logo aus Simple Icons (CC0).
+const FAVICON: Record<string, string> = {
+  Gmail: "/icons/gmail.svg",
+  Outlook: "outlook.com",
+  Bluewin: "bluewin.ch",
+  GMX: "gmx.ch",
+  "Web.de": "web.de",
+  "iCloud Mail": "icloud.com",
+  "Microsoft Teams": "teams.microsoft.com",
+  WhatsApp: "whatsapp.com",
+  Google: "google.com",
+  Bing: "bing.com",
+  DuckDuckGo: "duckduckgo.com",
+  Ecosia: "ecosia.org",
+  Facebook: "facebook.com",
+  Instagram: "instagram.com",
+};
+/** Bildadresse fürs Favicon einer Herkunft; null für «Direkt» und «E-Mail» (eigenes Symbol). */
+export function herkunftIcon(name: string): string | null {
+  if (name === DIREKT || name === "E-Mail") return null;
+  const ziel = FAVICON[name] ?? (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(name) ? name : null);
+  if (!ziel) return null;
+  return ziel.startsWith("/") ? ziel : `https://icons.duckduckgo.com/ip3/${ziel}.ico`;
+}
 
 /** Woher jemand kam; "" für Wechsel innerhalb der Website. Ohne Referrer: Link aus Mail, App oder Lesezeichen. */
 export function herkunft(referrer: string | null | undefined, eigenerHost: string): string {
@@ -140,24 +175,54 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
 
 // ---- Auswertung fürs Cockpit ----
 
+/** Gleitende Zeiträume bis heute; dazu kommen die Saisons (siehe zeitraum). */
 export const ZEITRAEUME = [
-  { key: "7", label: "7 Tage" },
-  { key: "30", label: "30 Tage" },
-  { key: "saison", label: "Saison" },
-  { key: "12m", label: "12 Monate" },
+  { key: "7", label: "7 Tage", tage: 7 },
+  { key: "30", label: "30 Tage", tage: 30 },
+  { key: "12m", label: "12 Monate", tage: 365 },
 ] as const;
-export type Zeitraum = (typeof ZEITRAEUME)[number]["key"];
 
-/** Erster Tag des Zeitraums; die Saison beginnt am 1. Oktober (Einladungen ab Ende Oktober). */
-export function vonTag(zeitraum: Zeitraum, heute = zuerichTag()): string {
-  if (zeitraum === "saison") {
-    const [jahr, monat] = heute.split("-").map(Number);
-    return `${monat >= 10 ? jahr : jahr - 1}-10-01`;
+/** Startjahr der Saison, in der ein Tag liegt. Eine Saison läuft vom 1. Oktober bis 30. September. */
+export function saisonJahr(tag: string): number {
+  const [jahr, monat] = tag.split("-").map(Number);
+  return monat >= 10 ? jahr : jahr - 1;
+}
+export const saisonName = (jahr: number) => `${jahr}/${String(jahr + 1).slice(2)}`;
+
+/**
+ * Gewählter Zeitraum aus ?zeitraum=: 7, 30, 12m oder saison-2025 (saison = die laufende).
+ * Saisons enden am 30. September, die laufende heute. Unbekanntes: 30 Tage.
+ */
+export function zeitraum(param: string | undefined, heute = zuerichTag()): { key: string; von: string; bis: string } {
+  const jahr = param === "saison" ? saisonJahr(heute) : Number(/^saison-(\d{4})$/.exec(param ?? "")?.[1]);
+  if (jahr >= 2000 && jahr <= saisonJahr(heute)) {
+    const ende = `${jahr + 1}-09-30`;
+    return { key: `saison-${jahr}`, von: `${jahr}-10-01`, bis: ende < heute ? ende : heute };
   }
-  return tagPlus(heute, -({ "7": 7, "30": 30, "12m": 365 }[zeitraum] - 1));
+  const z = ZEITRAEUME.find((x) => x.key === param) ?? ZEITRAEUME[1];
+  return { key: z.key, von: tagPlus(heute, -(z.tage - 1)), bis: heute };
+}
+
+/** Saisons mit Daten, neueste zuerst: ab der Saison des ältesten Eintrags bis zur laufenden. */
+export function saisons(aeltesterTag: string, heute = zuerichTag()): number[] {
+  const bis = saisonJahr(heute);
+  const von = aeltesterTag ? Math.min(saisonJahr(aeltesterTag), bis) : bis;
+  return Array.from({ length: bis - von + 1 }, (_, i) => bis - i);
+}
+
+/**
+ * Aufbewahrung in ganzen Saisons: die laufende und so viele abgeschlossene davor ("1", "2", "5");
+ * leer = 2, damit immer zwei vollständige Saisons zu sehen sind. Gleiche Regel in pb_hooks/statistik.js.
+ * Gibt die älteste Saison zurück, die bleibt, oder null bei «unbegrenzt».
+ */
+export function aeltesteSaison(wert: string | undefined, heute = zuerichTag()): number | null {
+  if (wert === "unbegrenzt") return null;
+  return saisonJahr(heute) - (Number(wert) || 2);
 }
 
 export interface Auswertung {
+  /** Ältester gespeicherter Tag (für die Saison-Knöpfe), leer ohne Daten. */
+  aeltester: string;
   summen: { besucher: number; seitenaufrufe: number; downloads: number; freischaltungen: number; handy: number };
   tage: { tag: string; besucher: number; downloads: number }[];
   dokumente: { sammlung: string; dokument: string; name: string; jahr: number; downloads: number; zuletzt: string }[];
@@ -214,8 +279,13 @@ const KANTONE: Record<string, string> = {
   NE: "Neuenburg", NW: "Nidwalden", OW: "Obwalden", SG: "St. Gallen", SH: "Schaffhausen", SO: "Solothurn",
   SZ: "Schwyz", TG: "Thurgau", TI: "Tessin", UR: "Uri", VD: "Waadt", VS: "Wallis", ZG: "Zug", ZH: "Zürich",
 };
-/** Kantone ausgeschrieben, andere Regionen als Code mit Land (DE-BY). */
-export const regionName = (code: string) => (code.startsWith("CH-") && KANTONE[code.slice(3)]) || code;
+const LAENDER = new Intl.DisplayNames(["de-CH"], { type: "region" });
+/** Kantone ausgeschrieben, andere Regionen als Land mit Code: «Deutschland (BY)». */
+export function regionName(code: string): string {
+  if (code.startsWith("CH-") && KANTONE[code.slice(3)]) return KANTONE[code.slice(3)];
+  const [land, teil] = code.split("-");
+  return teil ? `${LAENDER.of(land) ?? land} (${teil})` : code;
+}
 
 export function seitenName(pfad: string): string {
   const jahr = /^\/lager\/(\d{4})$/.exec(pfad)?.[1];

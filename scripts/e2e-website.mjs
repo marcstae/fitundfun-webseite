@@ -89,7 +89,9 @@ try {
     await tippen(sel, wert);
   };
   const klick = (selOderText, tag = "button, a") => js(`(() => {
-    const el = [...document.querySelectorAll(${JSON.stringify(tag)})].find((e) => e.matches?.(${JSON.stringify(selOderText)}) || e.textContent.trim() === ${JSON.stringify(selOderText)} || e.getAttribute('aria-label') === ${JSON.stringify(selOderText)});
+    // Text wie «7 Tage» ist kein gültiger Selektor: matches() würde werfen.
+    const passt = (e) => { try { return e.matches(${JSON.stringify(selOderText)}); } catch { return false; } };
+    const el = [...document.querySelectorAll(${JSON.stringify(tag)})].find((e) => passt(e) || e.textContent.trim() === ${JSON.stringify(selOderText)} || e.getAttribute('aria-label') === ${JSON.stringify(selOderText)});
     if (!el) throw new Error('nicht gefunden: ' + ${JSON.stringify(selOderText)});
     el.click();
   })()`);
@@ -424,6 +426,15 @@ try {
       assert.ok(titel.includes(t), t);
     }
     assert.ok(Number(await js("document.querySelector('dl dd').textContent")) >= 1, "mindestens ein Besucher (dieser Test)");
+    // Saison-Knöpfe hängen nicht vom gewählten Zeitraum ab; genau ein Knopf ist gewählt.
+    const saisons = () => js("[...document.querySelectorAll('[role=group][aria-label=Saison] a')].map((a) => a.textContent).join(',')");
+    const erwartet = await saisons();
+    assert.ok(erwartet.length >= 7, `Saison-Knöpfe: ${erwartet}`);
+    for (const label of ["7 Tage", "30 Tage", "12 Monate", erwartet.split(",")[0]]) {
+      await klick(label, "nav[aria-label=Zeitraum] a");
+      assert.ok(await bis(async () => (await js("[...document.querySelectorAll('nav[aria-label=Zeitraum] a[aria-current=page]')].map((a) => a.textContent).join()")) === label), label);
+      assert.equal(await saisons(), erwartet, `Saisons bei «${label}»`);
+    }
   });
 
   // Jedes Auswahlfeld: eigener Pfeil mit Abstand zum Rand, gewählter Text passt neben den Pfeil.

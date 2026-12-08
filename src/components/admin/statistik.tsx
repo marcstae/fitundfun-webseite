@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Globe } from "lucide-react";
 import { toast } from "sonner";
 import { pbBrowser } from "@/lib/pb";
 import type { EinstellungenRecord } from "@/lib/pb-types";
@@ -84,26 +85,32 @@ export function SaeulenDiagramm({ titel, balken }: { titel: string; balken: Saeu
   );
 }
 
+// Abgeschlossene Saisons zusätzlich zur laufenden; der Standard zeigt immer zwei vollständige.
 const AUFBEWAHRUNG = [
-  { wert: "13", text: "13 Monate" },
-  { wert: "25", text: "25 Monate" },
-  { wert: "30", text: "30 Monate (Standard)" },
+  { wert: "1", text: "1 Saison zurück" },
+  { wert: "2", text: "2 Saisons zurück (Standard)" },
+  { wert: "5", text: "5 Saisons zurück" },
   { wert: "unbegrenzt", text: "Unbegrenzt" },
 ];
 
-/** Wie lange Rohdaten bleiben; PocketBase löscht nachts (statistik.pb.js). Leer = 30 Monate. */
-export function AufbewahrungWahl({ initial }: { initial: EinstellungenRecord | null }) {
-  const [wert, setWert] = React.useState(initial?.statistik_aufbewahrung || "30");
+/**
+ * Wie viele abgeschlossene Saisons bleiben; PocketBase löscht nachts ganze Saisons (statistik.js).
+ * Leer = 2. warnungen: je Wahl, was sie heute Nacht löschen würde (vom Server berechnet).
+ */
+export function AufbewahrungWahl({ initial, warnungen }: { initial: EinstellungenRecord | null; warnungen: Record<string, string> }) {
+  const [wert, setWert] = React.useState(initial?.statistik_aufbewahrung || "2");
   const [speichert, setSpeichert] = React.useState(false);
 
   const aendern = async (neu: string) => {
     const vorher = wert;
+    // Löschen lässt sich nicht rückgängig machen: vorher nachfragen.
+    if (warnungen[neu] && !window.confirm(`${warnungen[neu]} Weiter?`)) return;
     setWert(neu);
     setSpeichert(true);
     try {
       const pb = pbBrowser();
       const record = initial ?? (await pb.collection("einstellungen").getList<EinstellungenRecord>(1, 1)).items[0];
-      await pb.collection("einstellungen").update(record.id, { statistik_aufbewahrung: neu === "30" ? "" : neu });
+      await pb.collection("einstellungen").update(record.id, { statistik_aufbewahrung: neu === "2" ? "" : neu });
       toast.success("Aufbewahrung gespeichert.");
     } catch {
       setWert(vorher);
@@ -119,7 +126,7 @@ export function AufbewahrungWahl({ initial }: { initial: EinstellungenRecord | n
       value={wert}
       disabled={speichert}
       onChange={(e) => aendern(e.target.value)}
-      className="h-11 rounded-xl border border-ink/15 bg-white px-3 text-sm font-semibold text-ink"
+      className="h-11 w-full rounded-xl border border-ink/15 bg-white px-3 text-sm font-semibold text-ink sm:w-auto"
     >
       {AUFBEWAHRUNG.map((a) => (
         <option key={a.wert} value={a.wert}>
@@ -127,5 +134,25 @@ export function AufbewahrungWahl({ initial }: { initial: EinstellungenRecord | n
         </option>
       ))}
     </select>
+  );
+}
+
+/**
+ * Favicon einer Herkunft (Icon-Dienst von DuckDuckGo oder eigenes Icon), nur im Cockpit, ohne Referrer.
+ * Kein Favicon (404): neutrales Symbol.
+ */
+export function Favicon({ src }: { src: string }) {
+  const [fehlt, setFehlt] = React.useState(false);
+  if (fehlt) return <Globe className="size-4 shrink-0 text-muted" aria-hidden />;
+  return (
+    <img
+      src={src}
+      alt=""
+      width={16}
+      height={16}
+      referrerPolicy="no-referrer"
+      onError={() => setFehlt(true)}
+      className="size-4 shrink-0 rounded-sm"
+    />
   );
 }

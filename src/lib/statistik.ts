@@ -38,7 +38,8 @@ export function system(ua: string): string {
 }
 
 const QUELLEN: [RegExp, string][] = [
-  [/^mail\.google\.|^outlook\.(live|office)\.com$|bluewin\.ch$|gmx\.|web\.de$|icloud\.com$|^mail\./, "E-Mail (Web)"],
+  // Webmail und Mail-Apps (Android meldet die App, z. B. android-app://com.google.android.gm).
+  [/^mail\.google\.|^outlook\.(live|office)\.com$|bluewin\.ch$|gmx\.|web\.de$|icloud\.com$|^mail\.|^com\.google\.android\.gm$|^com\.microsoft\.office\.outlook$/, "E-Mail"],
   [/whatsapp/, "WhatsApp"],
   [/(^|\.)google\./, "Google"],
   [/(^|\.)bing\.com$/, "Bing"],

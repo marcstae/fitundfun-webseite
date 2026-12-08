@@ -57,9 +57,10 @@ test("herkunft: direkt, eigene Seite, Suchmaschinen, WhatsApp, Webmail, unbekann
   assert.equal(herkunft("https://fitundfun.marcstaeuble.ch/lager/2027", host), "");
   assert.equal(herkunft("http://localhost:3100/lager/2027", "localhost:3100"), "");
   assert.equal(herkunft("https://www.google.ch/", host), "Google");
-  assert.equal(herkunft("https://mail.google.com/mail/u/0/", host), "E-Mail (Web)");
-  assert.equal(herkunft("https://outlook.live.com/", host), "E-Mail (Web)");
+  assert.equal(herkunft("https://mail.google.com/mail/u/0/", host), "E-Mail");
+  assert.equal(herkunft("https://outlook.live.com/", host), "E-Mail");
   assert.equal(herkunft("android-app://com.whatsapp/", host), "WhatsApp");
+  assert.equal(herkunft("android-app://com.google.android.gm/", host), "E-Mail");
   assert.equal(herkunft("https://l.facebook.com/", host), "Facebook");
   assert.equal(herkunft("https://www.skiclub-beispiel.ch/links", host), "skiclub-beispiel.ch");
 });

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { clientIp } from "./family-access.ts";
 import { PB_INTERNAL_URL, pbRequest } from "./pb.ts";
 
@@ -6,7 +6,7 @@ import { PB_INTERNAL_URL, pbRequest } from "./pb.ts";
  * Eigene Besucherstatistik ohne Cookies (Cockpit «Statistik», PocketBase-Hooks in statistik.pb.js).
  * Seitenaufrufe kommen per Beacon (components/statistik-beacon), Downloads und Freischaltungen
  * zählt der Server selbst: Wer einen PDF-Link aus einer Mail öffnet, lädt nie eine Seite.
- * Gespeichert wird keine IP-Adresse, nur ein Hash mit Tagessalz (siehe besucherHash).
+ * Gespeichert wird keine IP-Adresse, nur ein Hash mit Salz je Saison (siehe besucherHash).
  */
 export type Ereignis =
   | { typ: "seite"; pfad: string; referrer: string }
@@ -111,14 +111,25 @@ export function tagPlus(tag: string, tage: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-// Tagessalz nur im Speicher: Am nächsten Tag ist der Hash keiner Person mehr zuzuordnen (Plausible-Methode).
-// Auf globalThis: Next.js bündelt Route-Handler und Server Actions getrennt, ein Modul-let gäbe es
-// zweimal (Freischaltung und Download derselben Person hätten verschiedene Hashes).
-// ponytail: Ein Neustart (Deploy) beginnt ein neues Salz; an dem Tag zählt dieselbe Person doppelt.
-const speicher = globalThis as { fitundfunSalz?: { tag: string; wert: string } };
-export function besucherHash(ip: string, ua: string, tag = zuerichTag()): string {
-  if (speicher.fitundfunSalz?.tag !== tag) speicher.fitundfunSalz = { tag, wert: randomBytes(16).toString("hex") };
-  return createHash("sha256").update(`${speicher.fitundfunSalz.wert}|${ip}|${ua}`).digest("hex").slice(0, 16);
+/**
+ * Besucher-Hash aus IP und Browserkennung mit dem Salz der Saison: Dieselbe Person bleibt eine Saison
+ * erkennbar. Das Salz liegt in PocketBase und wird nach der Saison gelöscht (statistik.js, salzAufraeumen);
+ * danach ist kein Eintrag mehr einer Person zuzuordnen. Keine IP-Adresse wird gespeichert.
+ * ponytail: Wechselt die IP (Handy, neuer Anschluss), zählt dieselbe Person doppelt.
+ */
+export const besucherHash = (salz: string, ip: string, ua: string) =>
+  createHash("sha256").update(`${salz}|${ip}|${ua}`).digest("hex").slice(0, 16);
+
+// Auf globalThis: Next.js bündelt Route-Handler und Server Actions getrennt (ein Modul-let gäbe es zweimal).
+const speicher = globalThis as { fitundfunSalz?: { saison: number; wert: string } };
+/** Salz der Saison von PocketBase (dort beim ersten Bedarf angelegt), bis zum Saisonwechsel gemerkt. */
+async function saisonSalz(saison: number, schluessel: string): Promise<string> {
+  if (speicher.fitundfunSalz?.saison === saison) return speicher.fitundfunSalz.wert;
+  const antwort = await fetch(`${PB_INTERNAL_URL}/api/statistik/salz?saison=${saison}`, { headers: { "X-Statistik-Schluessel": schluessel } });
+  if (!antwort.ok) throw new Error(`Salz nicht lesbar (${antwort.status})`);
+  const { wert } = (await antwort.json()) as { wert: string };
+  speicher.fitundfunSalz = { saison, wert };
+  return wert;
 }
 
 /** Nur die echte Auslieferung zählt: kein HEAD (Next.js beantwortet ihn mit GET), keine Fortsetzung. */
@@ -150,6 +161,14 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
 
   const tag = zuerichTag();
   const referrer = ereignis.typ === "seite" ? ereignis.referrer : headers.get("referer");
+  let salz: string;
+  try {
+    salz = await saisonSalz(saisonJahr(tag), schluessel);
+  } catch (e) {
+    // Ohne das richtige Salz lieber nicht zählen als mit einem falschen (sonst doppelte Besucher).
+    console.error("fitundfun: Statistik ohne Salz, nicht gezählt", e);
+    return;
+  }
   const daten = {
     tag,
     typ: ereignis.typ,
@@ -160,7 +179,7 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
     geraet: geraet(ua),
     system: system(ua),
     ...standort(headers),
-    besucher: besucherHash(clientIp(headers as Headers), ua, tag),
+    besucher: besucherHash(salz, clientIp(headers as Headers), ua),
   };
   try {
     const antwort = await fetch(`${PB_INTERNAL_URL}/api/statistik`, {
@@ -190,7 +209,6 @@ export function saisonJahr(tag: string): number {
 }
 export const saisonName = (jahr: number) => `${jahr}/${String(jahr + 1).slice(2)}`;
 
-const TAG_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
 /** Tage von a bis b (b − a), beide YYYY-MM-DD. */
 export const tageZwischen = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
@@ -199,13 +217,9 @@ export type Zeitraum = { key: string; von: string; bis: string };
 
 /**
  * Gewählter Zeitraum aus ?zeitraum=: 7, 30, 12m oder saison-2025 (saison = die laufende).
- * Saisons enden am 30. September, die laufende heute. Mit ?von=&bis= (Klick auf eine Säule) eine
- * freie Auswahl bis heute, höchstens zehn Jahre. Unbekanntes: 30 Tage.
+ * Saisons enden am 30. September, die laufende heute. Unbekanntes: 30 Tage.
  */
-export function zeitraum(param: string | undefined, heute = zuerichTag(), von?: string, bis?: string): Zeitraum {
-  if (von && bis && TAG_FORMAT.test(von) && TAG_FORMAT.test(bis) && von <= bis && bis <= heute && tageZwischen(von, bis) <= 3660) {
-    return { key: "auswahl", von, bis };
-  }
+export function zeitraum(param: string | undefined, heute = zuerichTag()): Zeitraum {
   const jahr = param === "saison" ? saisonJahr(heute) : Number(/^saison-(\d{4})$/.exec(param ?? "")?.[1]);
   if (jahr >= 2000 && jahr <= saisonJahr(heute)) {
     const ende = `${jahr + 1}-09-30`;
@@ -310,15 +324,22 @@ export function heatmap(stunden: { tag: string; stunde: number; besucher: number
 export interface Auswertung {
   /** Ältester gespeicherter Tag (für die Saison-Knöpfe), leer ohne Daten. */
   aeltester: string;
-  summen: { besucher: number; seitenaufrufe: number; downloads: number; freischaltungen: number; handy: number };
+  /** Ab diesem Tag sind Besucher über die Saison eindeutig, vorher nur pro Tag (leer: unbekannt). */
+  eindeutigAb: string;
+  summen: { besucher: number; besuche: number; seitenaufrufe: number; downloads: number; freischaltungen: number; handy: number };
   tage: { tag: string; besucher: number; seitenaufrufe: number; downloads: number; freischaltungen: number; handy: number }[];
   alleTage: { tag: string; besucher: number; downloads: number }[];
   dokumentTage: { dokument: string; tag: string; downloads: number }[];
-  dokumentSeit: { dokument: string; downloads: number }[];
+  dokumentSeit: { dokument: string; downloads: number; personen: number }[];
   stunden: { tag: string; stunde: number; besucher: number }[];
-  dokumente: { sammlung: string; dokument: string; name: string; jahr: number; downloads: number; zuletzt: string }[];
+  /** Letzte 48 Stunden je UTC-Stunde («2026-12-08 13»). */
+  letzte48: { stunde: string; besucher: number; downloads: number }[];
+  /** Je Woche (Montag) eindeutige Besucher und Downloads. */
+  wochen: { montag: string; besucher: number; downloads: number }[];
+  dokumente: { sammlung: string; dokument: string; name: string; jahr: number; downloads: number; personen: number; zuletzt: string }[];
   seiten: { name: string; anzahl: number }[];
-  herkunft: { name: string; anzahl: number }[];
+  /** Webmail zusammengefasst als «E-Mail»; dienste: die Webmail-Namen darin, mit Komma getrennt. */
+  herkunft: { name: string; anzahl: number; dienste: string }[];
   geraete: { name: string; anzahl: number }[];
   systeme: { name: string; anzahl: number }[];
   laender: { name: string; anzahl: number }[];
@@ -351,10 +372,62 @@ export function verlauf(tage: ({ tag: string } & Partial<Record<Kennzahl, number
   return wochen;
 }
 
+/** Montag der Woche eines Tages (YYYY-MM-DD). */
+export function montag(tag: string): string {
+  return tagPlus(tag, -((new Date(`${tag}T00:00:00Z`).getUTCDay() + 6) % 7));
+}
+
+export type Punkt = { von: string; bis: string; besucher: number; downloads: number };
+/**
+ * Langzeit: pro Tag; über 60 Tage pro Woche mit den eindeutigen Besuchern der Woche (aus «wochen»,
+ * nicht die Summe der Tage: wer an drei Tagen kommt, ist ein Besucher).
+ */
+export function langzeit(d: { tage: Parameters<typeof verlauf>[0]; wochen: Auswertung["wochen"] }, von: string, bis: string): Punkt[] {
+  const balken = verlauf(d.tage, von, bis);
+  const proWoche = new Map(d.wochen.map((w) => [w.montag, w]));
+  return balken.map((b) => {
+    const w = b.von === b.bis ? b : proWoche.get(montag(b.von));
+    return { von: b.von, bis: b.bis, besucher: w?.besucher ?? 0, downloads: w?.downloads ?? 0 };
+  });
+}
+
+export type Stunde = { tag: string; stunde: number; tagName: string; label: string; besucher: number; downloads: number };
+/** Die letzten 48 Stunden bis und mit der laufenden, in Schweizer Zeit beschriftet. */
+export function letzte48(zeilen: Auswertung["letzte48"], jetzt = new Date()): Stunde[] {
+  const proStunde = new Map(zeilen.map((z) => [z.stunde, z]));
+  const ende = Math.floor(jetzt.getTime() / 3600000) * 3600000;
+  const heute = zuerichTag(jetzt);
+  return Array.from({ length: 48 }, (_, i) => {
+    const zeit = new Date(ende - (47 - i) * 3600000);
+    const z = proStunde.get(zeit.toISOString().slice(0, 13).replace("T", " "));
+    const tag = zuerichTag(zeit);
+    const stunde = Number(ZUERICH_STUNDE.format(zeit));
+    const tagName = tag === heute ? "Heute" : tag === tagPlus(heute, -1) ? "Gestern" : "Vorgestern";
+    return { tag, stunde, tagName, label: `${tagName} ${stunde}–${stunde + 1} Uhr`, besucher: z?.besucher ?? 0, downloads: z?.downloads ?? 0 };
+  });
+}
+
+export type Tagesname = { name: string; von: number; rechts: boolean };
+/**
+ * Tagesnamen unter den 48 Stunden, je am Tagesbeginn. Ein angebrochener erster Tag erst ab 12 Stunden (sonst
+ * stösst «Vorgestern» an «Gestern»); «Heute» unter 12 Stunden rechtsbündig, dann ohne «jetzt».
+ */
+export function tagesnamen(stunden: Pick<Stunde, "tagName">[]): { namen: Tagesname[]; jetzt: boolean } {
+  const tage: { name: string; von: number; laenge: number }[] = [];
+  stunden.forEach((s, i) => {
+    const t = tage.at(-1);
+    if (t?.name === s.tagName) t.laenge++;
+    else tage.push({ name: s.tagName, von: i, laenge: 1 });
+  });
+  const jetzt = (tage.at(-1)?.laenge ?? 0) >= 12;
+  const namen = tage.flatMap((t, i) => (i === 0 && t.laenge < 12 ? [] : [{ name: t.name, von: t.von, rechts: i === tage.length - 1 && !jetzt }]));
+  return { namen, jetzt };
+}
+
 const DATUM = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short", timeZone: "UTC" });
 /** «8. Dez.» für einen Tag YYYY-MM-DD. */
 export const kurzDatum = (tag: string) => DATUM.format(new Date(`${tag}T00:00:00Z`));
-export const zeitraumText = (b: Balken) => (b.von === b.bis ? kurzDatum(b.von) : `${kurzDatum(b.von)} – ${kurzDatum(b.bis)}`);
+export const zeitraumText = (b: { von: string; bis: string }) => (b.von === b.bis ? kurzDatum(b.von) : `${kurzDatum(b.von)} – ${kurzDatum(b.bis)}`);
 
 const SEITEN: Record<string, string> = {
   "/": "Startseite",

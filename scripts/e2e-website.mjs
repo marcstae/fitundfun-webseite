@@ -422,7 +422,7 @@ try {
   await pruefe("Statistik-Tab zeigt Zahlen und alle Ranglisten", async () => {
     await geh("/admin/statistik");
     const titel = await js("[...document.querySelectorAll('main h2')].map((h) => h.textContent)");
-    for (const t of ["Verlauf", "Saisonvergleich", "Wann und womit", "Seiten", "Herkunft", "Systeme", "Länder", "Aufbewahrung"]) {
+    for (const t of ["Letzte 48 Stunden", "Besucher pro Tag", "Saisonvergleich", "Wann und womit", "Seiten", "Herkunft", "Systeme", "Länder", "Aufbewahrung"]) {
       assert.ok(titel.includes(t), t);
     }
     assert.ok(titel.some((t) => t.startsWith("Dokumente")), "Dokumente des Lagers");

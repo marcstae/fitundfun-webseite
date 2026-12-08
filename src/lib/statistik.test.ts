@@ -81,6 +81,10 @@ test("herkunft: direkt, eigene Seite, Suchmaschinen, WhatsApp, Webmail, unbekann
   assert.equal(herkunftIcon(DIREKT), null);
   assert.equal(herkunftIcon("E-Mail"), null);
   assert.equal(herkunftIcon("<script>"), null);
+  // Frei wählbarer Referrer darf keine Eigenschaft von Object.prototype treffen (Seite stürzte ab).
+  for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) assert.equal(herkunftIcon(name), null, name);
+  assert.equal(herkunft("https://constructor/", host), "constructor");
+  assert.equal(regionName("CH-constructor"), "Schweiz (constructor)");
 });
 
 test("zuerichTag: Schweizer Kalendertag über Jahreswechsel und Zeitumstellung", () => {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
+  ChartColumn,
   DatabaseBackup,
   ExternalLink,
   Globe,
@@ -28,6 +29,7 @@ const gruppen: { titel: string; punkte: Punkt[] }[] = [
     punkte: [
       { href: "/admin", label: "Übersicht", icon: LayoutDashboard, exact: true },
       { href: "/admin/lager", label: "Lager", icon: CalendarDays },
+      { href: "/admin/statistik", label: "Statistik", icon: ChartColumn },
     ],
   },
   {

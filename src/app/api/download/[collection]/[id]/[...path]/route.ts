@@ -1,5 +1,5 @@
 import type PocketBase from "pocketbase";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   FAMILY_ACCESS_COOKIE,
   familyCookieOptionen,
@@ -8,6 +8,7 @@ import {
   hasFamilyAccess,
 } from "@/lib/family-access";
 import { pbRequest, PB_INTERNAL_URL } from "@/lib/pb";
+import { erfassen, zaehltDownload } from "@/lib/statistik";
 import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
 import { contentDisposition } from "@/lib/utils";
 
@@ -46,6 +47,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       continue;
     }
     const response = await stream(pb, collection, record);
+    // Hier, nicht im Browser: Links aus Mails öffnen die Datei, ohne je eine Seite zu laden.
+    if (response.ok && zaehltDownload(req.method, req.headers.get("range"))) {
+      after(() => erfassen(req.headers, { typ: "download", sammlung: collection, dokument: record.id }));
+    }
     // Zugang bei jeder Nutzung um die maximale Dauer verlängern: Wer regelmässig Dokumente
     // öffnet, muss das Lagerpasswort erst nach einem Passwortwechsel wieder eingeben.
     if (familieOk && zugang && response.ok) {

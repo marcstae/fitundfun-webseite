@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
+import { after } from "next/server";
 import type { UnlockState } from "@/components/family-unlock";
 import {
   FAMILY_ACCESS_COOKIE,
@@ -11,6 +12,7 @@ import {
   releaseUnlockAttempt,
   unlockAttemptAllowed,
 } from "@/lib/family-access";
+import { erfassen } from "@/lib/statistik";
 
 /**
  * Lagerpasswort prüfen und den Zugang per Cookie auf dem Gerät speichern
@@ -37,5 +39,6 @@ export async function unlockFamilyAccess(_state: UnlockState, formData: FormData
   releaseUnlockAttempt(ip);
 
   (await cookies()).set(FAMILY_ACCESS_COOKIE, cookieWert, familyCookieOptionen(headerStore.get("x-forwarded-proto")));
+  after(() => erfassen(headerStore, { typ: "freischaltung" }));
   return { ok: true };
 }

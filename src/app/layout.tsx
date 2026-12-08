@@ -4,6 +4,7 @@ import Script from "next/script";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { SiteChrome } from "@/components/site-chrome";
+import { StatistikBeacon } from "@/components/statistik-beacon";
 import { getAktuellesLager, getEinstellungen } from "@/lib/data";
 import { siteUrl } from "@/lib/site";
 import { akzentfarbe, DUNKLER_GRUND, formatDateRange } from "@/lib/utils";
@@ -83,6 +84,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
           richColors
         />
+        {/* Eigene Statistik (Cockpit «Statistik», ohne Cookies); zählt nur, wo REVALIDATE_SECRET gesetzt ist. */}
+        <StatistikBeacon />
         {/* Besucherstatistik (Umami, ohne Cookies) nur auf der echten Domain, nicht lokal oder im CI.
             Cockpit und Admin-Login zählen nicht, Query-Strings werden weggelassen. */}
         {new URL(siteUrl()).hostname === "fitundfun.marcstaeuble.ch" && (

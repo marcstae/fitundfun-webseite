@@ -40,6 +40,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       FAMILY_ACCESS_EMAIL: ${FAMILY_ACCESS_EMAIL:-familie@fitundfun.local}
       FAMILY_ACCESS_SECRET: ${FAMILY_ACCESS_SECRET:?FAMILY_ACCESS_SECRET ist erforderlich}
+      # Schlüssel, mit dem nur die Website Statistik-Ereignisse schreiben darf (statistik.pb.js).
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET}
 
   web:
     build:

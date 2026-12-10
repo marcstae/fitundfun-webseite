@@ -12,10 +12,10 @@ export async function POST(req: NextRequest) {
   } catch {
     return leer(400);
   }
-  const { pfad, referrer } = (daten ?? {}) as { pfad?: unknown; referrer?: unknown };
+  const { pfad, referrer, alt } = (daten ?? {}) as { pfad?: unknown; referrer?: unknown; alt?: unknown };
   if (typeof pfad !== "string" || !/^\/[^?#\s]{0,299}$/.test(pfad) || /^\/(admin|login|api|e2e)(\/|$)/.test(pfad)) {
     return leer();
   }
-  after(() => erfassen(req.headers, { typ: "seite", pfad, referrer: typeof referrer === "string" ? referrer : "" }));
+  after(() => erfassen(req.headers, { typ: "seite", pfad, referrer: typeof referrer === "string" ? referrer : "", alt: alt === true }));
   return leer();
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Globe } from "lucide-react";
 import { toast } from "sonner";
 import { pbBrowser } from "@/lib/pb";
@@ -29,11 +30,11 @@ function Tooltip({ links, children }: { links: number; children: React.ReactNode
 }
 
 /** Eine Stunde mit fertigen Texten vom Server (lib/statistik gehört nicht in den Browser). */
-export type StundenSaeule = { stunde: number; label: string; besucher: number; downloads: number };
+export type StundenSaeule = { stunde: number; label: string; besucher: number; downloads: number; link?: string };
 
 /**
  * Letzte 48 Stunden, eine Säule je Stunde (Besucher). Tagesgrenzen beschriftet, rechts «jetzt».
- * Tooltip per Maus und Pfeiltasten mit Besuchern und Downloads.
+ * Tooltip per Maus und Pfeiltasten mit Besuchern und Downloads; Klick oder Enter öffnet die Besuche der Stunde.
  */
 export function StundenDiagramm({
   stunden,
@@ -43,11 +44,13 @@ export function StundenDiagramm({
   beschriftung: { namen: { name: string; von: number; rechts: boolean }[]; jetzt: boolean };
 }) {
   const [aktiv, setAktiv] = React.useState<number | null>(null);
+  const router = useRouter();
   const n = stunden.length;
   const oben = achse(Math.max(0, ...stunden.map((s) => s.besucher)));
   const gewaehlt = aktiv === null ? null : stunden[aktiv];
   const text = gewaehlt ? `${gewaehlt.label}: ${gewaehlt.besucher} Besucher, ${gewaehlt.downloads} Downloads` : "";
   const taste = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && aktiv !== null && stunden[aktiv].link) return router.push(stunden[aktiv].link!);
     const schritt = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (schritt === undefined) return;
     e.preventDefault();
@@ -76,7 +79,7 @@ export function StundenDiagramm({
         {stunden.map((s, i) => (s.stunde === 0 && i > 0 ? <div key={`t${i}`} className="absolute inset-y-0 border-l border-ink/15" style={{ left: `${(i / n) * 100}%` }} aria-hidden /> : null))}
         <div className="absolute inset-0 flex items-end gap-px">
           {stunden.map((s, i) => (
-            <div key={i} onPointerEnter={() => setAktiv(i)} className="flex h-full min-w-0 flex-1 items-end justify-center">
+            <div key={i} onPointerEnter={() => setAktiv(i)} onClick={() => s.link && router.push(s.link)} className={cn("flex h-full min-w-0 flex-1 items-end justify-center", s.link && "cursor-pointer")}>
               <div className={cn("w-full rounded-t-[2px] bg-accent transition-opacity", aktiv === i && "opacity-70")} style={{ height: `${(s.besucher / oben) * 100}%` }} />
             </div>
           ))}
@@ -87,6 +90,7 @@ export function StundenDiagramm({
             <p className="whitespace-nowrap">
               <strong className="text-sm">{gewaehlt.besucher}</strong> Besucher · <strong className="text-sm">{gewaehlt.downloads}</strong> Downloads
             </p>
+            {gewaehlt.link && gewaehlt.besucher ? <p className="whitespace-nowrap text-white/75">Klicken: wer und was</p> : null}
           </Tooltip>
         ) : null}
         <p className="sr-only" aria-live="polite">{text}</p>
@@ -105,14 +109,16 @@ export function StundenDiagramm({
 }
 
 /** Ein Punkt der Langzeit mit fertigen Texten vom Server. */
-export type LangzeitPunkt = { zeitraum: string; datum: string; wert: number; vorher: number | null; vorherZeitraum: string };
+export type LangzeitPunkt = { zeitraum: string; datum: string; wert: number; vorher: number | null; vorherZeitraum: string; link?: string };
 
 /**
  * Langzeit: aktuelle Periode kräftig in der Akzentfarbe (Linie und leichte Fläche), Vorperiode als graue
- * Linie auf denselben Daten (Hervorhebung statt Farbenvielfalt). Fadenkreuz mit beiden Werten.
+ * Linie auf denselben Daten (Hervorhebung statt Farbenvielfalt). Fadenkreuz mit beiden Werten; Klick oder Enter öffnet
+ * die Besuche des Tages (Zeitstrahl).
  */
 export function LangzeitDiagramm({ punkte, titelAktuell, titelVorher }: { punkte: LangzeitPunkt[]; titelAktuell: string; titelVorher: string | null }) {
   const [aktiv, setAktiv] = React.useState<number | null>(null);
+  const router = useRouter();
   const n = punkte.length;
   const oben = achse(Math.max(1, ...punkte.flatMap((p) => [p.wert, p.vorher ?? 0])));
   const x = (i: number) => (n === 1 ? 50 : (i / (n - 1)) * 100);
@@ -121,11 +127,18 @@ export function LangzeitDiagramm({ punkte, titelAktuell, titelVorher }: { punkte
   // Vorperiode nach Position ausgerichtet; ist sie kürzer (eine Woche weniger), endet die graue Linie früher.
   const vorher = punkte.flatMap((p, i) => (p.vorher === null ? [] : [`${x(i)},${y(p.vorher)}`])).join(" ");
   const gewaehlt = aktiv === null ? null : punkte[aktiv];
-  const bewegen = (e: React.PointerEvent<HTMLDivElement>) => {
+  const stelle = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    setAktiv(Math.min(n - 1, Math.max(0, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))));
+    return Math.min(n - 1, Math.max(0, Math.round(((e.clientX - r.left) / r.width) * (n - 1))));
+  };
+  const bewegen = (e: React.PointerEvent<HTMLDivElement>) => setAktiv(stelle(e));
+  // Auch auf dem Handy: Ein Tipp hat vorher keine Mausbewegung, darum die Stelle aus dem Klick.
+  const klick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const link = punkte[stelle(e)]?.link;
+    if (link) router.push(link);
   };
   const taste = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && aktiv !== null && punkte[aktiv].link) return router.push(punkte[aktiv].link!);
     const schritt = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (schritt === undefined) return;
     e.preventDefault();
@@ -145,12 +158,13 @@ export function LangzeitDiagramm({ punkte, titelAktuell, titelVorher }: { punkte
         <div
           tabIndex={0}
           role="group"
-          aria-label={`${titelAktuell}: Pfeiltasten zeigen die Werte`}
+          aria-label={`${titelAktuell}: Pfeiltasten zeigen die Werte, Enter öffnet die Besuche`}
           onPointerMove={bewegen}
           onPointerLeave={() => setAktiv(null)}
+          onClick={klick}
           onKeyDown={taste}
           onBlur={() => setAktiv(null)}
-          className="relative h-40 touch-none rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
+          className={cn("relative h-40 touch-none rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent", punkte.some((p) => p.link) && "cursor-pointer")}
         >
           <div className="absolute inset-x-0 top-0 border-t border-ink/10" aria-hidden />
           <div className="absolute inset-x-0 top-1/2 border-t border-ink/10" aria-hidden />
@@ -175,6 +189,7 @@ export function LangzeitDiagramm({ punkte, titelAktuell, titelVorher }: { punkte
                     <strong className="text-sm">{gewaehlt.vorher}</strong> <span className="text-white/75">{gewaehlt.vorherZeitraum}</span>
                   </p>
                 ) : null}
+                {gewaehlt.link && gewaehlt.wert ? <p className="whitespace-nowrap text-white/75">Klicken: wer und was</p> : null}
               </Tooltip>
             </>
           ) : null}
@@ -455,4 +470,23 @@ export function Favicon({ src }: { src: string }) {
       className="size-4 shrink-0 rounded-sm"
     />
   );
+}
+
+/** Öffnet die Zeile zum Anker (#e-…) im Verlauf, auch bei Klick auf eine Marke im Zeitstrahl, und scrollt hin. */
+export function AnkerOeffnen() {
+  React.useEffect(() => {
+    const oeffnen = () => {
+      const ziel = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+      // Anker eines Ereignisses liegt in seiner Zeile (li) neben dem aufklappbaren Teil.
+      const zeile = ziel?.closest("li");
+      const details = zeile?.querySelector("details");
+      if (!details) return;
+      details.open = true;
+      zeile!.scrollIntoView({ block: "center" });
+    };
+    oeffnen();
+    window.addEventListener("hashchange", oeffnen);
+    return () => window.removeEventListener("hashchange", oeffnen);
+  }, []);
+  return null;
 }

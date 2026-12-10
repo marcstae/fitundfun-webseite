@@ -28,6 +28,14 @@ routerAdd("GET", "/api/statistik", (e) => {
   return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis));
 }, $apis.requireAuth("users"));
 
+// Alle Ereignisse eines Tages fürs Cockpit (/admin/statistik/besuche).
+routerAdd("GET", "/api/statistik/besuche", (e) => {
+  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  const tag = e.request.url.query().get("tag");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tag)) throw new BadRequestError("Ungültiger Tag.");
+  return e.json(200, require(`${__hooks}/statistik.js`).besuche(tag));
+}, $apis.requireAuth("users"));
+
 // Grundlage der Hinweise fürs Cockpit (/admin/statistik/hinweise); ?dokument=: wer es geladen hat.
 routerAdd("GET", "/api/statistik/hinweise", (e) => {
   require(`${__hooks}/backup.js`).nurCockpit(e.auth);

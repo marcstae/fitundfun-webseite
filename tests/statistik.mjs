@@ -180,31 +180,30 @@ try {
 
   // Hinweise: oben eine Zeile, die zur Unterseite führt; dort die Karte mit Einordnung, «Gesehen», «Wieder als neu».
   const reiter = () => js("[...document.querySelectorAll('nav[aria-label=Statistik-Bereiche] a')].map((a) => a.textContent.trim())");
-  assert.deepEqual(await reiter(), ["Übersicht", "Hinweise1 neu"]);
+  assert.deepEqual(await reiter(), ["Übersicht", "Besucher", "Hinweise1 neu"]);
   const zeile = await js("document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4')?.textContent");
   assert.equal(zeile, "1 neuer Hinweis · Lagerpasswort 3-mal falsch eingegeben, einmal richtig (Mac aus Chur GR)");
   ok(`Übersicht: Reiter «Hinweise» mit 1, Zeile «${zeile}»`);
   await js("document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4').click()");
-  assert.ok(await bis(async () => (await pfad()) === "/admin/statistik/hinweise" && (await js("!!document.querySelector('article')"))), "Unterseite Hinweise");
-  const karte = await js("document.querySelector('article').textContent");
-  for (const t of ["Genauer anschauen", "Lagerpasswort 3-mal falsch eingegeben, einmal richtig", "Mac aus Chur GR", "Swisscom", "Google Chrome 131", "Was auffällt", "Internetanschluss bei Swisscom, wie bei Familien üblich", "Ablauf des Besuchs", "Passwort falsch"])
+  const karteDa = () => js("!!document.querySelector('section[aria-labelledby=hinweise-titel] details')");
+  assert.ok(await bis(async () => (await pfad()) === "/admin/statistik/hinweise" && (await karteDa())), "Unterseite Hinweise");
+  assert.equal(await js("document.querySelector('section[aria-labelledby=hinweise-titel] details').open"), true, "der neueste Hinweis ist aufgeklappt");
+  const karte = await js("document.querySelector('section[aria-labelledby=hinweise-titel] details').textContent");
+  for (const t of ["Genauer anschauen", "Lagerpasswort 3-mal falsch eingegeben, einmal richtig", "Mac aus Chur GR", "Swisscom", "Google Chrome 131", "Was auffällt", "Internetanschluss bei Swisscom, wie bei Familien üblich", "Letzte Schritte", "Lagerpasswort falsch", "Einstieg"])
     assert.ok(karte.includes(t), `Karte: «${t}» in ${JSON.stringify(karte)}`);
-  const personen = await js("document.querySelector('#personen').innerText");
-  for (const t of ["Personen mit Lagerpasswort", "Mac aus Chur GR", "198.51.100.77", `1 geschütztes Dokument aus ${jahr}`, "Lagerpasswort richtig, 3 Fehlversuche"])
-    assert.ok(personen.includes(t), `Personen: «${t}»`);
   const kennzahlen = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].slice(0, 4).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
-  assert.deepEqual(kennzahlen, { "Neue Hinweise": "1", "Personen mit Lagerpasswort": "1", "Geschützte Downloads": "1", "Falsche Lagerpasswörter": "3" });
-  ok(`Hinweise: Kennzahlen ${JSON.stringify(kennzahlen)}, Karte mit Einschätzung, Belegen und Einordnung; Personenliste mit IP`);
-  await js("[...document.querySelectorAll('article button')].find((b) => b.textContent.includes('Gesehen')).click()");
-  assert.ok(await bis(async () => !(await js("!!document.querySelector('article')")) && (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "gesehen");
+  assert.deepEqual(kennzahlen, { "Neue Hinweise": "1", Besuche: "1", "Über die alte Adresse": "0 %", "Falsche Lagerpasswörter": "3" });
+  ok(`Hinweise: Kennzahlen ${JSON.stringify(kennzahlen)}, aufgeklappter Hinweis mit Einschätzung, Einordnung, Einstieg und letzten Schritten`);
+  await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  assert.ok(await bis(async () => (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "gesehen");
   assert.equal(sql("select count(*) || '|' || (von = (select id from users where email = 'test-cockpit@example.invalid')) from statistik_gesehen"), "1|1");
-  assert.deepEqual(await reiter(), ["Übersicht", "Hinweise"]);
-  assert.match(await js("document.querySelector('details summary').textContent"), /^Bereits gesehen \(1\)$/);
-  await js("[...document.querySelectorAll('details button')].find((b) => b.textContent.includes('Wieder als neu')).click()");
-  assert.ok(await bis(async () => (await js("!!document.querySelector('article')"))), "wieder als neu");
+  assert.deepEqual(await reiter(), ["Übersicht", "Besucher", "Hinweise"]);
+  assert.equal(await js("document.querySelector('section[aria-labelledby=hinweise-titel] h3').textContent"), "Bereits gesehen (1)");
+  await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Wieder als neu')).click()");
+  assert.ok(await bis(async () => (await js("document.body.innerText")).includes("1 neu")), "wieder als neu");
   assert.equal(sql("select count(*) from statistik_gesehen"), "0");
-  await js("[...document.querySelectorAll('article button')].find((b) => b.textContent.includes('Gesehen')).click()");
-  assert.ok(await bis(async () => !(await js("!!document.querySelector('article')"))), "wieder gesehen");
+  await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  assert.ok(await bis(async () => (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "wieder gesehen");
   await geh("/admin/statistik");
   assert.equal(await js("!!document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4')"), false, "Zeile weg");
   ok("«Gesehen» speichert (mit Konto), Reiter und Zeile verschwinden; «Wieder als neu» holt die Karte zurück");
@@ -212,13 +211,13 @@ try {
   // Klick auf ein Dokument: wer es geladen hat; Klick auf die Person: alles.
   await hydriert("nav[aria-label=Zeitraum] a");
   await js(`[...document.querySelectorAll('section a')].find((a) => a.textContent.trim() === ${JSON.stringify(INTERN_NAME)}).click()`);
-  assert.ok(await bis(async () => (await pfad()) === `/admin/statistik/hinweise?dokument=${INTERN}` && (await js("document.querySelector('#personen h2')?.textContent")) === `Wer hat «${INTERN_NAME}» geladen`), "Filter Dokument");
-  assert.equal(await js("document.querySelectorAll('#personen li > a').length"), 1);
+  assert.ok(await bis(async () => (await pfad()) === `/admin/statistik/besucher?dokument=${INTERN}` && (await js("document.querySelector('main section h2')?.textContent")) === `Wer hat «${INTERN_NAME}» geladen`), "Filter Dokument");
+  assert.equal(await js("document.querySelectorAll('main section li > a').length"), 1);
   ok(`Klick auf «${INTERN_NAME}»: wer es geladen hat (1 Person)`);
-  await js("document.querySelector('#personen li > a').click()");
+  await js("document.querySelector('main section li > a').click()");
   assert.ok(await bis(async () => /^\/admin\/statistik\/besucher\/[0-9a-f]{16}$/.test(await pfad()) && (await js("document.querySelector('h1')?.textContent")) === "Mac aus Chur GR"), "Detailseite");
   const detail = await js("document.querySelector('main').innerText");
-  for (const t of ["198.51.100.77", "Swisscom (AS3303)", "Google Chrome 131", "Chur, Graubünden, Schweiz", "Startseite (/), direkt", "Passende andere Besuche", "Lagerpasswort falsch", "Lagerpasswort richtig", INTERN_NAME, PUB_NAME, "richtig, 3 Fehlversuche"])
+  for (const t of ["198.51.100.77", "Swisscom (AS3303)", "Google Chrome 131", "Chur, Graubünden, Schweiz", "Einstieg", "localhost:3100/", "Besuche nach Tag", "Lagerpasswort falsch", "Lagerpasswort richtig", INTERN_NAME, PUB_NAME, "richtig, 3 Fehlversuche"])
     assert.ok(detail.includes(t), `Detail: «${t}»`);
   const zahlen = await js("Object.fromEntries([...document.querySelectorAll('main dl > div')].slice(0, 5).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
   assert.deepEqual(zahlen, { "Seiten angeschaut": "4", Downloads: "2", "Geschützte Dokumente": "1", "Aus Lagerjahren": "1", "Falsche Passwörter": "3" });
@@ -236,6 +235,44 @@ try {
   const tip = await js("document.querySelector('[role=group][aria-label^=\"Letzte 48\"] [aria-live]').textContent");
   assert.match(tip, /^Heute \d+–\d+ Uhr: 1 Besucher, \d Downloads$/, `Tooltip per Tastatur: ${tip}`);
   ok(`48-Stunden-Diagramm per Pfeiltaste: «${tip}»`);
+
+  // Besuche (Zeitstrahl): Enter auf der Stunde öffnet sie, Klick auf «Besucher pro Tag» den Tag.
+  const heuteTag = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+  assert.ok(await bis(async () => new RegExp(`^/admin/statistik/besucher\\?tag=${heuteTag}&stunde=\\d+$`).test(await pfad())), "Enter öffnet die Stunde");
+  // Eine Person, ausser der Test läuft gerade über einen Stundenwechsel (dann ist die Stunde leer).
+  assert.ok(await bis(() => js("document.querySelectorAll('section a[href^=\"#b-\"]').length === 1 || document.body.textContent.includes('In dieser Stunde gab es keine Besuche')")), "Stunde geöffnet");
+  ok(`48 Stunden: Enter öffnet die Besuche der Stunde (${await pfad()})`);
+  await geh("/admin/statistik");
+  await hydriert("nav[aria-label=Zeitraum] a");
+  const flaeche = await js("(() => { const g = [...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent.startsWith('Besucher pro')).querySelector('[role=group]'); g.scrollIntoView({ block: 'center' }); const r = g.getBoundingClientRect(); return { x: r.right - 2, y: r.top + r.height / 2 }; })()");
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: flaeche.x, y: flaeche.y, button: "left", clickCount: 1 });
+  assert.ok(await bis(async () => (await pfad()) === `/admin/statistik/besucher?tag=${heuteTag}`), `Klick auf den letzten Tag (${await pfad()})`);
+  assert.ok(await bis(() => js("!!document.querySelector('#b-' + CSS.escape(document.querySelector('section a[href^=\"#b-\"]')?.getAttribute('href').slice(3) ?? 'x'))")), "Zeitstrahl und Schritte");
+  assert.equal(await js("document.querySelector('nav[aria-label=Statistik-Bereiche] a[aria-current=page]').textContent.trim()"), "Besucher");
+  const besuche = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].slice(0, 4).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
+  assert.deepEqual(besuche, { Besucher: "1", Seitenaufrufe: "4", Downloads: "2", Lagerpasswort: "1 / 3" });
+  const zeitstrahl = await js("[...document.querySelectorAll('section a[href^=\"#b-\"]')].map((a) => a.textContent.trim())");
+  assert.deepEqual(zeitstrahl, ["Mac aus Chur GR"]);
+  const weg = await js("[...document.querySelectorAll('li[id^=\"b-\"] ol > li')].map((l) => l.querySelector('summary')?.textContent.trim() ?? l.textContent.trim()).join(' | ')");
+  for (const t of ["Startseite", "Kontakt", "Lagerpasswort falsch3×", "Lagerpasswort richtig", INTERN_NAME, PUB_NAME])
+    assert.ok(weg.includes(t), `Schritte: «${t}» in ${weg}`);
+  await js("document.querySelector('section a[href^=\"#b-\"]').click()");
+  assert.ok(await bis(async () => /^#b-[0-9a-f]{16}$/.test(await js("location.hash"))), "Klick auf die Zeile springt zu den Schritten");
+  // Klick auf eine Marke im Zeitstrahl öffnet dieses Ereignis in der Liste.
+  const ziel = await js("document.querySelector('section a[href^=\"#e-\"]').getAttribute('href')");
+  await js(`document.querySelector('section a[href="${ziel}"]').click()`);
+  assert.ok(await bis(() => js(`document.getElementById(${JSON.stringify(ziel.slice(1))})?.closest('li')?.querySelector('details')?.open === true`)), `Marke ${ziel} öffnet das Ereignis`);
+  assert.match(await js(`document.getElementById(${JSON.stringify(ziel.slice(1))}).closest('li').textContent`), /https:\/\/localhost:3100\//, "aufgeklappt mit ganzer Adresse");
+  assert.ok(await js("document.documentElement.scrollWidth <= innerWidth"), "Besuche ohne seitliches Scrollen");
+  ok(`Besucher pro Tag: Klick öffnet den Zeitstrahl, Zahlen ${JSON.stringify(besuche)}, Schritte «${weg.slice(0, 80)}…»`);
+  await geh("/admin/statistik");
+  await hydriert("nav[aria-label=Zeitraum] a");
+  await js("[...document.querySelectorAll('dl > div dt a')].find((a) => a.textContent === 'Besucher').click()");
+  assert.ok(await bis(async () => (await pfad()) === "/admin/statistik/besucher"), "Kachel Besucher");
+  await geh("/admin/statistik");
+  await hydriert("nav[aria-label=Zeitraum] a");
 
   const zeilen = await js("document.querySelectorAll('details tbody tr').length");
   assert.equal(zeilen, 30, "30 Tage in der Tabelle");

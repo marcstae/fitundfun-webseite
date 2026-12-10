@@ -49,7 +49,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const response = await stream(pb, collection, record);
     // Hier, nicht im Browser: Links aus Mails öffnen die Datei, ohne je eine Seite zu laden.
     if (response.ok && zaehltDownload(req.method, req.headers.get("range"))) {
-      after(() => erfassen(req.headers, { typ: "download", sammlung: collection, dokument: record.id }));
+      after(() => erfassen(req.headers, { typ: "download", sammlung: collection, dokument: record.id, pfad: req.nextUrl.pathname, alt: req.nextUrl.searchParams.has("alt") }));
     }
     // Zugang bei jeder Nutzung um die maximale Dauer verlängern: Wer regelmässig Dokumente
     // öffnet, muss das Lagerpasswort erst nach einem Passwortwechsel wieder eingeben.

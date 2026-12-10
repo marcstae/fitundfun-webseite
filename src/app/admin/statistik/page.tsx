@@ -175,8 +175,10 @@ function Inhalt({
     wert: p.besucher,
     vorher: davor[i]?.besucher ?? null,
     vorherZeitraum: davor[i] ? zeitraumText(davor[i]) : "",
+    // Klick: Zeitstrahl dieses Tages (bei Wochen der Montag; dort blättert man weiter).
+    link: `/admin/statistik/besucher?tag=${p.von}`,
   }));
-  const stunden = letzte48(daten.letzte48);
+  const stunden = letzte48(daten.letzte48).map((s) => ({ ...s, link: `/admin/statistik/besucher?tag=${s.tag}&stunde=${s.stunde}` }));
 
   const lagerbeginne = Object.fromEntries(alleLager.filter((l) => lagerTag(l)).map((l) => [saisonJahr(lagerTag(l)), lagerTag(l)]));
   const saison = /^saison-(\d{4})$/.exec(gewaehlt.key);
@@ -195,7 +197,7 @@ function Inhalt({
     <>
       {/* Status zuerst (umgekehrte Pyramide): Zahl, Veränderung, Mini-Verlauf. */}
       <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Kachel titel="Besucher" wert={summen.besucher} reihe={jetzt.map((p) => p.besucher)} vorher={v.besucher ? vorher?.summen.besucher : undefined} vergleich={vergleich.label} />
+        <Kachel titel="Besucher" wert={summen.besucher} reihe={jetzt.map((p) => p.besucher)} vorher={v.besucher ? vorher?.summen.besucher : undefined} vergleich={vergleich.label} href="/admin/statistik/besucher" />
         <Kachel titel="Seitenaufrufe" wert={summen.seitenaufrufe} reihe={balken.map((b) => b.seitenaufrufe)} vorher={vorher?.summen.seitenaufrufe} vergleich={vergleich.label} />
         <Kachel titel="Downloads" wert={summen.downloads} reihe={balken.map((b) => b.downloads)} vorher={vorher?.summen.downloads} vergleich={vergleich.label} />
         <Kachel titel="Freischaltungen" wert={summen.freischaltungen} reihe={balken.map((b) => b.freischaltungen)} vorher={vorher?.summen.freischaltungen} vergleich={vergleich.label} />
@@ -248,8 +250,8 @@ function Inhalt({
   );
 }
 
-/** Wer ein Dokument geladen hat: Unterseite «Hinweise», Abschnitt Personen. */
-const personenLink = (id: string) => `/admin/statistik/hinweise?dokument=${id}#personen`;
+/** Wer ein Dokument geladen hat: Reiter «Besucher». */
+const personenLink = (id: string) => `/admin/statistik/besucher?dokument=${id}`;
 
 /** Dokumente des Lagers, auch nie geöffnete: Downloads im Zeitraum, Verlauf, seit der letzten Änderung. */
 function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung; balken: Balken[]; lager: LagerRecord | null; dokumente: Dokument[] }) {
@@ -449,17 +451,28 @@ function Kachel({
   reihe,
   vorher,
   vergleich,
+  href,
 }: {
   titel: string;
   wert: number | string;
   reihe: number[];
   vorher?: number;
   vergleich?: string;
+  /** Ganze Kachel als Link (Besucher: Zeitstrahl der Besuche). */
+  href?: string;
 }) {
   const delta = typeof wert === "number" && vorher !== undefined ? veraenderung(wert, vorher) : null;
   return (
-    <div className="flex flex-col rounded-[1.25rem] border border-ink/10 bg-white p-4">
-      <dt className="text-sm font-semibold text-muted">{titel}</dt>
+    <div className={cn("relative flex flex-col rounded-[1.25rem] border border-ink/10 bg-white p-4", href && "transition hover:border-ink/25 hover:bg-ink/[0.02]")}>
+      <dt className="text-sm font-semibold text-muted">
+        {href ? (
+          <Link href={href} className="after:absolute after:inset-0 after:rounded-[1.25rem] hover:text-ink">
+            {titel}
+          </Link>
+        ) : (
+          titel
+        )}
+      </dt>
       <dd className="mt-1 text-3xl font-bold text-ink">{wert}</dd>
       {delta !== null ? (
         <dd className={cn("mt-1 inline-flex flex-wrap items-center gap-x-1 text-xs font-bold", delta >= 0 ? "text-emerald-700" : "text-rose-700")}>

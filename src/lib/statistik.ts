@@ -427,7 +427,7 @@ export interface Auswertung {
   regionen: { name: string; anzahl: number }[];
 }
 
-/** Eine Person (Besucher-Hash) mit ihren Zahlen; Downloads, Dokumente, Jahre und Takt nur geschützte. */
+/** Eine Person (Besucher-Hash) mit ihren Zahlen; Downloads, Dokumente und Jahre nur geschützte, der Takt auch öffentliche. */
 export interface Person {
   besucher: string;
   /** PocketBase-Zeit (UTC) des ersten und letzten Ereignisses. */
@@ -490,7 +490,7 @@ export interface Woche {
 export interface Gesehen {
   id: string;
   schluessel: string;
-  /** Person: letzte Aktivität beim Ansehen; Woche: Seitenaufrufe. */
+  /** Person: Zahlen hinter den Gründen beim Ansehen (hinweisStand, ältere Einträge die letzte Aktivität); Woche: Seitenaufrufe; Tag: falsche Eingaben. */
   stand: string;
   updated: string;
   wer: string;
@@ -503,6 +503,8 @@ export interface PasswortTag {
   falsch: number;
   geraete: number;
   mitRichtig: number;
+  /** Besucher-Hashes mit falscher Eingabe an diesem Tag, mit Komma getrennt. */
+  falschVon: string;
 }
 
 export type Hinweis =
@@ -534,7 +536,7 @@ export function gruende(p: Pick<Person, "fehlversuche" | "freischaltungen" | "ja
       art: "jahre",
       kurz: `Dokumente aus ${anzahlJahre} Lagerjahren`,
       titel: `Geschützte Dokumente aus ${anzahlJahre} verschiedenen Lagerjahren geöffnet`,
-      text: `Familien holen meist nur die Dokumente des aktuellen Lagers. Hier waren es auch Teilnehmerlisten und Zimmerpläne früherer Lager (${jahre}).`,
+      text: `Familien holen meist nur die Dokumente des aktuellen Lagers. Hier waren es geschützte Dokumente aus mehreren Lagerjahren (${jahre}).`,
     },
     p.fehlversuche >= GRENZEN.fehlversuche && {
       art: "passwort",
@@ -722,6 +724,19 @@ export function hinweisListe(personen: Person[], wochen: Woche[], gesehen: Geseh
   };
 }
 
+/**
+ * Andere Besuche einer Person zusammenfassen: Dieselbe Person kann innert einer Stunde dieselben Dokumente geladen
+ * haben und zugleich dieselbe IP nutzen. Dann eine Zeile mit beiden Gründen statt zweier mit gleichem Schlüssel.
+ */
+export function jePerson<T extends { id: string; was: string }>(liste: T[]): T[] {
+  const je = new Map<string, T>();
+  for (const v of liste) {
+    const da = je.get(v.id);
+    je.set(v.id, da ? { ...da, was: `${da.was}; ${v.was}` } : v);
+  }
+  return [...je.values()];
+}
+
 export function passwortText(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dokumente">): string {
   const falsch = p.fehlversuche === 1 ? "1 Fehlversuch" : `${p.fehlversuche} Fehlversuche`;
   if (p.freischaltungen) return p.fehlversuche ? `richtig, ${falsch}` : "richtig, ohne Fehlversuch";
@@ -731,7 +746,7 @@ export function passwortText(p: Pick<Person, "freischaltungen" | "fehlversuche" 
 }
 
 const GERAET_NAME: Record<string, string> = { handy: "Handy", tablet: "Tablet", computer: "Computer" };
-/** «Computer · Windows · Edge 158». */
+/** «Computer · Windows · Microsoft Edge 158». */
 export const geraetText = (p: Pick<Person, "geraet" | "system" | "ua">) =>
   [Object.hasOwn(GERAET_NAME, p.geraet) ? GERAET_NAME[p.geraet] : "", p.system, browser(p.ua)].filter(Boolean).join(" · ");
 

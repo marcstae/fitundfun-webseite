@@ -7,6 +7,7 @@ import {
   hinweise,
   hinweisListe,
   hinweisStand,
+  jePerson,
   ratenHinweise,
   wochenHinweise,
   geraetText,
@@ -423,7 +424,7 @@ test("gruende und dafuer: verständliche Titel; der Fall vom 10.12.2026 mit alle
   };
   const [g] = gruende(vorfall);
   assert.equal(g.titel, "Geschützte Dokumente aus 11 verschiedenen Lagerjahren geöffnet");
-  assert.match(g.text, /früherer Lager \(2015–2020, 2022–2026\)/);
+  assert.match(g.text, /aus mehreren Lagerjahren \(2015–2020, 2022–2026\)/);
   assert.deepEqual(dafuer(vorfall), [
     "Kannte das Lagerpasswort, ohne falsche Eingabe",
     "Kam direkt auf «Lager 2027» (/lager/2027), etwa über den Link aus der Lager-Mail",
@@ -475,7 +476,7 @@ test("Befunde 1, 6, 7, 11, 13, 14: Texte ohne Reihenfolge, Ausland allein, Wiede
   assert.equal(hinweisListe([{ ...vorher, jahre: "2015,2016,2017,2018" }], [], gesehen).offen.length, 1, "ein Lagerjahr mehr");
   assert.equal(hinweisListe([{ ...vorher, fehlversuche: 4 }], [], gesehen).offen.length, 1, "neuer Grund");
   // 11: Raten über mehrere Geräte: ab 10 falschen von 3 Geräten an einem Tag.
-  const tag = (falsch: number, geraete: number) => ({ tag: "2026-12-10", richtig: 2, falsch, geraete, mitRichtig: 0 });
+  const tag = (falsch: number, geraete: number) => ({ tag: "2026-12-10", richtig: 2, falsch, geraete, mitRichtig: 0, falschVon: "" });
   assert.equal(ratenHinweise([tag(12, 6)]).length, 1);
   assert.equal(ratenHinweise([tag(9, 6), tag(12, 2)]).length, 0);
   assert.deepEqual(hinweisListe([], [], [], "2026-12-10", [tag(12, 6)]).offen.map((h) => h.schluessel), ["raten-2026-12-10"]);
@@ -483,4 +484,15 @@ test("Befunde 1, 6, 7, 11, 13, 14: Texte ohne Reihenfolge, Ausland allein, Wiede
   assert.equal(herkunftOrt({ ort: "Bern", region: "CH-XX", land: "CH" }), "aus Bern");
   assert.equal(browser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 357.0.0.25.101"), "Instagram-App");
   assert.equal(browser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/343.0.695551749 Mobile/15E148 Safari/604.1"), "Google-App");
+});
+
+test("andere Besuche: dieselbe Person nur einmal, mit beiden Gründen", () => {
+  const liste = jePerson([
+    { id: "a", wer: "Handy", was: "hat innert einer Stunde dasselbe Dokument geladen" },
+    { id: "b", wer: "Computer", was: "nutzt dieselbe IP-Adresse" },
+    { id: "a", wer: "Handy mit derselben IP-Adresse", was: "nutzt dieselbe IP-Adresse" },
+  ]);
+  assert.deepEqual(liste.map((v) => v.id), ["a", "b"]);
+  assert.equal(liste[0].was, "hat innert einer Stunde dasselbe Dokument geladen; nutzt dieselbe IP-Adresse");
+  assert.equal(liste[0].wer, "Handy");
 });

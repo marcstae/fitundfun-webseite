@@ -1,5 +1,5 @@
 import { CircleCheck, Eye, Files, Globe, Info, KeyRound, Monitor, Server, Smartphone, Tablet, TrendingUp, Zap, type LucideIcon } from "lucide-react";
-import { GRENZEN, kurzDatum, pbZeit, seitenName, STUFE_TEXT, type GrundArt, type PasswortTag, type Spur, type Stufe, type Woche } from "@/lib/statistik";
+import { anteile, GRENZEN, kurzDatum, pbZeit, seitenName, STUFE_TEXT, type GrundArt, type PasswortTag, type Spur, type Stufe, type Woche } from "@/lib/statistik";
 import { cn } from "@/lib/utils";
 
 // Bausteine der Unterseite «Hinweise» und der Detailseite einer Person. Farben nach dataviz: Datenmarken in
@@ -254,6 +254,8 @@ export function SegmentBalken({ teile }: { teile: { name: string; anzahl: number
   const rest = teile.slice(3).reduce((s, t) => s + t.anzahl, 0);
   const alle = rest ? [...oben, { name: "Andere", anzahl: rest }] : oben;
   const summe = alle.reduce((s, t) => s + t.anzahl, 0) || 1;
+  // Gerundet, aber zusammen genau 100 %.
+  const prozent = anteile(alle.map((t) => t.anzahl));
   const farbe = (i: number) => (i < 3 ? HERKUNFT_FARBEN[i] : "rgb(15 23 42 / 0.25)");
   return (
     <div>
@@ -266,7 +268,7 @@ export function SegmentBalken({ teile }: { teile: { name: string; anzahl: number
         {alle.map((t, i) => (
           <li key={t.name} className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-sm" style={{ background: farbe(i) }} aria-hidden />
-            <span className="font-semibold text-ink">{t.name}</span> {t.anzahl} ({Math.round((t.anzahl / summe) * 100)} %)
+            <span className="font-semibold text-ink">{t.name}</span> {t.anzahl} ({prozent[i]} %)
           </li>
         ))}
       </ul>

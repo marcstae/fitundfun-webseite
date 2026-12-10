@@ -12,10 +12,12 @@ import {
   einschaetzung,
   geraetName,
   gruende,
+  jePerson,
   ortText,
   passwortText,
   pbZeit,
   personTitel,
+  saisonJahr,
   seitenName,
   zeitspanne,
   zuerichTag,
@@ -73,11 +75,13 @@ const NICHT_ERFASST = "nicht erfasst";
 function Inhalt({ daten: { person: p, ereignisse, gleicheIp, zeitnah }, jahreAlle }: { daten: BesucherDetail; jahreAlle: number[] }) {
   const g = gruende(p);
   const downloads = ereignisse.filter((e) => e.typ === "download");
-  // Einstieg: erste Seite (mit Pfad, wie im Link aus einer Mail) oder erstes direkt geöffnetes Dokument.
-  const erstes = ereignisse.find((e) => e.typ === "seite" || e.typ === "download");
-  const einstieg = !erstes ? NICHT_ERFASST : erstes.typ === "seite" ? `${seitenName(erstes.pfad)} (${erstes.pfad})` : erstes.name || "Gelöschtes Dokument";
-  const woher = erstes?.herkunft === DIREKT ? "direkt, etwa Link aus einer Mail-App" : erstes?.herkunft ? `über ${erstes.herkunft}` : "";
-  const lueckenhaft = !p.ip || !p.ua || !p.asn;
+  // Einstieg aus der Datenbank: erste Seite (Pfad, wie im Link aus einer Mail) oder erstes direkt geöffnetes Dokument
+  // (Name). Nicht aus dem Verlauf, der zeigt höchstens die neuesten 2000 Ereignisse.
+  const einstieg = !p.einstieg ? NICHT_ERFASST : p.einstieg.startsWith("/") ? `${seitenName(p.einstieg)} (${p.einstieg})` : p.einstieg;
+  const woher = p.einstiegHerkunft === DIREKT ? "direkt, etwa Link aus einer Mail-App" : p.einstiegHerkunft ? `über ${p.einstiegHerkunft}` : "";
+  // IP-Adressen löscht der Server am Saisonende (salzAufraeumen); Browser und Netz fehlen nur bei Einträgen vor E-17.
+  const ipGeloescht = !p.ip && saisonJahr(zuerichTag(pbZeit(p.letzter))) < saisonJahr(zuerichTag());
+  const lueckenhaft = (!p.ip && !ipGeloescht) || !p.ua || !p.asn;
 
   // Dokumente: je Dokument wie oft und wann, nach Lagerjahr (neueste zuerst).
   const proDokument = new Map<string, { spur: Spur; zeiten: string[] }>();
@@ -93,10 +97,10 @@ function Inhalt({ daten: { person: p, ereignisse, gleicheIp, zeitnah }, jahreAll
     const tag = zuerichTag(pbZeit(e.created));
     tage.set(tag, [...(tage.get(tag) ?? []), e]);
   }
-  const verwandt = [
+  const verwandt = jePerson([
     ...zeitnah.map((z) => ({ id: z.besucher, wer: personTitel(z), was: `hat innert einer Stunde ${z.dokumente === 1 ? "dasselbe Dokument" : `${z.dokumente} derselben Dokumente`} geladen`, wann: zeitspanne(z.erster, z.letzter) })),
     ...gleicheIp.map((z) => ({ id: z.besucher, wer: `${geraetName(z)} mit derselben IP-Adresse`, was: `${z.anzahl} ${z.anzahl === 1 ? "Ereignis" : "Ereignisse"}, anderes Gerät oder anderer Browser`, wann: zeitspanne(z.erster, z.letzter) })),
-  ];
+  ]);
 
   return (
     <>
@@ -144,7 +148,7 @@ function Inhalt({ daten: { person: p, ereignisse, gleicheIp, zeitnah }, jahreAll
           <Angabe icon={Compass} titel="Browser">{browser(p.ua) || NICHT_ERFASST}</Angabe>
           <Angabe icon={MapPin} titel="Ort">{[ortText(p), p.region.startsWith("CH-") ? LAND.of("CH") : ""].filter(Boolean).join(", ") || NICHT_ERFASST}</Angabe>
           <Angabe icon={Wifi} titel="Internetanbieter">{p.asn ? `${anbieter(p.asn)}${anbieter(p.asn).startsWith("AS") ? "" : ` (AS${p.asn})`}` : NICHT_ERFASST}</Angabe>
-          <Angabe icon={Network} titel="IP-Adresse" mono={!!p.ip}>{p.ip || NICHT_ERFASST}</Angabe>
+          <Angabe icon={Network} titel="IP-Adresse" mono={!!p.ip}>{p.ip || (ipGeloescht ? "am Saisonende gelöscht" : NICHT_ERFASST)}</Angabe>
           <Angabe icon={LogIn} titel="Einstieg">{woher ? `${einstieg}, ${woher}` : einstieg}</Angabe>
           <Angabe icon={KeyRound} titel="Lagerpasswort">{passwortText(p)}</Angabe>
           <Angabe icon={Clock} titel="Erster Besuch">{zeitspanne(p.erster, p.erster)}</Angabe>

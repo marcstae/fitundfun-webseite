@@ -66,7 +66,8 @@ export function HinweisZeile({ offen }: { offen: Hinweis[] }) {
 }
 
 type GesehenRecord = { id: string; schluessel: string; stand: string; updated: string; expand?: { von?: { name?: string; email?: string } } };
-export type HinweisDaten = { personen: Person[]; wochen: Woche[]; dokument: Person[] | null; passwortTage: PasswortTag[] };
+/** gekuerzt: Die Personenliste hat die Obergrenze des Hooks erreicht (MAX_PERSONEN in statistik.js). */
+export type HinweisDaten = { personen: Person[]; gekuerzt: boolean; wochen: Woche[]; dokument: Person[] | null; passwortTage: PasswortTag[] };
 
 /** Hinweise aus PocketBase (statistik.js, hinweisDaten) und was davon schon gesehen ist; null, wenn nicht lesbar. */
 export async function ladeHinweise(pb: PocketBase, dokument = "") {

@@ -25,6 +25,7 @@ import {
   einschaetzung,
   gruende,
   jahreText,
+  jePerson,
   kurzDatum,
   passwortText,
   pbZeit,
@@ -100,7 +101,7 @@ export default async function HinweisePage({ searchParams }: { searchParams: Pro
     <div>
       <StatistikKopf aktiv="hinweise" offen={offen.length} />
       <p className="mt-4 max-w-3xl text-sm leading-relaxed text-muted">
-        Hier erscheint, was vom Üblichen abweicht, mit allem zur Einordnung. Meist steckt eine Lagerfamilie dahinter. «Gesehen» blendet einen Hinweis aus, bis die Person wieder etwas Neues tut.
+        Hier erscheint, was vom Üblichen abweicht, mit allem zur Einordnung. Meist steckt eine Lagerfamilie dahinter. «Gesehen» blendet einen Hinweis aus, bis bei der Person ein Grund dazukommt oder grösser wird.
       </p>
 
       <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -172,7 +173,7 @@ export default async function HinweisePage({ searchParams }: { searchParams: Pro
         ) : null}
       </section>
 
-      <Personen personen={daten.dokument ?? daten.personen} dokument={dokumentName} jahreAlle={jahreAlle} />
+      <Personen personen={daten.dokument ?? daten.personen} dokument={dokumentName} jahreAlle={jahreAlle} gekuerzt={!daten.dokument && daten.gekuerzt} />
     </div>
   );
 }
@@ -214,10 +215,10 @@ function Wer({ p }: { p: Person }) {
 function PersonKarte({ h, detail, jahreAlle }: { h: Extract<Hinweis, { art: "person" }>; detail: BesucherDetail | null; jahreAlle: number[] }) {
   const p = h.person;
   const g = gruende(p);
-  const verwandt = [
+  const verwandt = jePerson([
     ...(detail?.zeitnah ?? []).map((z) => ({ id: z.besucher, wer: personTitel(z), was: `hat innert einer Stunde ${z.dokumente === 1 ? "dasselbe Dokument" : `${z.dokumente} derselben Dokumente`} geladen` })),
     ...(detail?.gleicheIp ?? []).map((z) => ({ id: z.besucher, wer: `${personTitel({ ...p, geraet: z.geraet, system: z.system })}`, was: "nutzt dieselbe IP-Adresse (anderes Gerät oder anderer Browser)" })),
-  ];
+  ]);
   return (
     <Karte
       art={g[0]?.art ?? "jahre"}
@@ -311,8 +312,9 @@ function RatenKarte({ h, tage, personen }: { h: Extract<Hinweis, { art: "raten" 
   const t = h.tag;
   const text = ratenText(t);
   const tippfehler = t.geraete > 0 && t.mitRichtig / t.geraete >= 0.5;
-  // Wer an diesem Tag falsch eingab (Tag liegt zwischen erstem und letztem Besuch, Schweizer Datum).
-  const beteiligte = personen.filter((p) => p.fehlversuche && zuerichTag(pbZeit(p.erster)) <= t.tag && t.tag <= zuerichTag(pbZeit(p.letzter)));
+  // Wer an diesem Tag falsch eingab (aus der Datenbank, je Tag).
+  const falschVon = new Set(t.falschVon.split(","));
+  const beteiligte = personen.filter((p) => falschVon.has(p.besucher));
   return (
     <Karte
       art="raten"
@@ -422,7 +424,7 @@ const STUFEN: { stufe: Stufe; farbe: string }[] = [
 ];
 
 /** Alle Personen mit Lagerpasswort (mit «dokument»: wer es geladen hat), mit Einschätzung, neueste zuerst. */
-function Personen({ personen, dokument, jahreAlle }: { personen: Person[]; dokument: string; jahreAlle: number[] }) {
+function Personen({ personen, dokument, jahreAlle, gekuerzt }: { personen: Person[]; dokument: string; jahreAlle: number[]; gekuerzt: boolean }) {
   const sichtbar = 15;
   const stufen = personen.map((p) => einschaetzung(p));
   const zaehlung = STUFEN.map((s) => ({ ...s, anzahl: stufen.filter((x) => x === s.stufe).length }));
@@ -460,6 +462,7 @@ function Personen({ personen, dokument, jahreAlle }: { personen: Person[]; dokum
       <h2 className="font-display text-xl text-ink">{dokument ? `Wer hat «${dokument}» geladen` : "Personen mit Lagerpasswort"}</h2>
       <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted">
         {dokument ? "Neueste zuerst." : "Alle, die das Lagerpasswort eingegeben oder geschützte Dokumente geladen haben, neueste zuerst. Der Streifen rechts zeigt die geöffneten Lagerjahre."}
+        {gekuerzt ? ` Es sind nur die ${personen.length} zuletzt aktiven Personen berücksichtigt, auch bei den Hinweisen.` : ""}
         {dokument ? (
           <Link href="/admin/statistik/hinweise#personen" className="inline-flex items-center gap-1 font-bold text-ink underline decoration-ink/20 underline-offset-4">
             <X className="size-3.5" aria-hidden /> Alle Personen

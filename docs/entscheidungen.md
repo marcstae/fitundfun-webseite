@@ -193,7 +193,7 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Folgen:**
   - **IP-Adressen** löscht der Server am Saisonende zusammen mit dem Salz (`salzAufraeumen`). Ort, Netz und Browser bleiben für die Statistik.
   - **Ohne die Cloudflare-Regeln** bleibt das jeweilige Feld leer: Das Netz braucht die Transform Rule «Netz an die Website» (siehe `docs/betrieb.md`), der Ort den Managed Transform «Add visitor location headers».
-  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/lib/statistik.ts`, `SELTEN` in `pb/pb_hooks/statistik.js`.
+  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/lib/statistik.ts`, `SELTEN` und `MAX_PERSONEN` (höchstens 500 Personen für Hinweise, die Seite meldet es) in `pb/pb_hooks/statistik.js`.
   - **Tests:** `tests/hinweise.mjs` (Teil von `tests/alle.sh`) prüft die Grenzfälle mit erfundenen Daten.
   - **Nachgetragen** wurden die Daten vor dem 10.12.2026 aus den Cloudflare-Logs: IP, Browser und Netz, Ort nur vereinzelt. Das Vorgehen steht im privaten Betriebsdokument.
   - **Was fehlt:** Anmeldeversuche im Cockpit und von Cloudflare blockierte Anfragen stehen weiter nur in den Logs von PocketBase und Cloudflare.

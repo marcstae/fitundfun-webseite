@@ -59,11 +59,13 @@ try {
   };
   await send("Page.enable");
   // Headless Chrome nennt sich «HeadlessChrome» und gilt zu Recht als Bot: normale Kennung setzen.
-  // Wie hinter Cloudflare: Jede Anfrage trägt die Besucher-IP und den Standort.
+  // Wie hinter Cloudflare: Jede Anfrage trägt die Besucher-IP, den Standort und das Netz (Transform Rule).
   await send("Network.enable");
-  await send("Network.setExtraHTTPHeaders", { headers: { "CF-Connecting-IP": "198.51.100.77", "CF-IPCountry": "CH", "CF-Region-Code": "GR" } });
+  await send("Network.setExtraHTTPHeaders", { headers: { "CF-Connecting-IP": "198.51.100.77", "CF-IPCountry": "CH", "CF-Region-Code": "GR", "CF-IPCity": "Chur", "X-Client-ASN": "3303" } });
   await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" });
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+
+  sql("delete from statistik_gesehen");
 
   // --- Als Familie (nicht angemeldet) ---
   await geh("/");
@@ -104,16 +106,20 @@ try {
   assert.ok(await js(`!!${knopf}`), `Knopf zum geschützten Dokument «${INTERN_NAME}»`);
   await js(`${knopf}.click()`);
   assert.ok(await bis(() => js("!!document.querySelector('input[name=password]')")), "Passwortfeld");
-  await tippen("input[name=password]", "falsch-falsch");
-  await js("document.querySelector('input[name=password]').form.requestSubmit()");
-  await sleep(1500);
-  assert.equal(await anzahl("freischaltung"), 0, "Falsches Passwort zählt nicht");
-  await js("document.querySelector('input[name=password]').value = ''");
-  await js("(() => { const i = document.querySelector('input[name=password]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+  // Dreimal falsch: ab 3 Fehlversuchen gibt es im Cockpit einen Hinweis (GRENZEN in src/lib/statistik.ts).
+  const leeren = () => js("(() => { const i = document.querySelector('input[name=password]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+  for (let i = 1; i <= 3; i++) {
+    await tippen("input[name=password]", `falsch-${i}`);
+    await js("document.querySelector('input[name=password]').form.requestSubmit()");
+    assert.ok(await bis(async () => (await anzahl("fehlversuch")) === i, 10000), `Fehlversuch ${i}`);
+    await leeren();
+  }
+  assert.equal(await anzahl("freischaltung"), 0, "Falsches Passwort zählt nicht als Freischaltung");
   await tippen("input[name=password]", lies("lager-pw"));
   await js("document.querySelector('input[name=password]').form.requestSubmit()");
   assert.ok(await bis(async () => (await anzahl("freischaltung")) === 1, 10000), "Freischaltung gezählt");
-  ok("Falsches Lagerpasswort zählt nicht, richtiges als Freischaltung");
+  assert.equal(sql("select ip || '|' || ort || '|' || asn || '|' || (ua like '%Chrome/131%') from statistik where typ = 'freischaltung'"), "198.51.100.77|Chur|3303|1");
+  ok("Drei falsche Lagerpasswörter als Fehlversuche, richtiges als Freischaltung; mit IP, Ort, Netz und Browser");
 
   // Downloads im Browser
   assert.equal(await js(`fetch('/api/download/dokumente/${PUB}/x.pdf').then((r) => r.status)`), 200);
@@ -171,6 +177,55 @@ try {
   assert.match(herkunft, /Google/);
   assert.match(herkunft, /Direkt/);
   ok("Ranglisten Seiten (lesbare Namen) und Herkunft");
+
+  // Hinweise: oben eine Zeile, die zur Unterseite führt; dort die Karte mit Einordnung, «Gesehen», «Wieder als neu».
+  const reiter = () => js("[...document.querySelectorAll('nav[aria-label=Statistik-Bereiche] a')].map((a) => a.textContent.trim())");
+  assert.deepEqual(await reiter(), ["Übersicht", "Hinweise1 neu"]);
+  const zeile = await js("document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4')?.textContent");
+  assert.equal(zeile, "1 neuer Hinweis · Chur, Graubünden: 3 Fehlversuche beim Lagerpasswort");
+  ok(`Übersicht: Reiter «Hinweise» mit 1, Zeile «${zeile}»`);
+  await js("document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4').click()");
+  assert.ok(await bis(async () => (await pfad()) === "/admin/statistik/hinweise" && (await js("!!document.querySelector('article')"))), "Unterseite Hinweise");
+  const karte = await js("document.querySelector('article').innerText");
+  for (const t of ["3 Fehlversuche beim Lagerpasswort", "Chur, Graubünden · Swisscom · Computer · macOS · Chrome 131", "Startseite (/), direkt", "richtig, 3 Fehlversuche", `1 aus ${jahr}`])
+    assert.ok(karte.includes(t), `Karte: «${t}» in ${JSON.stringify(karte)}`);
+  const personen = await js("document.querySelector('#personen').innerText");
+  for (const t of ["Personen mit Lagerpasswort", "Chur, Graubünden", "198.51.100.77", `1 geschütztes Dokument aus ${jahr}`, "Lagerpasswort richtig, 3 Fehlversuche"])
+    assert.ok(personen.includes(t), `Personen: «${t}»`);
+  ok("Hinweise: Karte mit Ort, Anbieter, Gerät, Einstieg, Lagerpasswort; Personenliste mit IP");
+  await js("[...document.querySelectorAll('article button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  assert.ok(await bis(async () => !(await js("!!document.querySelector('article')")) && (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "gesehen");
+  assert.equal(sql("select count(*) || '|' || (von = (select id from users where email = 'test-cockpit@example.invalid')) from statistik_gesehen"), "1|1");
+  assert.deepEqual(await reiter(), ["Übersicht", "Hinweise"]);
+  assert.match(await js("document.querySelector('details summary').textContent"), /^Bereits gesehen \(1\)$/);
+  await js("[...document.querySelectorAll('details button')].find((b) => b.textContent.includes('Wieder als neu')).click()");
+  assert.ok(await bis(async () => (await js("!!document.querySelector('article')"))), "wieder als neu");
+  assert.equal(sql("select count(*) from statistik_gesehen"), "0");
+  await js("[...document.querySelectorAll('article button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  assert.ok(await bis(async () => !(await js("!!document.querySelector('article')"))), "wieder gesehen");
+  await geh("/admin/statistik");
+  assert.equal(await js("!!document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4')"), false, "Zeile weg");
+  ok("«Gesehen» speichert (mit Konto), Reiter und Zeile verschwinden; «Wieder als neu» holt die Karte zurück");
+
+  // Klick auf ein Dokument: wer es geladen hat; Klick auf die Person: alles.
+  await hydriert("nav[aria-label=Zeitraum] a");
+  await js(`[...document.querySelectorAll('section a')].find((a) => a.textContent.trim() === ${JSON.stringify(INTERN_NAME)}).click()`);
+  assert.ok(await bis(async () => (await pfad()) === `/admin/statistik/hinweise?dokument=${INTERN}` && (await js("document.querySelector('#personen h2')?.textContent")) === `Wer hat «${INTERN_NAME}» geladen`), "Filter Dokument");
+  assert.equal(await js("document.querySelectorAll('#personen li > a').length"), 1);
+  ok(`Klick auf «${INTERN_NAME}»: wer es geladen hat (1 Person)`);
+  await js("document.querySelector('#personen li > a').click()");
+  assert.ok(await bis(async () => /^\/admin\/statistik\/besucher\/[0-9a-f]{16}$/.test(await pfad()) && (await js("document.querySelector('h1')?.textContent")) === "Chur, Graubünden"), "Detailseite");
+  const detail = await js("document.querySelector('main').innerText");
+  for (const t of ["198.51.100.77", "Swisscom (AS3303)", "Computer · macOS · Chrome 131", "Startseite (/), direkt", "Zusammenhänge", "Lagerpasswort falsch", "Lagerpasswort richtig", INTERN_NAME, PUB_NAME, "richtig, 3 Fehlversuche"])
+    assert.ok(detail.includes(t), `Detail: «${t}»`);
+  const zahlen = await js("Object.fromEntries([...document.querySelectorAll('main dl > div')].slice(0, 5).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
+  assert.deepEqual(zahlen, { Seitenaufrufe: "4", Downloads: "3", Dokumente: "2", Lagerjahre: "1", "Falsches Passwort": "3" });
+  assert.equal(await js("document.querySelector('nav[aria-label=Admin-Navigation] a[aria-current=page]').textContent.trim()"), "Statistik");
+  assert.ok(await js("document.documentElement.scrollWidth <= window.innerWidth"), "Detailseite ohne seitliches Scrollen");
+  await shot("statistik-besucher.png", 1280, 900);
+  ok(`Detailseite: Steckbrief, Zahlen ${JSON.stringify(zahlen)}, Verlauf; Navigation bleibt auf «Statistik»`);
+  await geh("/admin/statistik");
+  await hydriert("nav[aria-label=Zeitraum] a");
 
   // Tastatur im Diagramm «Letzte 48 Stunden»: Pfeil links springt auf die laufende Stunde (dieser Test).
   await js("document.querySelector('[role=group][aria-label^=\"Letzte 48\"]').focus()");

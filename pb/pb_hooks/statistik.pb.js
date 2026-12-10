@@ -1,6 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Eigene Besucherstatistik fürs Cockpit (/admin/statistik). Die Website (src/lib/statistik.ts)
-// filtert Bots und Cockpit-Besuche, bildet den Tages-Hash und schickt die Ereignisse hierher.
+// filtert Bots und Cockpit-Besuche, bildet den Besucher-Hash und schickt die Ereignisse hierher.
 
 routerAdd("POST", "/api/statistik", (e) => {
   const s = require(`${__hooks}/statistik.js`);
@@ -26,6 +26,24 @@ routerAdd("GET", "/api/statistik", (e) => {
   const tag = /^\d{4}-\d{2}-\d{2}$/;
   if (!tag.test(von) || !tag.test(bis) || bis < von) throw new BadRequestError("Ungültiger Zeitraum.");
   return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis));
+}, $apis.requireAuth("users"));
+
+// Grundlage der Hinweise fürs Cockpit (/admin/statistik/hinweise); ?dokument=: wer es geladen hat.
+routerAdd("GET", "/api/statistik/hinweise", (e) => {
+  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  const dokument = e.request.url.query().get("dokument");
+  if (dokument && !/^[a-z0-9]{15}$/.test(dokument)) throw new BadRequestError("Ungültiges Dokument.");
+  return e.json(200, require(`${__hooks}/statistik.js`).hinweisDaten(dokument));
+}, $apis.requireAuth("users"));
+
+// Alles zu einem Besucher (Hash) fürs Cockpit: /admin/statistik/besucher/[id].
+routerAdd("GET", "/api/statistik/besucher/{id}", (e) => {
+  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  const id = e.request.pathValue("id");
+  if (!/^[0-9a-f]{16}$/.test(id)) throw new BadRequestError("Ungültige Kennung.");
+  const daten = require(`${__hooks}/statistik.js`).besucher(id);
+  if (!daten) throw new NotFoundError("Nicht gefunden.");
+  return e.json(200, daten);
 }, $apis.requireAuth("users"));
 
 // Nach dem täglichen Backup (03:00, Schweizer Zeit laut backup.pb.js).

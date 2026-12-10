@@ -192,16 +192,22 @@ try {
     await geh("/admin/statistik");
     assert.equal(await js("document.querySelector('#statistik-aufbewahrung').value"), "2");
   });
-  await pruefe("«OK» speichert; der nächtliche Lauf löscht ganze Saisons vor 2025/26, die Knöpfe folgen", async () => {
+  await pruefe("«OK» speichert; der nächtliche Lauf löscht ganze Saisons vor 2025/26 und vergangene IPs, die Knöpfe folgen", async () => {
     await bis(() => js("!!Object.keys(document.querySelector('#statistik-aufbewahrung') || {}).find((k) => k.startsWith('__react'))"));
     antwort = true;
     await js(`(() => { const s = document.querySelector('#statistik-aufbewahrung'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '1'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     assert.ok(await bis(() => sql("select statistik_aufbewahrung from einstellungen") === "1"), "gespeichert");
+    // IP-Adressen (E-17): bleiben in der laufenden Saison, vergangene löscht derselbe Lauf mit dem Salz.
+    sql("update statistik set ip = '198.51.100.9'");
     const su = lies("su-token");
     assert.equal((await fetch(`${P}/api/crons/statistik_aufraeumen`, { method: "POST", headers: { Authorization: su } })).status, 204);
     await sleep(800);
     assert.equal(sql("select count(*) from statistik where tag < '2025-10-01'"), "0");
     assert.ok(Number(sql("select count(*) from statistik where tag >= '2025-10-01'")) > 0);
+    const jetzt = new Date();
+    const saisonBeginn = `${jetzt.getUTCMonth() >= 9 ? jetzt.getUTCFullYear() : jetzt.getUTCFullYear() - 1}-10-01`;
+    assert.equal(sql(`select count(*) from statistik where ip != '' and tag < '${saisonBeginn}'`), "0", "IPs vergangener Saisons gelöscht");
+    assert.ok(Number(sql(`select count(*) from statistik where ip != '' and tag >= '${saisonBeginn}'`)) > 0, "IPs der laufenden Saison bleiben");
     await geh("/admin/statistik");
     assert.equal(await saisons(), "2026/27,2025/26");
     sql("update einstellungen set statistik_aufbewahrung = ''");

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { ArrowDown, ArrowUp, CircleAlert, Lock, Mail, MousePointerClick } from "lucide-react";
 import { AufbewahrungWahl, Favicon, Heatmap, LangzeitDiagramm, SaisonVergleich, StundenDiagramm, type LangzeitPunkt } from "@/components/admin/statistik";
+import { HinweisZeile, ladeHinweise, StatistikKopf } from "@/components/admin/statistik-kopf";
 import { getEinstellungen } from "@/lib/data";
 import { pbRequest } from "@/lib/pb";
 import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
@@ -68,7 +69,7 @@ export default async function AdminStatistikPage({
       .collection(sammlung)
       .getFullList<Dokument>({ fields: "id,name,lager,created,updated,sort,collectionName", sort: "sort" })
       .catch(() => [] as Dokument[]);
-  const [daten, vorher, oeffentlich, intern, alleLager, einstellungen] = pb.authStore.isValid
+  const [daten, vorher, oeffentlich, intern, alleLager, einstellungen, hinweise] = pb.authStore.isValid
     ? await Promise.all([
         auswerten(anfrage),
         // «Alle» hat keine Vorperiode.
@@ -78,8 +79,9 @@ export default async function AdminStatistikPage({
         // Mit der Anmeldung lesen: Entwürfe (Lager in Vorbereitung) sind öffentlich nicht sichtbar.
         pb.collection("lager").getFullList<LagerRecord>({ sort: "-jahr" }).catch(() => [] as LagerRecord[]),
         getEinstellungen().catch(() => null),
+        ladeHinweise(pb),
       ])
-    : [null, null, [], [], [], null];
+    : [null, null, [], [], [], null, null];
 
   const aeltester = daten?.aeltester ?? "";
   // «Alle» beginnt beim ältesten gespeicherten Tag.
@@ -94,8 +96,8 @@ export default async function AdminStatistikPage({
 
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Auswertung</p>
-      <h1 className="camp-display mt-2 text-4xl text-ink sm:text-5xl">Statistik</h1>
+      <StatistikKopf aktiv="uebersicht" offen={hinweise?.offen.length ?? 0} />
+      <HinweisZeile offen={hinweise?.offen ?? []} />
 
       {/* Eine Auswahl über beide Gruppen; Saisons nur mit Daten, neueste zuerst (Aufbewahrung begrenzt die Zahl). */}
       <nav aria-label="Zeitraum" className="mt-6 space-y-3">
@@ -246,6 +248,9 @@ function Inhalt({
   );
 }
 
+/** Wer ein Dokument geladen hat: Unterseite «Hinweise», Abschnitt Personen. */
+const personenLink = (id: string) => `/admin/statistik/hinweise?dokument=${id}#personen`;
+
 /** Dokumente des Lagers, auch nie geöffnete: Downloads im Zeitraum, Verlauf, seit der letzten Änderung. */
 function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung; balken: Balken[]; lager: LagerRecord | null; dokumente: Dokument[] }) {
   const index = (tag: string) => balken.findIndex((b) => b.von <= tag && tag <= b.bis);
@@ -272,7 +277,13 @@ function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung
           {zeilen.map((d) => (
             <li key={d.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_6rem_10rem] sm:items-center sm:gap-4">
               <div className="min-w-0">
-                <p className="break-words font-semibold text-ink">{d.name}</p>
+                {d.imZeitraum ? (
+                  <Link href={personenLink(d.id)} className="break-words font-semibold text-ink underline decoration-ink/20 underline-offset-4 hover:decoration-ink">
+                    {d.name}
+                  </Link>
+                ) : (
+                  <p className="break-words font-semibold text-ink">{d.name}</p>
+                )}
                 <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                   {d.collectionName === "dokumente_intern" ? (
                     <span className="inline-flex items-center gap-1">
@@ -306,7 +317,9 @@ function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung
             {andere.map((d) => (
               <li key={`${d.sammlung}-${d.dokument}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0 break-words">
-                  {d.name || "Gelöschtes Dokument"}{" "}
+                  <Link href={personenLink(d.dokument)} className="underline decoration-ink/20 underline-offset-4 hover:decoration-ink">
+                    {d.name || "Gelöschtes Dokument"}
+                  </Link>{" "}
                   <span className="inline-flex items-center gap-1 text-xs text-muted">
                     {d.jahr ? `Lager ${d.jahr}` : ""}
                     {d.sammlung === "dokumente_intern" ? (

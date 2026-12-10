@@ -35,7 +35,11 @@ export async function unlockFamilyAccess(_state: UnlockState, formData: FormData
     console.error("fitundfun: Lagerpasswort konnte nicht geprüft werden", e);
     return { fehler: "technisch" };
   }
-  if (!cookieWert) return { fehler: "falsch" };
+  if (!cookieWert) {
+    // Im Cockpit je Person sichtbar (Statistik): wer das Lagerpasswort durchprobiert.
+    after(() => erfassen(headerStore, { typ: "fehlversuch" }));
+    return { fehler: "falsch" };
+  }
   releaseUnlockAttempt(ip);
 
   (await cookies()).set(FAMILY_ACCESS_COOKIE, cookieWert, familyCookieOptionen(headerStore.get("x-forwarded-proto")));

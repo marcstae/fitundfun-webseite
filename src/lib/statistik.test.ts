@@ -1,6 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  anbieter,
+  anschluss,
+  browser,
+  hinweise,
+  hinweisListe,
+  wochenHinweise,
+  geraetText,
+  jahreText,
+  ortText,
+  passwortText,
+  zeitspanne,
   besucherHash,
   DIREKT,
   geraet,
@@ -292,4 +303,92 @@ test("letzte48: 48 Stunden bis jetzt, Schweizer Zeit, «Heute»/«Gestern», Wer
   assert.equal(s.find((x) => x.besucher === 2)?.label, "Heute 0–1 Uhr", "23 UTC = 0 Uhr Schweizer Zeit");
   assert.equal(s[0].label, "Vorgestern 15–16 Uhr");
   assert.equal(s.filter((x) => x.tagName === "Gestern").length, 24);
+});
+
+test("anschluss: IP, Ort (UTF-8 aus Latin-1 zurück) und Netz aus den Cloudflare-Headern, Ungültiges leer", () => {
+  const h = (werte: Record<string, string>) => new Headers(werte);
+  // Node liest Header-Bytes als Latin-1: «Zürich» kommt als «ZÃ¼rich» an.
+  const zuerich = Buffer.from("Zürich", "utf8").toString("latin1");
+  assert.deepEqual(anschluss(h({ "cf-connecting-ip": "195.49.22.144", "cf-ipcity": "Frauenfeld", "x-client-asn": "1836" })), { ip: "195.49.22.144", ort: "Frauenfeld", asn: "1836" });
+  assert.deepEqual(anschluss(h({ "cf-connecting-ip": "2001:db8::1", "cf-ipcity": zuerich })), { ip: "2001:db8::1", ort: "Zürich", asn: "" });
+  assert.deepEqual(anschluss(h({ "cf-connecting-ip": "<x>", "x-client-asn": "AS1836" })), { ip: "", ort: "", asn: "" });
+  assert.deepEqual(anschluss(h({ "x-client-asn": "0" })), { ip: "", ort: "", asn: "" });
+});
+
+test("anbieter und browser: bekannte Netze mit Namen, sonst AS-Nummer; Browser mit Hauptversion", () => {
+  assert.equal(anbieter("1836"), "green.ch");
+  assert.equal(anbieter("6730"), "Sunrise");
+  assert.equal(anbieter("64512"), "AS64512");
+  assert.equal(anbieter(""), "");
+  assert.equal(anbieter("constructor"), "ASconstructor");
+  const EDGE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0";
+  assert.equal(browser(EDGE), "Edge 158");
+  assert.equal(browser("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"), "Chrome 158");
+  assert.equal(browser(IPHONE), "Safari 18");
+  assert.equal(browser("Mozilla/5.0 (Macintosh; Intel Mac OS X 14.7; rv:133.0) Gecko/20100101 Firefox/133.0"), "Firefox 133");
+  assert.equal(browser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1"), "Chrome 131");
+  assert.equal(browser(""), "");
+});
+
+test("hinweise: erst ab den Grenzen; der Fall vom 10.12.2026 gibt einen Hinweis", () => {
+  const normal = { fehlversuche: 2, jahre: "2026,2025", proMinute: 9, asn: "3303", land: "CH" };
+  assert.deepEqual(hinweise(normal), []);
+  assert.deepEqual(hinweise({ ...normal, land: "" }), [], "ohne Land (alte Einträge) nicht auffällig");
+  // 13 Dokumente aus 11 Lagerjahren, Lagerpasswort beim ersten Versuch richtig, von Hand (höchstens 6 in 59 s).
+  const vorfall = { fehlversuche: 0, jahre: "2026,2025,2023,2024,2022,2020,2019,2018,2017,2016,2015", proMinute: 6, asn: "1836", land: "CH" };
+  assert.deepEqual(hinweise(vorfall), ["Dokumente aus 11 Lagerjahren"]);
+  assert.deepEqual(hinweise({ fehlversuche: 3, jahre: "", proMinute: 10, asn: "24940", land: "DE" }), [
+    "3 Fehlversuche beim Lagerpasswort",
+    "10 Downloads in einer Minute",
+    "Netz eines Rechenzentrums (Hetzner)",
+    "aus Deutschland",
+  ]);
+});
+
+test("passwortText und jahreText", () => {
+  assert.equal(passwortText({ freischaltungen: 1, fehlversuche: 0 }), "richtig, ohne Fehlversuch");
+  assert.equal(passwortText({ freischaltungen: 1, fehlversuche: 1 }), "richtig, 1 Fehlversuch");
+  assert.equal(passwortText({ freischaltungen: 0, fehlversuche: 4 }), "nie richtig, 4 Fehlversuche");
+  assert.equal(passwortText({ freischaltungen: 0, fehlversuche: 0 }), "schon freigeschaltet");
+  assert.equal(jahreText("2026,2025,2023,2024,2022,2020,2019,2018,2017,2016,2015"), "2015–2020, 2022–2026");
+  assert.equal(jahreText("2027"), "2027");
+  assert.equal(jahreText(""), "");
+});
+
+test("ortText, geraetText und zeitspanne (Schweizer Zeit)", () => {
+  assert.equal(ortText({ ort: "Frauenfeld", region: "CH-TG", land: "CH" }), "Frauenfeld, Thurgau");
+  assert.equal(ortText({ ort: "", region: "CH-ZH", land: "CH" }), "Zürich");
+  assert.equal(ortText({ ort: "Zürich", region: "CH-ZH", land: "CH" }), "Zürich");
+  assert.equal(ortText({ ort: "", region: "", land: "AT" }), "Österreich");
+  assert.equal(ortText({ ort: "", region: "", land: "" }), "");
+  assert.equal(geraetText({ geraet: "computer", system: "Windows", ua: "Mozilla/5.0 (Windows NT 10.0) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0" }), "Computer · Windows · Edge 158");
+  assert.equal(geraetText({ geraet: "handy", system: "iOS", ua: "" }), "Handy · iOS");
+  assert.equal(zeitspanne("2026-12-10 14:01:41.227Z", "2026-12-10 14:49:53.000Z"), "10. Dez. 15:01–15:49");
+  assert.equal(zeitspanne("2026-12-08 20:44:24.026Z", "2026-12-10 14:49:53.000Z"), "8. Dez. 21:44 – 10. Dez. 15:49");
+  assert.equal(zeitspanne("2026-07-01 08:00:00.000Z", "2026-07-01 08:00:30.000Z"), "1. Juli 10:00");
+});
+
+test("wochenHinweise: doppelt so viel wie der Median der Wochen davor und 100 mehr; Lücken zählen als 0", () => {
+  const w = (montag: string, seitenaufrufe: number) => ({ montag, seitenaufrufe, besucher: 0 });
+  // Echte Wochen bis 10.12.2026: 447 gegen Median 156 (260, 312, 52, 24) gibt einen Hinweis.
+  const echt = [w("2026-11-09", 260), w("2026-11-16", 312), w("2026-11-23", 52), w("2026-11-30", 24), w("2026-12-07", 447)];
+  assert.deepEqual(wochenHinweise(echt, "2026-12-10").map((h) => [h.woche.montag, h.ueblich]), [["2026-12-07", 156]]);
+  assert.deepEqual(wochenHinweise([w("2026-11-09", 10), w("2026-11-16", 30), w("2026-11-23", 115)], "2026-11-23"), [], "unter 100 mehr: kein Hinweis");
+  assert.deepEqual(wochenHinweise([w("2026-11-09", 500), w("2026-11-23", 900)], "2026-11-23").map((h) => h.ueblich), [250], "Lücke = 0");
+  assert.deepEqual(wochenHinweise([w("2026-11-16", 50), w("2026-11-23", 400)], "2026-11-23"), [], "erst ab 2 Wochen Vorlauf");
+});
+
+test("hinweisListe: offen und gesehen; Person nach neuer Aktivität wieder offen, Woche bleibt gesehen", () => {
+  const person = (besucher: string, letzter: string, jahre: string) =>
+    ({ besucher, letzter, jahre, fehlversuche: 0, proMinute: 0, asn: "", land: "CH" }) as unknown as Parameters<typeof hinweisListe>[0][number];
+  const wochen = [{ montag: "2026-11-09", seitenaufrufe: 50, besucher: 5 }, { montag: "2026-11-16", seitenaufrufe: 60, besucher: 5 }, { montag: "2026-11-23", seitenaufrufe: 300, besucher: 30 }];
+  const personen = [person("a", "2026-12-10 14:49:53.000Z", "2015,2016,2017"), person("b", "2026-12-10 15:00:00.000Z", "2026")];
+  const gesehen = (schluessel: string, stand: string) => ({ id: schluessel, schluessel, stand, updated: "", wer: "" });
+
+  const ohne = hinweisListe(personen, wochen, [], "2026-12-10");
+  assert.deepEqual(ohne.offen.map((h) => h.schluessel), ["person-a", "woche-2026-11-23"], "neueste zuerst, b ohne Hinweis");
+  const nachher = hinweisListe(personen, wochen, [gesehen("person-a", "2026-12-10 14:49:53.000Z"), gesehen("woche-2026-11-23", "200")], "2026-12-10");
+  assert.deepEqual([nachher.offen.length, nachher.gesehen.map((h) => h.schluessel)], [0, ["person-a", "woche-2026-11-23"]]);
+  const neu = hinweisListe([person("a", "2026-12-11 09:00:00.000Z", "2015,2016,2017")], wochen, [gesehen("person-a", "2026-12-10 14:49:53.000Z")], "2026-12-11");
+  assert.deepEqual(neu.offen.map((h) => h.schluessel), ["person-a", "woche-2026-11-23"]);
 });

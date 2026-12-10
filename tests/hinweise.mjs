@@ -1,0 +1,174 @@
+// Grenzfälle der Unterseite «Hinweise» (E-17) gegen next start (:3100) und Test-PocketBase (:8091) mit Datenkopie:
+// Safari lädt PDFs doppelt, beliebte Dokumente, Mobilfunk-IP, Raten über Geräte, Sperre, Ausland allein, sehr aktive
+// Personen, gelöschte Dokumente, HTML in Kennungen, Darstellung. Spielt erfundene Daten ein (IPs aus RFC 5737/3849).
+import { spawn, execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+
+const S = process.env.TEST_DIR ?? fileURLToPath(new URL("../.test", import.meta.url));
+const CHROME = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
+const B = "http://localhost:3100";
+const P = "http://127.0.0.1:8091";
+const log = (...a) => writeSync(1, a.join(" ") + "\n");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sql = (q) => execFileSync("sqlite3", [join(S, "pb_data/data.db"), q], { encoding: "utf8", maxBuffer: 1 << 26 }).trim();
+const id = () => Array.from(randomBytes(15), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+const fehler = [];
+const pruefe = (name, ok, ist = "") => { log(ok ? "✔" : "✘", name, ok ? "" : `→ ist: ${ist}`); if (!ok) fehler.push(name); };
+
+// Dokumente aus der Datenkopie: zwei geschützte des neusten Lagers, ein geschütztes eines älteren, ein öffentliches.
+const neu = sql("select l.jahr from dokumente_intern d join lager l on l.id = d.lager where l.status != 'entwurf' and d.datei != '' group by l.jahr having count(*) >= 2 order by l.jahr desc limit 1");
+const [[A, A_NAME], [B2]] = sql(`select d.id || '|' || d.name from dokumente_intern d join lager l on l.id = d.lager where l.jahr = ${neu} and d.datei != '' order by d.sort, d.id limit 2`).split("\n").map((z) => z.split("|"));
+const ALT = sql(`select d.id from dokumente_intern d join lager l on l.id = d.lager where l.jahr < ${neu} order by l.jahr desc limit 1`);
+const OEFFENTLICH = sql("select id from dokumente order by sort, id limit 1");
+if (!A || !B2 || !ALT || !OEFFENTLICH) throw new Error("Die Datenkopie braucht geschützte Dokumente aus zwei Lagern und ein öffentliches");
+
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const ANDROID = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+const tag = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date(t));
+const zeile = (b, typ, t, x = {}) => {
+  const v = { pfad: "", sammlung: "", dokument: "", herkunft: "", geraet: "handy", system: "iOS", land: "CH", region: "CH-ZH", ip: "198.51.100.10", ua: IPHONE, ort: "Zürich", asn: "3303", ...x };
+  const s = (w) => `'${String(w).replace(/'/g, "''")}'`;
+  return `(${s(id())},${s(tag(t))},${s(typ)},${s(v.pfad)},${s(v.sammlung)},${s(v.dokument)},${s(v.herkunft)},${s(v.geraet)},${s(v.system)},${s(v.land)},${s(v.region)},${s(b)},${s(new Date(t).toISOString().replace("T", " "))},'',${s(v.ip)},${s(v.ua)},${s(v.ort)},${s(v.asn)})`;
+};
+const h = (n) => n.toString(16).padStart(16, "0");
+
+sql("delete from statistik; delete from statistik_gesehen");
+// Zwei Stunden vor jetzt, damit alles am selben Schweizer Tag liegt (ausser kurz nach Mitternacht).
+const t0 = Math.max(Date.now() - 2 * 3600e3, Date.parse(`${tag(Date.now())}T00:30:00+01:00`));
+const z = [];
+const intern = (d) => ({ sammlung: "dokumente_intern", dokument: d });
+// Safari: 3 Dokumente, jedes doppelt abgerufen (0,4 s), dazu zwei erneut geöffnet, alles in 40 s.
+z.push(zeile(h(1), "seite", t0, { pfad: `/lager/${neu}`, herkunft: "Direkt" }), zeile(h(1), "freischaltung", t0 + 2000));
+[A, B2, ALT, A, B2].forEach((d, i) => z.push(zeile(h(1), "download", t0 + 5000 + i * 8000, intern(d)), zeile(h(1), "download", t0 + 5400 + i * 8000, intern(d))));
+// Zwölf Familien laden am selben Abend dasselbe aktuelle Dokument.
+for (let i = 2; i <= 13; i++) {
+  const t = t0 + i * 120e3, ip = `198.51.100.${20 + i}`;
+  z.push(zeile(h(i), "seite", t, { pfad: `/lager/${neu}`, herkunft: "Gmail", ip }), zeile(h(i), "freischaltung", t + 3000, { ip }), zeile(h(i), "download", t + 6000, { ...intern(A), ip }));
+}
+// Sehr aktive Person: 2100 Seitenaufrufe.
+for (let i = 0; i < 2100; i++) z.push(zeile(h(14), "seite", t0 - 7200e3 + i * 1000, { pfad: "/", ip: "198.51.100.14", geraet: "computer", system: "Windows", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36" }));
+// Gelöschtes Dokument; HTML in Kennung und Ort mit 3 Fehlversuchen; Passwort erst richtig, später falsch.
+z.push(zeile(h(15), "download", t0, { ...intern("geloeschtesdok1"), ip: "198.51.100.15", herkunft: "Direkt" }));
+const boese = { ua: '<img src=x onerror="window.__xss=1">' + ANDROID, ort: "<b>Ort</b> 🏔️ Sehrlangerortsnameohneleerzeichenxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", ip: "2001:db8::16", system: "Android" };
+z.push(zeile(h(16), "seite", t0, { pfad: `/lager/${neu}`, ...boese }));
+for (let i = 0; i < 3; i++) z.push(zeile(h(16), "fehlversuch", t0 + 10000 + i * 5000, boese));
+z.push(zeile(h(17), "seite", t0, { pfad: `/lager/${neu}`, ip: "198.51.100.17" }), zeile(h(17), "freischaltung", t0 + 2000, { ip: "198.51.100.17" }));
+for (let i = 0; i < 3; i++) z.push(zeile(h(17), "fehlversuch", t0 + 600e3 + i * 5000, { ip: "198.51.100.17" }));
+// Nur ein öffentliches Dokument.
+z.push(zeile(h(18), "download", t0, { sammlung: "dokumente", dokument: OEFFENTLICH, ip: "198.51.100.18", herkunft: "Direkt" }));
+// Mobilfunk-IP: Bern gestern, Genf heute (fremd); Genf heute mit zweitem Gerät (zusammengehörig).
+z.push(zeile(h(19), "download", t0 - 26 * 3600e3, { ...intern(ALT), ip: "203.0.113.99", region: "CH-BE", ort: "Bern" }));
+z.push(zeile(h(20), "download", t0, { ...intern(ALT), ip: "203.0.113.99", region: "CH-GE", ort: "Genf", system: "Android", ua: ANDROID }));
+z.push(zeile(h(21), "seite", t0 + 60e3, { pfad: "/", ip: "203.0.113.99", region: "CH-GE", ort: "Genf", geraet: "computer", system: "Windows" }));
+// Raten über 6 Geräte, je 2 falsch, aus einem Rechenzentrum.
+for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) z.push(zeile(h(30 + i), "fehlversuch", t0 + i * 30e3 + k * 5000, { ip: `192.0.2.${30 + i}`, region: "DE-BY", land: "DE", ort: "Nürnberg", asn: "24940", geraet: "computer", system: "Linux" }));
+// Ferien in Italien: Passwort, Mail-Link, ein Dokument.
+z.push(zeile(h(40), "seite", t0, { pfad: `/lager/${neu}`, herkunft: "Direkt", ip: "203.0.113.40", land: "IT", region: "IT-25", ort: "Milano", asn: "3269" }), zeile(h(40), "freischaltung", t0 + 3000, { ip: "203.0.113.40", land: "IT", region: "IT-25", ort: "Milano", asn: "3269" }), zeile(h(40), "download", t0 + 6000, { ...intern(A), ip: "203.0.113.40", land: "IT", region: "IT-25", ort: "Milano", asn: "3269" }));
+for (let i = 0; i < z.length; i += 400) sql(`insert into statistik (id,tag,typ,pfad,sammlung,dokument,herkunft,geraet,system,land,region,besucher,created,quelle,ip,ua,ort,asn) values ${z.slice(i, i + 400).join(",")}`);
+log(`Grenzfall-Daten: ${z.length} Ereignisse (Lager ${neu})`);
+
+// ---- Schnittstelle ----
+const token = readFileSync(join(S, "ed-token"), "utf8").trim();
+const api = async (pfad) => (await fetch(P + pfad, { headers: { Authorization: token } })).json();
+const daten = await api("/api/statistik/hinweise");
+const pers = Object.fromEntries(daten.personen.map((p) => [p.besucher, p]));
+pruefe("Safari-Doppelladen: verschiedene Dokumente pro Minute (3), keine Tempo-Warnung", pers[h(1)].proMinute === 3, `proMinute ${pers[h(1)].proMinute}`);
+pruefe("Geschützte Downloads je Dokument und Tag (3), wie die Übersicht", pers[h(1)].downloads === 3 && pers[h(1)].alleDownloads === 3, `downloads ${pers[h(1)].downloads}, alle ${pers[h(1)].alleDownloads}`);
+pruefe("Beliebtes Dokument am Mail-Abend verbindet niemanden", (await api(`/api/statistik/besucher/${h(2)}`)).zeitnah.length === 0);
+const d19 = await api(`/api/statistik/besucher/${h(19)}`);
+const d20 = await api(`/api/statistik/besucher/${h(20)}`);
+pruefe("Mobilfunk-IP: Bern gestern und Genf heute gehören nicht zusammen", d19.gleicheIp.length === 0, `${d19.gleicheIp.length}`);
+pruefe("Gleiche IP am selben Tag im selben Kanton (zweites Gerät) bleibt sichtbar", d20.gleicheIp.map((g) => g.besucher).join() === h(21), d20.gleicheIp.map((g) => g.besucher).join());
+const tagHeute = daten.passwortTage.find((t) => t.tag === tag(t0));
+pruefe("Passwort-Tag: falsche Eingaben, Geräte, davon mit richtiger Eingabe", tagHeute && tagHeute.falsch === 18 && tagHeute.geraete === 8 && tagHeute.mitRichtig === 1, JSON.stringify(tagHeute));
+
+// ---- Seiten im Browser ----
+const profil = mkdtempSync(join(tmpdir(), "hinweise-test-"));
+const chrome = spawn(CHROME, ["--headless=new", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "about:blank"], { stdio: "ignore" });
+async function bis(fn, ms = 20000) { const s = Date.now(); while (Date.now() - s < ms) { try { if (await fn()) return true; } catch {} await sleep(150); } return false; }
+let ws;
+try {
+  const pd = join(profil, "DevToolsActivePort");
+  await bis(() => existsSync(pd) && readFileSync(pd, "utf8").includes("\n"));
+  const tabs = await (await fetch(`http://127.0.0.1:${readFileSync(pd, "utf8").split("\n")[0]}/json`)).json();
+  ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
+  await new Promise((r) => { ws.onopen = r; });
+  let n = 0; const w = new Map(); const konsole = []; const dialoge = [];
+  const send = (method, params = {}) => new Promise((r) => { const i = ++n; w.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.id) return w.get(m.id)?.(m);
+    if (m.method === "Runtime.exceptionThrown") konsole.push(m.params.exceptionDetails.exception?.description?.split("\n")[0] ?? "Ausnahme");
+    if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") konsole.push(m.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 200));
+    if (m.method === "Page.javascriptDialogOpening") { dialoge.push(m.params.message); send("Page.handleJavaScriptDialog", { accept: true }); }
+  };
+  const js = async (x) => (await send("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true })).result.result?.value;
+  const geh = async (p) => { await send("Page.navigate", { url: B + p }); await bis(async () => (await js("document.readyState")) === "complete"); await sleep(1200); };
+  await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
+  await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" });
+
+  // Sperre: 12 falsche Lagerpasswörter von einer IP, 10 geprüft und 2 gesperrt, alle gezählt.
+  const ipSperre = `198.51.100.${200 + Math.floor(Math.random() * 50)}`;
+  await send("Network.setExtraHTTPHeaders", { headers: { "CF-Connecting-IP": ipSperre, "CF-IPCountry": "CH", "CF-Region-Code": "BE" } });
+  await geh(`/lager/${neu}`);
+  await bis(() => js("!!Object.keys(document.querySelector('main button') || {}).find((k) => k.startsWith('__react'))"));
+  const knopf = await js(`(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(A_NAME)})); b?.click(); return !!b; })()`);
+  pruefe("Lagerseite hat einen Knopf zu einem geschützten Dokument", knopf);
+  await bis(() => js("!!document.querySelector('input[name=password]')"));
+  let meldung = "";
+  for (let i = 1; i <= 12; i++) {
+    await js("(() => { const f = document.querySelector('input[name=password]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(f, ''); f.dispatchEvent(new Event('input', { bubbles: true })); f.focus(); })()");
+    await send("Input.insertText", { text: `falsch-${i}` });
+    await js("document.querySelector('input[name=password]').form.requestSubmit()");
+    await sleep(900);
+    if (i === 11) meldung = await js("document.querySelector('form')?.textContent ?? ''");
+  }
+  await bis(() => Number(sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`)) === 12, 8000);
+  pruefe("Nach der Sperre zählen weitere Versuche (12 von 12)", Number(sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`)) === 12, sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`));
+  pruefe("Nach 10 Versuchen sieht die Person die Sperre", /Zu viele Versuche/.test(meldung), meldung.slice(0, 80));
+  await send("Network.setExtraHTTPHeaders", { headers: {} });
+
+  await geh("/login");
+  await bis(() => js("!!Object.keys(document.querySelector('input[type=email]') || {}).find((k) => k.startsWith('__react'))"));
+  await js("document.querySelector('input[type=email]').focus()"); await send("Input.insertText", { text: "test-cockpit@example.invalid" });
+  await js("document.querySelector('input[type=password]').focus()"); await send("Input.insertText", { text: readFileSync(join(S, "ed-pw"), "utf8").trim() });
+  await js("document.querySelector('form button[type=submit]').click()");
+  await bis(async () => (await js("location.pathname")) === "/admin");
+
+  await geh("/admin/statistik/hinweise");
+  const karten = await js("[...document.querySelectorAll('article')].map((a) => a.querySelector('h3')?.textContent ?? '')");
+  log("  Karten:", JSON.stringify(karten));
+  pruefe("Passwort erst richtig, später falsch: ohne behauptete Reihenfolge", karten.includes("Lagerpasswort 3-mal falsch eingegeben, einmal richtig"), karten.join(" | "));
+  pruefe("Raten über 6 Geräte gibt eine Karte für den Tag", karten.some((k) => /^Lagerpasswort am .+ \d+-mal falsch eingegeben, von \d+ Geräten$/.test(k)), karten.join(" | "));
+  pruefe("Ferien in Italien allein geben keine Karte", !karten.some((k) => /Italien/.test(k)));
+  pruefe("Safari-Familie bekommt keine Tempo-Karte", !karten.some((k) => /innerhalb einer Minute/.test(k)));
+  pruefe("HTML in Kennung und Ort wird nicht ausgeführt", !(await js("window.__xss")) && !dialoge.length);
+  pruefe("Desktop ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"));
+  await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
+  await geh("/admin/statistik/hinweise");
+  pruefe("Handy ohne seitliches Scrollen (langer Ortsname)", await js("document.documentElement.scrollWidth <= innerWidth"), `${await js("document.documentElement.scrollWidth")}`);
+  await send("Emulation.clearDeviceMetricsOverride");
+  await geh(`/admin/statistik/hinweise?dokument=${OEFFENTLICH}`);
+  const liste = await js("document.querySelector('#personen')?.textContent ?? ''");
+  pruefe("Öffentliches Dokument: «Lagerpasswort nicht eingegeben»", /Lagerpasswort nicht eingegeben/.test(liste) && !/schon freigeschaltet/.test(liste), liste.slice(0, 160));
+  await geh(`/admin/statistik/besucher/${h(15)}`);
+  pruefe("Gelöschtes Dokument erscheint ohne Fehler", (await js("document.body.textContent")).includes("Gelöschtes Dokument"));
+  await geh(`/admin/statistik/besucher/${h(14)}`);
+  const seiten = await js("[...document.querySelectorAll('main dl > div')].find((d) => d.textContent.includes('Seiten angeschaut'))?.querySelector('dd')?.textContent");
+  pruefe("Sehr aktive Person: alle 2100 Seiten gezählt, Verlauf als gekürzt markiert", seiten === "2100" && (await js("document.body.textContent")).includes("neuesten 2000"), `zeigt ${seiten}`);
+  for (const [pfad, name] of [["/admin/statistik/besucher/0000000000000000", "unbekannte"], ["/admin/statistik/besucher/GROSS", "ungültige"]]) {
+    await geh(pfad);
+    pruefe(`${name[0].toUpperCase()}${name.slice(1)} Kennung: «nicht gefunden»`, /404|nicht gefunden|could not be found/i.test(await js("document.title + document.body.textContent")));
+  }
+  await geh("/admin/statistik/hinweise?dokument=%3Cscript%3E");
+  pruefe("Ungültiger Dokument-Parameter wird ignoriert", (await js("document.querySelector('#personen h2')?.textContent")) === "Personen mit Lagerpasswort");
+  pruefe("Keine Fehler in der Browser-Konsole", konsole.length === 0, konsole.slice(0, 3).join(" | "));
+} catch (e) {
+  pruefe(`Ablauf: ${e.message}`, false);
+} finally { ws?.close(); chrome.kill(); await sleep(300); rmSync(profil, { recursive: true, force: true }); }
+log(fehler.length ? `\n${fehler.length} FEHLER` : "\nALLE HINWEIS-TESTS BESTANDEN");
+process.exitCode = fehler.length ? 1 : 0;

@@ -182,17 +182,19 @@ try {
   const reiter = () => js("[...document.querySelectorAll('nav[aria-label=Statistik-Bereiche] a')].map((a) => a.textContent.trim())");
   assert.deepEqual(await reiter(), ["Übersicht", "Hinweise1 neu"]);
   const zeile = await js("document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4')?.textContent");
-  assert.equal(zeile, "1 neuer Hinweis · Chur, Graubünden: 3 Fehlversuche beim Lagerpasswort");
+  assert.equal(zeile, "1 neuer Hinweis · Lagerpasswort 3-mal falsch eingegeben, einmal richtig (Mac aus Chur GR)");
   ok(`Übersicht: Reiter «Hinweise» mit 1, Zeile «${zeile}»`);
   await js("document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4').click()");
   assert.ok(await bis(async () => (await pfad()) === "/admin/statistik/hinweise" && (await js("!!document.querySelector('article')"))), "Unterseite Hinweise");
-  const karte = await js("document.querySelector('article').innerText");
-  for (const t of ["3 Fehlversuche beim Lagerpasswort", "Chur, Graubünden · Swisscom · Computer · macOS · Chrome 131", "Startseite (/), direkt", "richtig, 3 Fehlversuche", `1 aus ${jahr}`])
+  const karte = await js("document.querySelector('article').textContent");
+  for (const t of ["Genauer anschauen", "Lagerpasswort 3-mal falsch eingegeben, einmal richtig", "Mac aus Chur GR", "Swisscom", "Google Chrome 131", "Was auffällt", "Internetanschluss bei Swisscom, wie bei Familien üblich", "Ablauf des Besuchs", "Passwort falsch"])
     assert.ok(karte.includes(t), `Karte: «${t}» in ${JSON.stringify(karte)}`);
   const personen = await js("document.querySelector('#personen').innerText");
-  for (const t of ["Personen mit Lagerpasswort", "Chur, Graubünden", "198.51.100.77", `1 geschütztes Dokument aus ${jahr}`, "Lagerpasswort richtig, 3 Fehlversuche"])
+  for (const t of ["Personen mit Lagerpasswort", "Mac aus Chur GR", "198.51.100.77", `1 geschütztes Dokument aus ${jahr}`, "Lagerpasswort richtig, 3 Fehlversuche"])
     assert.ok(personen.includes(t), `Personen: «${t}»`);
-  ok("Hinweise: Karte mit Ort, Anbieter, Gerät, Einstieg, Lagerpasswort; Personenliste mit IP");
+  const kennzahlen = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].slice(0, 4).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
+  assert.deepEqual(kennzahlen, { "Neue Hinweise": "1", "Personen mit Lagerpasswort": "1", "Geschützte Downloads": "1", "Falsche Lagerpasswörter": "3" });
+  ok(`Hinweise: Kennzahlen ${JSON.stringify(kennzahlen)}, Karte mit Einschätzung, Belegen und Einordnung; Personenliste mit IP`);
   await js("[...document.querySelectorAll('article button')].find((b) => b.textContent.includes('Gesehen')).click()");
   assert.ok(await bis(async () => !(await js("!!document.querySelector('article')")) && (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "gesehen");
   assert.equal(sql("select count(*) || '|' || (von = (select id from users where email = 'test-cockpit@example.invalid')) from statistik_gesehen"), "1|1");
@@ -214,12 +216,12 @@ try {
   assert.equal(await js("document.querySelectorAll('#personen li > a').length"), 1);
   ok(`Klick auf «${INTERN_NAME}»: wer es geladen hat (1 Person)`);
   await js("document.querySelector('#personen li > a').click()");
-  assert.ok(await bis(async () => /^\/admin\/statistik\/besucher\/[0-9a-f]{16}$/.test(await pfad()) && (await js("document.querySelector('h1')?.textContent")) === "Chur, Graubünden"), "Detailseite");
+  assert.ok(await bis(async () => /^\/admin\/statistik\/besucher\/[0-9a-f]{16}$/.test(await pfad()) && (await js("document.querySelector('h1')?.textContent")) === "Mac aus Chur GR"), "Detailseite");
   const detail = await js("document.querySelector('main').innerText");
-  for (const t of ["198.51.100.77", "Swisscom (AS3303)", "Computer · macOS · Chrome 131", "Startseite (/), direkt", "Zusammenhänge", "Lagerpasswort falsch", "Lagerpasswort richtig", INTERN_NAME, PUB_NAME, "richtig, 3 Fehlversuche"])
+  for (const t of ["198.51.100.77", "Swisscom (AS3303)", "Google Chrome 131", "Chur, Graubünden, Schweiz", "Startseite (/), direkt", "Passende andere Besuche", "Lagerpasswort falsch", "Lagerpasswort richtig", INTERN_NAME, PUB_NAME, "richtig, 3 Fehlversuche"])
     assert.ok(detail.includes(t), `Detail: «${t}»`);
   const zahlen = await js("Object.fromEntries([...document.querySelectorAll('main dl > div')].slice(0, 5).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
-  assert.deepEqual(zahlen, { Seitenaufrufe: "4", Downloads: "3", Dokumente: "2", Lagerjahre: "1", "Falsches Passwort": "3" });
+  assert.deepEqual(zahlen, { "Seiten angeschaut": "4", Downloads: "2", "Geschützte Dokumente": "1", "Aus Lagerjahren": "1", "Falsche Passwörter": "3" });
   assert.equal(await js("document.querySelector('nav[aria-label=Admin-Navigation] a[aria-current=page]').textContent.trim()"), "Statistik");
   assert.ok(await js("document.documentElement.scrollWidth <= window.innerWidth"), "Detailseite ohne seitliches Scrollen");
   await shot("statistik-besucher.png", 1280, 900);

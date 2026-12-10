@@ -49,8 +49,10 @@ for (let i = 2; i <= 13; i++) {
   const t = t0 + i * 120e3, ip = `198.51.100.${20 + i}`;
   z.push(zeile(h(i), "seite", t, { pfad: `/lager/${neu}`, herkunft: "Gmail", ip }), zeile(h(i), "freischaltung", t + 3000, { ip }), zeile(h(i), "download", t + 6000, { ...intern(A), ip }));
 }
-// Sehr aktive Person: 2100 Seitenaufrufe.
-for (let i = 0; i < 2100; i++) z.push(zeile(h(14), "seite", t0 - 7200e3 + i * 1000, { pfad: "/", ip: "198.51.100.14", geraet: "computer", system: "Windows", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36" }));
+// Sehr aktive Person: 2100 Seitenaufrufe, die erste über Gmail auf die Lagerseite (Einstieg liegt vor den neuesten 2000).
+const aktiv = { ip: "198.51.100.14", geraet: "computer", system: "Windows", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36" };
+z.push(zeile(h(14), "seite", t0 - 7201e3, { ...aktiv, pfad: `/lager/${neu}`, herkunft: "Gmail" }));
+for (let i = 1; i < 2100; i++) z.push(zeile(h(14), "seite", t0 - 7200e3 + i * 1000, { ...aktiv, pfad: "/" }));
 // Gelöschtes Dokument; HTML in Kennung und Ort mit 3 Fehlversuchen; Passwort erst richtig, später falsch.
 z.push(zeile(h(15), "download", t0, { ...intern("geloeschtesdok1"), ip: "198.51.100.15", herkunft: "Direkt" }));
 const boese = { ua: '<img src=x onerror="window.__xss=1">' + ANDROID, ort: "<b>Ort</b> 🏔️ Sehrlangerortsnameohneleerzeichenxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", ip: "2001:db8::16", system: "Android" };
@@ -68,6 +70,9 @@ z.push(zeile(h(21), "seite", t0 + 60e3, { pfad: "/", ip: "203.0.113.99", region:
 for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) z.push(zeile(h(30 + i), "fehlversuch", t0 + i * 30e3 + k * 5000, { ip: `192.0.2.${30 + i}`, region: "DE-BY", land: "DE", ort: "Nürnberg", asn: "24940", geraet: "computer", system: "Linux" }));
 // Ferien in Italien: Passwort, Mail-Link, ein Dokument.
 z.push(zeile(h(40), "seite", t0, { pfad: `/lager/${neu}`, herkunft: "Direkt", ip: "203.0.113.40", land: "IT", region: "IT-25", ort: "Milano", asn: "3269" }), zeile(h(40), "freischaltung", t0 + 3000, { ip: "203.0.113.40", land: "IT", region: "IT-25", ort: "Milano", asn: "3269" }), zeile(h(40), "download", t0 + 6000, { ...intern(A), ip: "203.0.113.40", land: "IT", region: "IT-25", ort: "Milano", asn: "3269" }));
+// Gestern zweimal falsch, heute (später als die Ratenden) nur eine Seite: gehört nicht zu den falschen Eingaben von heute.
+z.push(zeile(h(50), "fehlversuch", t0 - 26 * 3600e3, { ip: "198.51.100.50" }), zeile(h(50), "fehlversuch", t0 - 26 * 3600e3 + 5000, { ip: "198.51.100.50" }));
+z.push(zeile(h(50), "seite", t0 + 900e3, { pfad: "/", ip: "198.51.100.50" }));
 for (let i = 0; i < z.length; i += 400) sql(`insert into statistik (id,tag,typ,pfad,sammlung,dokument,herkunft,geraet,system,land,region,besucher,created,quelle,ip,ua,ort,asn) values ${z.slice(i, i + 400).join(",")}`);
 log(`Grenzfall-Daten: ${z.length} Ereignisse (Lager ${neu})`);
 
@@ -78,13 +83,17 @@ const daten = await api("/api/statistik/hinweise");
 const pers = Object.fromEntries(daten.personen.map((p) => [p.besucher, p]));
 pruefe("Safari-Doppelladen: verschiedene Dokumente pro Minute (3), keine Tempo-Warnung", pers[h(1)].proMinute === 3, `proMinute ${pers[h(1)].proMinute}`);
 pruefe("Geschützte Downloads je Dokument und Tag (3), wie die Übersicht", pers[h(1)].downloads === 3 && pers[h(1)].alleDownloads === 3, `downloads ${pers[h(1)].downloads}, alle ${pers[h(1)].alleDownloads}`);
-pruefe("Beliebtes Dokument am Mail-Abend verbindet niemanden", (await api(`/api/statistik/besucher/${h(2)}`)).zeitnah.length === 0);
 const d19 = await api(`/api/statistik/besucher/${h(19)}`);
 const d20 = await api(`/api/statistik/besucher/${h(20)}`);
 pruefe("Mobilfunk-IP: Bern gestern und Genf heute gehören nicht zusammen", d19.gleicheIp.length === 0, `${d19.gleicheIp.length}`);
 pruefe("Gleiche IP am selben Tag im selben Kanton (zweites Gerät) bleibt sichtbar", d20.gleicheIp.map((g) => g.besucher).join() === h(21), d20.gleicheIp.map((g) => g.besucher).join());
 const tagHeute = daten.passwortTage.find((t) => t.tag === tag(t0));
 pruefe("Passwort-Tag: falsche Eingaben, Geräte, davon mit richtiger Eingabe", tagHeute && tagHeute.falsch === 18 && tagHeute.geraete === 8 && tagHeute.mitRichtig === 1, JSON.stringify(tagHeute));
+const falschHeute = (tagHeute?.falschVon ?? "").split(",").sort().join();
+pruefe("Passwort-Tag: wer an diesem Tag falsch eingab (nicht wer gestern)", falschHeute === [16, 17, 30, 31, 32, 33, 34, 35].map(h).sort().join(), falschHeute);
+pruefe("Personenliste nicht gekürzt", daten.gekuerzt === false, String(daten.gekuerzt));
+const uebersicht = await api(`/api/statistik?von=${tag(t0)}&bis=${tag(t0)}`);
+pruefe("Übersicht: Raten ohne Seitenaufruf zählt nicht als Besucher (kein DE, kein Linux)", !uebersicht.laender.some((l) => l.name === "DE") && !uebersicht.systeme.some((s) => s.name === "Linux"), JSON.stringify([uebersicht.laender, uebersicht.systeme]));
 
 // ---- Seiten im Browser ----
 const profil = mkdtempSync(join(tmpdir(), "hinweise-test-"));
@@ -140,11 +149,13 @@ try {
   await bis(async () => (await js("location.pathname")) === "/admin");
 
   await geh("/admin/statistik/hinweise");
-  const karten = await js("[...document.querySelectorAll('article')].map((a) => a.querySelector('h3')?.textContent ?? '')");
+  const karten = await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details > summary')].map((s) => s.querySelector('.font-semibold')?.textContent ?? '')");
   log("  Karten:", JSON.stringify(karten));
   pruefe("Passwort erst richtig, später falsch: ohne behauptete Reihenfolge", karten.includes("Lagerpasswort 3-mal falsch eingegeben, einmal richtig"), karten.join(" | "));
   pruefe("Raten über 6 Geräte gibt eine Karte für den Tag", karten.some((k) => /^Lagerpasswort am .+ \d+-mal falsch eingegeben, von \d+ Geräten$/.test(k)), karten.join(" | "));
   pruefe("Ferien in Italien allein geben keine Karte", !karten.some((k) => /Italien/.test(k)));
+  const ratenLinks = await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details')].find((d) => /von \\d+ Geräten/.test(d.querySelector('summary')?.textContent ?? ''))?.querySelectorAll('a[href*=\"/besucher/\"]').length ?? -1");
+  pruefe("Raten-Hinweis: nur Geräte mit falscher Eingabe an diesem Tag", ratenLinks === 8 && !(await js(`!!document.querySelector('section[aria-labelledby=hinweise-titel] a[href$="${h(50)}"]')`)), `${ratenLinks} Geräte`);
   pruefe("Safari-Familie bekommt keine Tempo-Karte", !karten.some((k) => /innerhalb einer Minute/.test(k)));
   pruefe("HTML in Kennung und Ort wird nicht ausgeführt", !(await js("window.__xss")) && !dialoge.length);
   pruefe("Desktop ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"));
@@ -152,20 +163,46 @@ try {
   await geh("/admin/statistik/hinweise");
   pruefe("Handy ohne seitliches Scrollen (langer Ortsname)", await js("document.documentElement.scrollWidth <= innerWidth"), `${await js("document.documentElement.scrollWidth")}`);
   await send("Emulation.clearDeviceMetricsOverride");
-  await geh(`/admin/statistik/hinweise?dokument=${OEFFENTLICH}`);
-  const liste = await js("document.querySelector('#personen')?.textContent ?? ''");
+  await geh(`/admin/statistik/besucher?dokument=${OEFFENTLICH}`);
+  const liste = await js("document.querySelector('main section')?.textContent ?? ''");
   pruefe("Öffentliches Dokument: «Lagerpasswort nicht eingegeben»", /Lagerpasswort nicht eingegeben/.test(liste) && !/schon freigeschaltet/.test(liste), liste.slice(0, 160));
   await geh(`/admin/statistik/besucher/${h(15)}`);
   pruefe("Gelöschtes Dokument erscheint ohne Fehler", (await js("document.body.textContent")).includes("Gelöschtes Dokument"));
   await geh(`/admin/statistik/besucher/${h(14)}`);
   const seiten = await js("[...document.querySelectorAll('main dl > div')].find((d) => d.textContent.includes('Seiten angeschaut'))?.querySelector('dd')?.textContent");
   pruefe("Sehr aktive Person: alle 2100 Seiten gezählt, Verlauf als gekürzt markiert", seiten === "2100" && (await js("document.body.textContent")).includes("neuesten 2000"), `zeigt ${seiten}`);
+  const einstieg = await js("[...document.querySelectorAll('main p')].find((p) => p.textContent.trim().startsWith('Einstieg'))?.textContent ?? ''");
+  pruefe("Sehr aktive Person: Einstieg ist die erste Seite, nicht die älteste der neuesten 2000", einstieg.includes(`/lager/${neu}`) && einstieg.includes("Gmail"), einstieg);
   for (const [pfad, name] of [["/admin/statistik/besucher/0000000000000000", "unbekannte"], ["/admin/statistik/besucher/GROSS", "ungültige"]]) {
     await geh(pfad);
     pruefe(`${name[0].toUpperCase()}${name.slice(1)} Kennung: «nicht gefunden»`, /404|nicht gefunden|could not be found/i.test(await js("document.title + document.body.textContent")));
   }
-  await geh("/admin/statistik/hinweise?dokument=%3Cscript%3E");
-  pruefe("Ungültiger Dokument-Parameter wird ignoriert", (await js("document.querySelector('#personen h2')?.textContent")) === "Personen mit Lagerpasswort");
+  await geh("/admin/statistik/besucher?dokument=%3Cscript%3E");
+  pruefe("Ungültiger Dokument-Parameter wird ignoriert (Tagesansicht)", await js("!!document.querySelector('nav[aria-label=Tag]')"));
+  // Besuche (Zeitstrahl): Grenzfälle der Parameter, leerer Tag, sehr aktive Person, Handy.
+  await geh("/admin/statistik/besucher?tag=2999-01-01&stunde=99");
+  pruefe("Besuche: Tag in der Zukunft und unsinnige Stunde fallen auf heute zurück", (await js("document.querySelectorAll('li[id^=\"b-\"]').length")) > 0 && !(await js("document.body.textContent.includes('99–100 Uhr')")));
+  const aktivZeile = await js(`document.querySelector('li[id="b-${h(14)}"]')?.textContent ?? ''`);
+  pruefe("Besuche: 2099 gleiche Seitenaufrufe nach dem Einstieg stehen als ein Schritt «2099×»", /Startseite\s*2099×/.test(aktivZeile), aktivZeile.slice(0, 120));
+  pruefe("Besuche: Desktop ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"));
+  const haus = await js(`document.querySelector('li[id="b-${h(20)}"]')?.textContent ?? ''`);
+  pruefe("Besuche: zwei Geräte mit gleicher IP im selben Kanton sind ein Haushalt", /Haushalt/.test(haus) && /2 Geräte aus Genf GE/.test(haus), haus.slice(0, 120));
+  pruefe("Besuche: Bern (gestern) gehört nicht dazu", !(await js(`!!document.querySelector('li[id="b-${h(19)}"]')`)));
+  await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
+  await geh("/admin/statistik/besucher");
+  pruefe("Besuche: Handy ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"), `${await js("document.documentElement.scrollWidth")}`);
+  await send("Emulation.clearDeviceMetricsOverride");
+  await geh("/admin/statistik/besucher?tag=2000-01-01");
+  pruefe("Besuche: leerer Tag mit Hinweis und Weg zum nächsten Tag", (await js("document.body.textContent")).includes("An diesem Tag gab es keine Besuche.") && (await js("!!document.querySelector('nav[aria-label=Tag] a[href*=\"tag=\"]')")));
+  await geh(`/admin/statistik/besucher?stunde=${Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Zurich" }).format(new Date(t0)))}`);
+  pruefe("Besuche: eine Stunde zeigt nur, wer in dieser Stunde aktiv war", (await js("document.querySelectorAll('li[id^=\"b-\"]').length")) > 0 && (await js("document.body.textContent.includes('Ganzer Tag')")));
+  // Obergrenze: 500 ältere Personen mit Lagerpasswort dazu, die Liste ist dann gekürzt und die Seite sagt es.
+  const alt = Array.from({ length: 500 }, (_, i) => zeile(h(1000 + i), "freischaltung", t0 - 40 * 86400e3 + i * 1000, { ip: `198.51.100.${i % 250}` }));
+  for (let i = 0; i < alt.length; i += 250) sql(`insert into statistik (id,tag,typ,pfad,sammlung,dokument,herkunft,geraet,system,land,region,besucher,created,quelle,ip,ua,ort,asn) values ${alt.slice(i, i + 250).join(",")}`);
+  const voll = await api("/api/statistik/hinweise");
+  pruefe("Mehr als 500 Personen: Liste gekürzt und als gekürzt gemeldet", voll.gekuerzt === true && voll.personen.length === 500 && voll.personen.some((p) => p.besucher === h(1)), `${voll.gekuerzt}, ${voll.personen.length}`);
+  await geh("/admin/statistik/hinweise");
+  pruefe("Gekürzte Liste: die Seite sagt es", /nur die 500 zuletzt aktiven Personen/.test(await js("document.querySelector('main')?.textContent ?? ''")));
   pruefe("Keine Fehler in der Browser-Konsole", konsole.length === 0, konsole.slice(0, 3).join(" | "));
 } catch (e) {
   pruefe(`Ablauf: ${e.message}`, false);

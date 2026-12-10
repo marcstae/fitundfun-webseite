@@ -193,7 +193,37 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Folgen:**
   - **IP-Adressen** löscht der Server am Saisonende zusammen mit dem Salz (`salzAufraeumen`). Ort, Netz und Browser bleiben für die Statistik.
   - **Ohne die Cloudflare-Regeln** bleibt das jeweilige Feld leer: Das Netz braucht die Transform Rule «Netz an die Website» (siehe `docs/betrieb.md`), der Ort den Managed Transform «Add visitor location headers».
-  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/lib/statistik.ts`, `SELTEN` in `pb/pb_hooks/statistik.js`.
+  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/lib/statistik.ts`, `MAX_PERSONEN` (höchstens 500 Personen für Hinweise, die Seite meldet es) in `pb/pb_hooks/statistik.js`.
   - **Tests:** `tests/hinweise.mjs` (Teil von `tests/alle.sh`) prüft die Grenzfälle mit erfundenen Daten.
   - **Nachgetragen** wurden die Daten vor dem 10.12.2026 aus den Cloudflare-Logs: IP, Browser und Netz, Ort nur vereinzelt. Das Vorgehen steht im privaten Betriebsdokument.
   - **Was fehlt:** Anmeldeversuche im Cockpit und von Cloudflare blockierte Anfragen stehen weiter nur in den Logs von PocketBase und Cloudflare.
+
+### E-18 Reiter «Besucher», Hinweise für die ganze Website, Einstiegs-Adresse
+- **Datum:** 2026-12-10
+- **Entscheid:** Die Statistik hat drei Reiter:
+  - **Übersicht:** Ein Klick auf «Besucher» (Kachel, Tag in der Langzeit-Grafik, Stunde in «Letzte 48 Stunden») öffnet den Reiter «Besucher» für diesen Tag oder diese Stunde.
+  - **Besucher:** Zeitstrahl eines Tages, eine Zeile je Haushalt. Ein Haushalt sind Geräte mit gleicher IP im selben Kanton. Jede Marke öffnet ihr Ereignis. Darunter steht je Haushalt jedes Ereignis in einer eigenen Zeile, neueste zuoberst; aufgeklappt mit Uhrzeit auf die Sekunde und ganzer URL. Mit `?dokument=` zeigt der Reiter, wer ein Dokument geladen hat.
+  - **Hinweise:** wichtige Ereignisse der ganzen Website als Zeilen, die zur Detailansicht aufklappen. Dazu Kennzahlen der letzten 30 Tage, Besucher je Tag mit den Tagen der Hinweise und das Lagerpasswort je Tag.
+
+  Die Detailseite einer Person zeigt «Besuche nach Tag», die Einstiegs-URL, den Haushalt und den Verlauf, neueste zuoberst. Zu jedem Ereignis speichert die Statistik den Host (`host`, Migration 42). Die Weiterleitung der alten Adresse hängt `?alt=1` an; das Beacon und die Download-Route lesen es, das Beacon nimmt es aus der Adresszeile.
+- **Begründung:** Wunsch der Lagerleitung: nachvollziehen, wer was gemacht hat, kompakt und einheitlich, mit allen Angaben auf einen Klick. Die Hinweise sollen für die ganze Website nützen, nicht nur für einen Einzelfall. Wer noch über alte Links kommt, zeigt, wann die alte Adresse wegfallen kann.
+- **Weggefallen:**
+  - «Dieselben Dokumente innert einer Stunde»: meist Zufall.
+  - «Auf einen Blick» auf der Detailseite: ersetzt durch «Besuche nach Tag».
+  - Die Grafik «Wie viele Lagerjahre öffnen die Personen?»: zu speziell.
+- **Folgen:**
+  - **Saisonwechsel:** Das Salz und die IPs einer Saison werden am 1. Oktober gelöscht. Zusammenhänge (Personen, Haushalte, Verlauf) gibt es deshalb nur innerhalb einer Saison. Dieselbe Familie erscheint in jeder Saison als neue Person, Zahlen je Saison bleiben richtig.
+  - **Datenmenge:** Lasttest mit 6 Saisons (die laufende und 5 zurück), 288 545 Ereignissen, rund 130 pro Tag. Die Datenbank wird 131 MB gross. Dauer der Seiten:
+
+    | Seite | Dauer |
+    |---|---|
+    | Übersicht «Alle» | 3,6 s |
+    | 30 Tage | 0,7 s |
+    | Hinweise | 2,6 s, mit 500 auffälligen Personen |
+    | Tag | 0,4 s |
+    | Person | 0,3 s |
+
+    Hinweise betrachten deshalb nur die letzten 400 Tage (höchstens 500 Personen, `MAX_PERSONEN`), der Wochenvergleich die letzten 30 Wochen. Die Personen-Abfrage nutzt den Index `idx_statistik_besucher`, der neue Index `idx_statistik_dokument` beschleunigt «Wer hat es geladen».
+  - **Ohne `?alt=1`** in der Cloudflare-Regel erscheinen alle Besuche als `fitund.fun`.
+  - **Aus PR #29 übernommen:** Falsche Lagerpasswörter zählen in der Übersicht nicht als Besuch. Der Raten-Hinweis nennt nur, wer an diesem Tag falsch eingab (`falschVon`). Eine IP aus einer früheren Saison heisst «am Saisonende gelöscht». Prozente ergeben zusammen genau 100.
+

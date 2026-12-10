@@ -9,11 +9,19 @@ import { PB_INTERNAL_URL, pbRequest } from "./pb.ts";
  * Je Ereignis: Besucher-Hash mit Salz je Saison (siehe besucherHash), seit E-17 auch IP, Browserkennung,
  * Ort und Netz (anschluss), damit sich im Cockpit nachvollziehen lässt, wer was geöffnet hat.
  */
+// «alt»: kam über die alte Adresse (Cloudflare leitet sie mit ?alt=1 weiter, E-18).
 export type Ereignis =
-  | { typ: "seite"; pfad: string; referrer: string }
-  | { typ: "download"; sammlung: string; dokument: string }
-  | { typ: "freischaltung" }
-  | { typ: "fehlversuch" };
+  | { typ: "seite"; pfad: string; referrer: string; alt?: boolean }
+  | { typ: "download"; sammlung: string; dokument: string; pfad?: string; alt?: boolean }
+  | { typ: "freischaltung"; pfad?: string }
+  | { typ: "fehlversuch"; pfad?: string };
+
+/** Die alte Adresse der Website; leitet mit ?alt=1 auf fitund.fun weiter. */
+export const ALTE_ADRESSE = "fitundfun.marcstaeuble.ch";
+/** Ganze URL eines Ereignisses aus Host und Pfad; ohne Host leer. */
+export const adresse = (host: string, pfad: string) => (host && pfad ? `https://${host}${pfad}` : "");
+/** Einstieg zum Anzeigen: ganze URL; ohne gespeicherten Host (vor E-18) der Pfad oder der Name des Dokuments. */
+export const einstiegText = (host = "", pfad = "", sonst = "") => adresse(host, pfad) || pfad || sonst;
 
 // Link-Vorschauen (WhatsApp, iMessage, Teams …), Crawler, Mail-Scanner und Skripte.
 // ponytail: eigene Liste statt des Pakets isbot; erkennt die üblichen, nicht jeden getarnten Scanner.
@@ -227,13 +235,17 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
     console.error("fitundfun: Statistik ohne Salz, nicht gezählt", e);
     return;
   }
+  const eigenerHost = (headers.get("x-forwarded-host") || headers.get("host") || "").toLowerCase();
+  const alt = (ereignis.typ === "seite" || ereignis.typ === "download") && ereignis.alt;
+  const pfad = ereignis.pfad ?? "";
   const daten = {
     tag,
     typ: ereignis.typ,
-    pfad: ereignis.typ === "seite" ? ereignis.pfad : "",
+    pfad: /^\/[^?#\s]*$/.test(pfad) ? pfad.slice(0, 300) : "",
+    host: alt ? ALTE_ADRESSE : /^[a-z0-9.:-]{1,100}$/.test(eigenerHost) ? eigenerHost : "",
     sammlung: ereignis.typ === "download" ? ereignis.sammlung : "",
     dokument: ereignis.typ === "download" ? ereignis.dokument : "",
-    herkunft: ereignis.typ === "seite" || ereignis.typ === "download" ? herkunft(referrer, headers.get("x-forwarded-host") || headers.get("host") || "") : "",
+    herkunft: ereignis.typ === "seite" || ereignis.typ === "download" ? herkunft(referrer, eigenerHost) : "",
     geraet: geraet(ua),
     system: system(ua),
     ...standort(headers),
@@ -427,7 +439,7 @@ export interface Auswertung {
   regionen: { name: string; anzahl: number }[];
 }
 
-/** Eine Person (Besucher-Hash) mit ihren Zahlen; Downloads, Dokumente, Jahre und Takt nur geschützte. */
+/** Eine Person (Besucher-Hash) mit ihren Zahlen; Downloads, Dokumente und Jahre nur geschützte, der Takt auch öffentliche. */
 export interface Person {
   besucher: string;
   /** PocketBase-Zeit (UTC) des ersten und letzten Ereignisses. */
@@ -455,10 +467,17 @@ export interface Person {
   /** Erste Seite (Pfad) oder erstes Dokument (Name, direkt geöffnet) und woher. */
   einstieg: string;
   einstiegHerkunft: string;
+  /** Adresse des ersten Ereignisses: Host (alte oder neue Domain) und Pfad, zusammen die ganze URL. */
+  einstiegHost: string;
+  einstiegPfad: string;
 }
 
 /** Ein Ereignis eines Besuchers für den Verlauf (Detailseite). */
 export interface Spur {
+  /** Kennung des Eintrags (Anker zum Aufklappen); fehlt bei älteren Abfragen. */
+  id?: string;
+  /** Über welche Adresse (fitund.fun oder die alte); leer bei Einträgen vor E-18. */
+  host?: string;
   created: string;
   typ: "seite" | "download" | "freischaltung" | "fehlversuch";
   pfad: string;
@@ -473,10 +492,75 @@ export interface Spur {
 export interface BesucherDetail {
   person: Person;
   ereignisse: Spur[];
-  /** Andere Besucher-Hashes mit derselben IP (anderer Browser oder anderes Gerät). */
+  /** Weitere Geräte desselben Haushalts: gleiche IP im selben Kanton (anderer Browser oder anderes Gerät). */
   gleicheIp: { besucher: string; erster: string; letzter: string; anzahl: number; ua: string; geraet: string; system: string }[];
-  /** Andere, die innert einer Stunde dieselben geschützten Dokumente geladen haben. */
-  zeitnah: (Pick<Person, "besucher" | "dokumente" | "erster" | "letzter" | "ort" | "region" | "land" | "asn" | "ua" | "geraet" | "system">)[];
+}
+
+/** Ein Ereignis eines Tages mit seinem Besucher (Zeitstrahl /admin/statistik/besuche). */
+export type BesuchSpur = Spur & { besucher: string };
+export interface BesuchTag {
+  tag: string;
+  ereignisse: BesuchSpur[];
+  besucher: Pick<Person, "besucher" | "geraet" | "system" | "ort" | "region" | "land" | "asn" | "ua" | "ip">[];
+  /** Nächster Tag mit Daten davor und danach (leer: keiner). */
+  vorher: string;
+  nachher: string;
+}
+
+/** Ereignisse je Besucher, die früheste Person zuerst. */
+export function besucheGruppieren(ereignisse: BesuchSpur[]) {
+  const je = new Map<string, BesuchSpur[]>();
+  for (const e of ereignisse) {
+    const liste = je.get(e.besucher);
+    if (liste) liste.push(e);
+    else je.set(e.besucher, [e]);
+  }
+  return [...je.entries()]
+    .map(([besucher, liste]) => ({ besucher, ereignisse: liste, erster: liste[0].created, letzter: liste.at(-1)!.created }))
+    .sort((a, b) => a.erster.localeCompare(b.erster));
+}
+
+/** Eine Zeile im Verlauf: ein Ereignis, gleiche direkt hintereinander zusammen («2×»), oder eine Pause. */
+export type Zeile<T extends Spur = Spur> = { art: Spur["typ"]; ereignisse: T[] } | { art: "pause"; minuten: number };
+
+/**
+ * Verlauf in Zeilen, der Reihe nach (zum Anzeigen umdrehen: neueste zuoberst). Eine Zeile je Ereignis, einheitlich;
+ * nur dasselbe direkt hintereinander (gleiche Seite, gleiches Dokument, gleiche Passwort-Eingabe) zählt in einer
+ * Zeile mit (Neuladen, Safari lädt PDFs doppelt). Ab «pauseAb» Minuten Abstand steht eine Pause dazwischen.
+ */
+export function ereignisZeilen<T extends Spur>(liste: T[], pauseAb = 10): Zeile<T>[] {
+  const aus: Zeile<T>[] = [];
+  liste.forEach((e, i) => {
+    const minuten = i ? Math.round((pbZeit(e.created).getTime() - pbZeit(liste[i - 1].created).getTime()) / 60000) : 0;
+    if (minuten >= pauseAb) aus.push({ art: "pause", minuten });
+    const letzte = aus.at(-1);
+    const vorher = letzte && "ereignisse" in letzte ? letzte.ereignisse[0] : null;
+    if (vorher && vorher.typ === e.typ && vorher.pfad === e.pfad && vorher.dokument === e.dokument) (letzte as { ereignisse: T[] }).ereignisse.push(e);
+    else aus.push({ art: e.typ, ereignisse: [e] });
+  });
+  return aus;
+}
+
+type Besuchsgruppe = ReturnType<typeof besucheGruppieren>[number];
+/**
+ * Haushalte eines Tages: Personen (Geräte) mit derselben IP im selben Kanton zusammen, sonst allein. Neueste
+ * Aktivität zuerst. ponytail: Mobilfunk teilt IPs (CGNAT); selten landen so Fremde im selben Haushalt.
+ */
+export function haushalte(gruppen: Besuchsgruppe[], info: Map<string, { ip: string; region: string }>) {
+  const je = new Map<string, Besuchsgruppe[]>();
+  for (const g of gruppen) {
+    const i = info.get(g.besucher);
+    const schluessel = i?.ip ? `${i.ip}|${i.region}` : g.besucher;
+    const liste = je.get(schluessel);
+    if (liste) liste.push(g);
+    else je.set(schluessel, [g]);
+  }
+  return [...je.values()]
+    .map((mitglieder) => {
+      const ereignisse = mitglieder.flatMap((m) => m.ereignisse).sort((a, b) => a.created.localeCompare(b.created));
+      return { schluessel: mitglieder[0].besucher, mitglieder, ereignisse, erster: ereignisse[0].created, letzter: ereignisse.at(-1)!.created };
+    })
+    .sort((a, b) => b.letzter.localeCompare(a.letzter));
 }
 
 /** Seitenaufrufe und Besucher je Woche (Montag), für den Hinweis «mehr als üblich». */
@@ -490,7 +574,7 @@ export interface Woche {
 export interface Gesehen {
   id: string;
   schluessel: string;
-  /** Person: letzte Aktivität beim Ansehen; Woche: Seitenaufrufe. */
+  /** Person: Zahlen hinter den Gründen beim Ansehen (hinweisStand, ältere Einträge die letzte Aktivität); Woche: Seitenaufrufe; Tag: falsche Eingaben. */
   stand: string;
   updated: string;
   wer: string;
@@ -503,6 +587,8 @@ export interface PasswortTag {
   falsch: number;
   geraete: number;
   mitRichtig: number;
+  /** Besucher-Hashes mit falscher Eingabe an diesem Tag, mit Komma getrennt. */
+  falschVon: string;
 }
 
 export type Hinweis =
@@ -534,7 +620,7 @@ export function gruende(p: Pick<Person, "fehlversuche" | "freischaltungen" | "ja
       art: "jahre",
       kurz: `Dokumente aus ${anzahlJahre} Lagerjahren`,
       titel: `Geschützte Dokumente aus ${anzahlJahre} verschiedenen Lagerjahren geöffnet`,
-      text: `Familien holen meist nur die Dokumente des aktuellen Lagers. Hier waren es auch Teilnehmerlisten und Zimmerpläne früherer Lager (${jahre}).`,
+      text: `Familien holen meist nur die Dokumente des aktuellen Lagers. Hier waren es geschützte Dokumente aus mehreren Lagerjahren (${jahre}).`,
     },
     p.fehlversuche >= GRENZEN.fehlversuche && {
       art: "passwort",
@@ -570,7 +656,7 @@ export const hinweise = (p: Parameters<typeof gruende>[0]) => gruende(p).map((g)
 
 const MAILDIENST = /mail|appsuite/i;
 /** Was dafür spricht, dass eine Lagerfamilie dahintersteckt (zur Einordnung neben den Gründen). */
-export function dafuer(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dokumente" | "einstieg" | "einstiegHerkunft" | "asn">): string[] {
+export function dafuer(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dokumente" | "einstieg" | "einstiegHerkunft" | "asn"> & Partial<Pick<Person, "einstiegHost">>): string[] {
   const liste: string[] = [];
   if (p.freischaltungen && p.fehlversuche < GRENZEN.fehlversuche)
     liste.push(p.fehlversuche ? `Kannte das Lagerpasswort (dazu ${p.fehlversuche === 1 ? "eine falsche Eingabe" : `${p.fehlversuche} falsche Eingaben`})` : "Kannte das Lagerpasswort, ohne falsche Eingabe");
@@ -578,7 +664,12 @@ export function dafuer(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dok
   const lagerseite = /^\/lager\/\d{4}$/.test(p.einstieg);
   if (p.einstiegHerkunft && p.einstiegHerkunft !== DIREKT && (MAILDIENST.test(p.einstiegHerkunft) || MAIL_NAMEN.has(p.einstiegHerkunft)))
     liste.push(`Kam über einen Link in einer E-Mail (${p.einstiegHerkunft})`);
-  else if (p.einstiegHerkunft === DIREKT && lagerseite) liste.push(`Kam direkt auf «${seitenName(p.einstieg)}» (${p.einstieg}), etwa über den Link aus der Lager-Mail`);
+  else if (p.einstiegHerkunft === DIREKT && lagerseite)
+    liste.push(
+      p.einstiegHost === ALTE_ADRESSE
+        ? `Kam über einen alten Link auf «${seitenName(p.einstieg)}» (${adresse(ALTE_ADRESSE, p.einstieg)}), etwa aus einer früheren Lager-Mail`
+        : `Kam direkt auf «${seitenName(p.einstieg)}» (${p.einstiegHost ? adresse(p.einstiegHost, p.einstieg) : p.einstieg}), etwa über den Link aus der Lager-Mail`
+    );
   else if (p.einstiegHerkunft === DIREKT && p.einstieg && !p.einstieg.startsWith("/")) liste.push("Öffnete direkt ein Dokument, etwa über einen Link aus einer Mail");
   if (HEIMANSCHLUSS.has(p.asn)) liste.push(`Internetanschluss bei ${anbieter(p.asn)}, wie bei Familien üblich`);
   return liste;
@@ -731,7 +822,7 @@ export function passwortText(p: Pick<Person, "freischaltungen" | "fehlversuche" 
 }
 
 const GERAET_NAME: Record<string, string> = { handy: "Handy", tablet: "Tablet", computer: "Computer" };
-/** «Computer · Windows · Edge 158». */
+/** «Computer · Windows · Microsoft Edge 158». */
 export const geraetText = (p: Pick<Person, "geraet" | "system" | "ua">) =>
   [Object.hasOwn(GERAET_NAME, p.geraet) ? GERAET_NAME[p.geraet] : "", p.system, browser(p.ua)].filter(Boolean).join(" · ");
 

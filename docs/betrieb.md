@@ -68,7 +68,7 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 - **Weiterleitung:** `www` → Root
 - **DNS:** Tunnel-Einträge für `fitund.fun`, `www` und `api`. TXT für SPF, DMARC und die Google-Bestätigung. DNSSEC aktiv.
 
-**Cloudflare, Zone `marcstaeuble.ch`:** Weiterleitungsregel «fitundfun.marcstaeuble.ch → fitund.fun» (301, Pfad und Parameter bleiben) und der Tunnel-Eintrag für `fitundfun.marcstaeuble.ch`. **Beides muss bleiben.**
+**Cloudflare, Zone `marcstaeuble.ch`:** Weiterleitungsregel «fitundfun.marcstaeuble.ch → fitund.fun» (301, Pfad und Parameter bleiben, dazu `?alt=1`: daran erkennt die Statistik die alte Adresse, E-18) und der Tunnel-Eintrag für `fitundfun.marcstaeuble.ch`. **Beides muss bleiben.**
 
 **Porkbun:** Nameserver `kirk.ns.cloudflare.com` und `mary.ns.cloudflare.com`, DS-Eintrag für DNSSEC. Bei Porkbun selbst stehen keine DNS-Einträge mehr.
 

@@ -4,6 +4,9 @@ import {
   anbieter,
   anschluss,
   browser,
+  besucheGruppieren,
+  ereignisZeilen,
+  haushalte,
   hinweise,
   hinweisListe,
   hinweisStand,
@@ -423,7 +426,7 @@ test("gruende und dafuer: verständliche Titel; der Fall vom 10.12.2026 mit alle
   };
   const [g] = gruende(vorfall);
   assert.equal(g.titel, "Geschützte Dokumente aus 11 verschiedenen Lagerjahren geöffnet");
-  assert.match(g.text, /früherer Lager \(2015–2020, 2022–2026\)/);
+  assert.match(g.text, /aus mehreren Lagerjahren \(2015–2020, 2022–2026\)/);
   assert.deepEqual(dafuer(vorfall), [
     "Kannte das Lagerpasswort, ohne falsche Eingabe",
     "Kam direkt auf «Lager 2027» (/lager/2027), etwa über den Link aus der Lager-Mail",
@@ -458,7 +461,7 @@ test("Befunde 1, 6, 7, 11, 13, 14: Texte ohne Reihenfolge, Ausland allein, Wiede
   const person = (x: Partial<Parameters<typeof hinweisListe>[0][number]>) =>
     ({ besucher: "a", erster: "2026-12-10 10:00:00.000Z", letzter: "2026-12-10 10:05:00.000Z", ip: "", ort: "", region: "CH-ZH", land: "CH", asn: "3303", ua: "",
        geraet: "handy", system: "iOS", seiten: 3, freischaltungen: 0, fehlversuche: 0, downloads: 0, dokumente: 0, jahre: "", proMinute: 0, alleDownloads: 0,
-       einstieg: "/lager/2027", einstiegHerkunft: "Direkt", ...x });
+       einstieg: "/lager/2027", einstiegHerkunft: "Direkt", einstiegHost: "", einstiegPfad: "", ...x });
   // 1: Die Daten kennen die Reihenfolge nicht.
   assert.equal(gruende(person({ fehlversuche: 3, freischaltungen: 1 }))[0].titel, "Lagerpasswort 3-mal falsch eingegeben, einmal richtig");
   assert.deepEqual(dafuer(person({ fehlversuche: 2, freischaltungen: 1 })).slice(0, 1), ["Kannte das Lagerpasswort (dazu 2 falsche Eingaben)"]);
@@ -475,7 +478,7 @@ test("Befunde 1, 6, 7, 11, 13, 14: Texte ohne Reihenfolge, Ausland allein, Wiede
   assert.equal(hinweisListe([{ ...vorher, jahre: "2015,2016,2017,2018" }], [], gesehen).offen.length, 1, "ein Lagerjahr mehr");
   assert.equal(hinweisListe([{ ...vorher, fehlversuche: 4 }], [], gesehen).offen.length, 1, "neuer Grund");
   // 11: Raten über mehrere Geräte: ab 10 falschen von 3 Geräten an einem Tag.
-  const tag = (falsch: number, geraete: number) => ({ tag: "2026-12-10", richtig: 2, falsch, geraete, mitRichtig: 0 });
+  const tag = (falsch: number, geraete: number) => ({ tag: "2026-12-10", richtig: 2, falsch, geraete, mitRichtig: 0, falschVon: "" });
   assert.equal(ratenHinweise([tag(12, 6)]).length, 1);
   assert.equal(ratenHinweise([tag(9, 6), tag(12, 2)]).length, 0);
   assert.deepEqual(hinweisListe([], [], [], "2026-12-10", [tag(12, 6)]).offen.map((h) => h.schluessel), ["raten-2026-12-10"]);
@@ -483,4 +486,32 @@ test("Befunde 1, 6, 7, 11, 13, 14: Texte ohne Reihenfolge, Ausland allein, Wiede
   assert.equal(herkunftOrt({ ort: "Bern", region: "CH-XX", land: "CH" }), "aus Bern");
   assert.equal(browser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 357.0.0.25.101"), "Instagram-App");
   assert.equal(browser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/343.0.695551749 Mobile/15E148 Safari/604.1"), "Google-App");
+});
+
+test("besucheGruppieren, ereignisZeilen und haushalte: eine Zeile je Ereignis, Gleiches direkt hintereinander zusammen, Pausen, Haushalt über die IP", () => {
+  const e = (besucher: string, zeit: string, typ: "seite" | "download" | "freischaltung" | "fehlversuch", pfad = "", dokument = "") =>
+    ({ besucher, created: `2026-12-10 ${zeit}.000Z`, typ, pfad, sammlung: dokument ? "dokumente_intern" : "", dokument, name: "", jahr: 0, herkunft: "", quelle: "" });
+  const tag = [
+    e("b", "14:00:00", "seite", "/"),
+    e("a", "14:01:00", "seite", "/lager/2027"),
+    e("a", "14:01:30", "seite", "/lagerhaus"),
+    e("a", "14:03:00", "freischaltung"),
+    e("b", "14:05:00", "seite", "/kontakt"),
+    e("a", "14:03:01", "download", "", "x"),
+    e("a", "14:03:01", "download", "", "x"),
+    e("a", "14:03:05", "download", "", "y"),
+    e("a", "14:20:00", "seite", "/lager"),
+    e("c", "14:30:00", "seite", "/"),
+  ];
+  const gruppen = besucheGruppieren(tag);
+  assert.deepEqual(gruppen.map((g) => [g.besucher, g.ereignisse.length, g.erster.slice(11, 16)]), [["b", 2, "14:00"], ["a", 7, "14:01"], ["c", 1, "14:30"]]);
+  assert.deepEqual(
+    ereignisZeilen(gruppen[1].ereignisse).map((z) => (z.art === "pause" ? `Pause ${z.minuten}` : `${z.art} ${z.ereignisse.length}`)),
+    ["seite 1", "seite 1", "freischaltung 1", "download 2", "download 1", "Pause 17", "seite 1"]
+  );
+  assert.deepEqual(ereignisZeilen([]), []);
+  // a und c teilen IP und Kanton (Haushalt), b ist allein; neueste Aktivität zuerst.
+  const info = new Map([["a", { ip: "198.51.100.1", region: "CH-AG" }], ["c", { ip: "198.51.100.1", region: "CH-AG" }], ["b", { ip: "198.51.100.1", region: "CH-ZH" }]]);
+  assert.deepEqual(haushalte(gruppen, info).map((h) => [h.mitglieder.map((m) => m.besucher).join("+"), h.ereignisse.length]), [["a+c", 8], ["b", 2]]);
+  assert.deepEqual(haushalte(gruppen, new Map()).map((h) => h.mitglieder.length), [1, 1, 1], "ohne IP jede Person allein");
 });

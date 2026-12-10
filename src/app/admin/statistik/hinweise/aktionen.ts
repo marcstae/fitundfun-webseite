@@ -13,7 +13,7 @@ async function konto() {
   return istEditor(k) ? { pb, id: k!.id } : null;
 }
 
-/** Hinweis als gesehen markieren, bis zum Stand von jetzt (Person: letzte Aktivität). */
+/** Hinweis als gesehen markieren, bis zum Stand von jetzt (Person: Zahlen hinter den Gründen, siehe hinweisStand). */
 export async function alsGesehen(formData: FormData): Promise<void> {
   const schluessel = String(formData.get("schluessel") ?? "");
   const stand = String(formData.get("stand") ?? "").slice(0, 40);

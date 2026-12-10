@@ -13,7 +13,8 @@ try:
             shutil.copy2(os.path.join(quelle, name), tmp)
     zeilen = []
     db = sqlite3.connect(os.path.join(tmp, "data.db"))
-    namen = [r[0] for r in db.execute("select name from _collections where type != 'view' and name != 'statistik' order by name")]
+    # Statistik und «gesehen» (Migration 41) ändern sich laufend durch Besuche und Cockpit: nicht vergleichen.
+    namen = [r[0] for r in db.execute("select name from _collections where type != 'view' and name not in ('statistik', 'statistik_gesehen') order by name")]
     for n in namen:
         zeilen.append(f"zeilen {n} {db.execute(f'select count(*) from [{n}]').fetchone()[0]}")
     # Dokumente: Anzahl je Lager (Fremdschlüssel lager), soweit vorhanden.
@@ -25,7 +26,7 @@ try:
     # Neu mit Migration 35: Sammlung statistik und Spalte statistik_aufbewahrung. Verglichen wird,
     # was es vorher schon gab.
     for n in namen:
-        if n.startswith("_") or n == "statistik":
+        if n.startswith("_"):
             continue
         # Neu mit Migration 39: created/updated der Dokumente.
         # Neu mit Migration 40: statistik_eindeutig_ab (Datum der Umstellung auf das Saison-Salz).

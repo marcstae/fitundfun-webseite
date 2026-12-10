@@ -56,7 +56,9 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 **Cloudflare, Zone `fitund.fun`.** Gleich eingestellt wie `marcstaeuble.ch`, Ausnahme ist die Länderregel:
 - **SSL:** Full (strict), mindestens TLS 1.2, Always Use HTTPS
 - **Leistung:** Early Hints, Speed Brain
-- **Statistik:** Managed Transform «Add visitor location headers», er liefert den Kanton
+- **Statistik:**
+  - Managed Transform «Add visitor location headers», er liefert Kanton und Ort
+  - Transform Rule «Netz an die Website» (Request Header): setzt `x-client-asn` auf `ip.src.asnum`. Daraus zeigt das Cockpit den Anbieter (E-17).
 - **Schutz:** Bot Fight Mode, AI Labyrinth, Client-side security, Erkennung geleakter Zugangsdaten ohne Rate-Limit-Regel
 - **Firewall-Regeln, in dieser Reihenfolge:**
   1. Ausnahme fürs eigene Monitoring

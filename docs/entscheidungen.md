@@ -61,8 +61,8 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 
   Dabei gelten diese Grenzen:
   - Es gibt keine Cookies und keinen localStorage.
-  - IP-Adressen werden nicht gespeichert.
-  - Als Region wird der Kanton erfasst, keine Stadt.
+  - ~~IP-Adressen werden nicht gespeichert.~~ Seit E-17 schon, bis zum Saisonende.
+  - ~~Als Region wird der Kanton erfasst, keine Stadt.~~ Seit E-17 auch der Ort.
 - **Begründung:** PDF-Links aus Mails laden nie eine Seite mit Tracker. Datensparsamkeit ohne Banner.
 - **Folgen:** Nicht gezählt werden Bots, Link-Vorschauen und alles, solange man im Cockpit angemeldet ist. Dieselbe Person, dasselbe Dokument am selben Tag zählt einmal. Die Region braucht in Cloudflare «Add visitor location headers».
 
@@ -147,3 +147,35 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Entscheid:** `scripts/deploy.sh` behält die neuesten 5 Kopien in `DEPLOY_BACKUP_DIR` (`DEPLOY_BACKUP_BEHALTEN`). Kopien mit einer Datei `BEHALTEN` löscht es nie, etwa den Stand vor einem grossen Umbau.
 - **Begründung:** Jeder Deploy legt etwa 72 MB dazu. Die täglichen Cockpit-Backups decken die Tage ab.
 - **Folgen:** Meilensteine von Hand mit `BEHALTEN` markieren, mit einem Satz zum Grund.
+
+### E-17 Statistik je Person und Hinweise
+- **Datum:** 2026-12-10
+- **Entscheid:** Zu jedem Ereignis speichert die Statistik zusätzlich:
+  - die IP-Adresse
+  - den Ort laut Cloudflare
+  - das Netz (AS-Nummer, angezeigt als Anbieter wie «green.ch»)
+  - die ganze Browserkennung
+
+  Neu zählt auch ein falsches Lagerpasswort als Ereignis («fehlversuch»). Die Übersicht bleibt, wie sie ist. Dazu kommen:
+  - **eine Unterseite «Hinweise».** Sie zeigt Ungewöhnliches mit allem zur Einordnung, also Einstieg, Lagerpasswort, Dokumente und Zusammenhänge. Darunter stehen alle Personen mit Lagerpasswort.
+  - **eine Zeile oben in der Übersicht,** nur solange es neue Hinweise gibt
+  - **«Gesehen»** je Hinweis, mit Konto und Zeit (`statistik_gesehen`). Tut eine Person danach Neues, ist ihr Hinweis wieder neu.
+  - **eine Detailseite je Person** mit Steckbrief, Dokumenten, Zusammenhängen (gleiche IP, dieselben Dokumente innert einer Stunde) und dem vollständigen Verlauf
+  - **ein Klick auf ein Dokument** zeigt, wer es geladen hat
+
+  Einen Hinweis gibt es bei:
+  - geschützten Dokumenten aus mindestens 3 Lagerjahren
+  - mindestens 3 falschen Lagerpasswörtern
+  - mindestens 10 Downloads in einer Minute
+  - Zugriff aus dem Netz eines Rechenzentrums oder aus dem Ausland
+  - einer Woche mit doppelt so vielen Seitenaufrufen wie üblich (Median der 4 Wochen davor) und mindestens 100 mehr
+- **Begründung:**
+  - **Auslöser:** Am 10.12.2026 hat jemand mit gültigem Lagerpasswort die Teilnehmerlisten aller Jahre seit 2015 geladen. Der Einstieg über den Link aus der Lager-Mail zeigte: sehr wahrscheinlich eine Lagerfamilie. Herausfinden liess sich das nur von Hand, aus Cloudflare-Logs und Datenbankabfragen.
+  - **Ton:** Die Hinweise sind sachlich formuliert und ohne Warnfarben. Meist steckt eine Familie dahinter, passiert ist nichts.
+  - **Erlaubnis:** Der Inhaber hat ausdrücklich erlaubt, dafür von E-06 abzuweichen.
+- **Folgen:**
+  - **IP-Adressen** löscht der Server am Saisonende zusammen mit dem Salz (`salzAufraeumen`). Ort, Netz und Browser bleiben für die Statistik.
+  - **Ohne die Cloudflare-Regeln** bleibt das jeweilige Feld leer: Das Netz braucht die Transform Rule «Netz an die Website» (siehe `docs/betrieb.md`), der Ort den Managed Transform «Add visitor location headers».
+  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/lib/statistik.ts`.
+  - **Nachgetragen** wurden die Daten vor dem 10.12.2026 aus den Cloudflare-Logs: IP, Browser und Netz, Ort nur vereinzelt. Das Vorgehen steht im privaten Betriebsdokument.
+  - **Was fehlt:** Anmeldeversuche im Cockpit und von Cloudflare blockierte Anfragen stehen weiter nur in den Logs von PocketBase und Cloudflare.

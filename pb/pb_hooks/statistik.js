@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Hilfen für statistik.pb.js; jeder Handler lädt sie per require (eigener JS-Kontext, wie backup.js).
 
-const FELDER = ["tag", "typ", "pfad", "sammlung", "dokument", "herkunft", "geraet", "system", "land", "region", "besucher"];
+const FELDER = ["tag", "typ", "pfad", "sammlung", "dokument", "herkunft", "geraet", "system", "land", "region", "besucher", "ip", "ua", "ort", "asn"];
 
 /** Schreiben darf nur die Website (Next.js, intern über pb:8090), mit REVALIDATE_SECRET als Schlüssel. */
 function nurWebsite(e) {
@@ -55,6 +55,123 @@ const RANGLISTEN = [
 ];
 
 const MAIL = ["Gmail", "Outlook", "Bluewin", "GMX", "Web.de", "iCloud Mail"].map((n) => `'${n}'`).join(", ");
+
+const PERSON = {
+  besucher: "", erster: "", letzter: "", ip: "", ort: "", region: "", land: "", asn: "", ua: "", geraet: "", system: "",
+  seiten: 0, freischaltungen: 0, fehlversuche: 0, downloads: 0, dokumente: 0, jahre: "", proMinute: 0,
+  einstieg: "", einstiegHerkunft: "",
+};
+
+/**
+ * Personen (Besucher-Hash) mit ihren Zahlen im Zeitraum. Auswahl: ein Besucher, wer ein Dokument geladen hat,
+ * sonst alle mit Lagerpasswort (richtig oder falsch) oder geschütztem Download. Geschützte Downloads zählen
+ * mit Lagerjahren und dem dichtesten Takt (meiste Downloads innerhalb von 60 Sekunden).
+ * IP und Browser sind je Hash fest (der Hash kommt aus beiden); MAX überspringt Einträge von vor E-17 (leer).
+ * Einstieg: erste Seite oder erstes Dokument (direkt aus einer Mail geöffnet) mit der Herkunft.
+ */
+function personen(von, bis, filter) {
+  return abfrage(
+    `WITH auswahl AS (
+       SELECT DISTINCT besucher FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND CASE
+         WHEN {:besucher} != '' THEN besucher = {:besucher}
+         WHEN {:dokument} != '' THEN typ = 'download' AND dokument = {:dokument}
+         ELSE typ IN ('freischaltung', 'fehlversuch') OR sammlung = 'dokumente_intern' END
+     ),
+     s AS (SELECT * FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND besucher IN (SELECT besucher FROM auswahl)),
+     dl AS (
+       SELECT s.besucher, s.dokument, l.jahr,
+              COUNT(*) OVER (PARTITION BY s.besucher ORDER BY CAST(strftime('%s', s.created) AS INTEGER)
+                             RANGE BETWEEN 59 PRECEDING AND CURRENT ROW) AS takt
+       FROM s LEFT JOIN dokumente_intern di ON di.id = s.dokument LEFT JOIN lager l ON l.id = di.lager
+       WHERE s.typ = 'download' AND s.sammlung = 'dokumente_intern'
+     ),
+     d AS (
+       SELECT besucher, COUNT(*) AS downloads, COUNT(DISTINCT dokument) AS dokumente,
+              COALESCE(GROUP_CONCAT(DISTINCT jahr), '') AS jahre, MAX(takt) AS takt
+       FROM dl GROUP BY besucher
+     )
+     SELECT s.besucher, MIN(s.created) AS erster, MAX(s.created) AS letzter,
+            MAX(s.ip) AS ip, MAX(s.ort) AS ort, MAX(s.region) AS region, MAX(s.land) AS land, MAX(s.asn) AS asn,
+            MAX(s.ua) AS ua, MAX(s.geraet) AS geraet, MAX(s.system) AS system,
+            COUNT(CASE WHEN s.typ = 'seite' THEN 1 END) AS seiten,
+            COUNT(CASE WHEN s.typ = 'freischaltung' THEN 1 END) AS freischaltungen,
+            COUNT(CASE WHEN s.typ = 'fehlversuch' THEN 1 END) AS fehlversuche,
+            COALESCE(MAX(d.downloads), 0) AS downloads, COALESCE(MAX(d.dokumente), 0) AS dokumente,
+            COALESCE(MAX(d.jahre), '') AS jahre, COALESCE(MAX(d.takt), 0) AS proMinute,
+            COALESCE((SELECT CASE WHEN e.typ = 'download' THEN COALESCE(od.name, id2.name, 'Gelöschtes Dokument') ELSE e.pfad END
+                      FROM s e LEFT JOIN dokumente od ON e.sammlung = 'dokumente' AND od.id = e.dokument
+                      LEFT JOIN dokumente_intern id2 ON e.sammlung = 'dokumente_intern' AND id2.id = e.dokument
+                      WHERE e.besucher = s.besucher AND e.typ IN ('seite', 'download') ORDER BY e.created LIMIT 1), '') AS einstieg,
+            COALESCE((SELECT e.herkunft FROM s e WHERE e.besucher = s.besucher AND e.typ IN ('seite', 'download')
+                      ORDER BY e.created LIMIT 1), '') AS einstiegHerkunft
+     FROM s LEFT JOIN d ON d.besucher = s.besucher
+     GROUP BY s.besucher ORDER BY letzter DESC LIMIT 500`,
+    PERSON,
+    { von: von, bis: bis, besucher: filter.besucher || "", dokument: filter.dokument || "" }
+  );
+}
+
+/**
+ * Alles zu einem Besucher: Zahlen, jedes Ereignis (neueste 2000), andere Besucher mit derselben IP und wer innert
+ * einer Stunde dieselben geschützten Dokumente geladen hat (etwa ein weitergeleiteter Link).
+ */
+function besucher(id) {
+  const person = personen("2000-01-01", "9999-12-31", { besucher: id })[0];
+  if (!person) return null;
+  // Die neuesten 2000, aufsteigend sortiert in SQL: reverse() auf dem Ergebnis (Go-Array) vertauscht falsch.
+  const ereignisse = abfrage(
+    `SELECT * FROM (
+       SELECT s.created, s.typ, s.pfad, s.sammlung, s.dokument, COALESCE(d.name, di.name, '') AS name,
+              COALESCE(l.jahr, 0) AS jahr, s.herkunft, s.quelle
+       FROM statistik s
+       LEFT JOIN dokumente d ON s.sammlung = 'dokumente' AND d.id = s.dokument
+       LEFT JOIN dokumente_intern di ON s.sammlung = 'dokumente_intern' AND di.id = s.dokument
+       LEFT JOIN lager l ON l.id = COALESCE(d.lager, di.lager)
+       WHERE s.besucher = {:id} ORDER BY s.created DESC LIMIT 2000
+     ) ORDER BY created`,
+    { created: "", typ: "", pfad: "", sammlung: "", dokument: "", name: "", jahr: 0, herkunft: "", quelle: "" },
+    { id: id }
+  );
+  const gleicheIp = person.ip
+    ? abfrage(
+        `SELECT besucher, MIN(created) AS erster, MAX(created) AS letzter, COUNT(*) AS anzahl,
+                MAX(ua) AS ua, MAX(geraet) AS geraet, MAX(system) AS system
+         FROM statistik WHERE ip = {:ip} AND besucher != {:id} GROUP BY besucher ORDER BY letzter DESC LIMIT 20`,
+        { besucher: "", erster: "", letzter: "", anzahl: 0, ua: "", geraet: "", system: "" },
+        { ip: person.ip, id: id }
+      )
+    : [];
+  const zeitnah = abfrage(
+    `SELECT s2.besucher, COUNT(DISTINCT s2.dokument) AS dokumente, MIN(s2.created) AS erster, MAX(s2.created) AS letzter,
+            MAX(s2.ort) AS ort, MAX(s2.region) AS region, MAX(s2.land) AS land, MAX(s2.asn) AS asn,
+            MAX(s2.ua) AS ua, MAX(s2.geraet) AS geraet, MAX(s2.system) AS system
+     FROM statistik s1 JOIN statistik s2 ON s2.typ = 'download' AND s2.dokument = s1.dokument AND s2.besucher != s1.besucher
+       AND ABS(CAST(strftime('%s', s2.created) AS INTEGER) - CAST(strftime('%s', s1.created) AS INTEGER)) <= 3600
+     WHERE s1.besucher = {:id} AND s1.typ = 'download' AND s1.sammlung = 'dokumente_intern'
+     GROUP BY s2.besucher ORDER BY dokumente DESC, erster LIMIT 20`,
+    { besucher: "", dokumente: 0, erster: "", letzter: "", ort: "", region: "", land: "", asn: "", ua: "", geraet: "", system: "" },
+    { id: id }
+  );
+  return { person: person, ereignisse: ereignisse, gleicheIp: gleicheIp, zeitnah: zeitnah };
+}
+
+/**
+ * Grundlage der Hinweise (src/lib/statistik.ts, hinweisListe): alle Personen mit Lagerpasswort oder geschütztem
+ * Download, Seitenaufrufe je Woche; mit «dokument» dazu, wer dieses Dokument geladen hat.
+ */
+function hinweisDaten(dokument) {
+  return {
+    personen: personen("2000-01-01", "9999-12-31", {}),
+    wochen: abfrage(
+      `SELECT date(tag, 'weekday 0', '-6 days') AS montag, COUNT(CASE WHEN typ = 'seite' THEN 1 END) AS seitenaufrufe,
+              COUNT(DISTINCT besucher) AS besucher
+       FROM statistik GROUP BY montag ORDER BY montag`,
+      { montag: "", seitenaufrufe: 0, besucher: 0 },
+      {}
+    ),
+    dokument: dokument ? personen("2000-01-01", "9999-12-31", { dokument: dokument }) : null,
+  };
+}
 
 /** Alle Zahlen des Cockpits vom Tag «von» bis «bis» (YYYY-MM-DD, Schweizer Zeit). */
 function auswerten(von, bis) {
@@ -191,12 +308,17 @@ function aufraeumen() {
   console.log(`fitundfun: Statistik vor ${tag} gelöscht:`, geloescht.rowsAffected());
 }
 
-/** Salz vergangener Saisons löschen (immer, unabhängig von der Aufbewahrung): danach keine Zuordnung mehr. */
+/**
+ * Salz und IP-Adressen vergangener Saisons löschen (immer, unabhängig von der Aufbewahrung): danach keine
+ * Zuordnung mehr zu einer Person. Ort, Netz und Browser bleiben für die Statistik.
+ */
 function salzAufraeumen() {
   const heute = new Date();
   const laufende = heute.getUTCMonth() >= 9 ? heute.getUTCFullYear() : heute.getUTCFullYear() - 1;
   const geloescht = $app.db().newQuery("DELETE FROM statistik_salz WHERE saison < {:saison}").bind({ saison: laufende }).execute();
   if (geloescht.rowsAffected()) console.log(`fitundfun: Salz vor Saison ${laufende} gelöscht`);
+  const ips = $app.db().newQuery("UPDATE statistik SET ip = '' WHERE ip != '' AND tag < {:tag}").bind({ tag: `${laufende}-10-01` }).execute();
+  if (ips.rowsAffected()) console.log(`fitundfun: IP-Adressen vor Saison ${laufende} gelöscht:`, ips.rowsAffected());
 }
 
-module.exports = { nurWebsite, speichern, auswerten, aufraeumen, salz, salzAufraeumen };
+module.exports = { nurWebsite, speichern, auswerten, besucher, hinweisDaten, aufraeumen, salz, salzAufraeumen };

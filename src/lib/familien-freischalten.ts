@@ -11,6 +11,7 @@ import {
   recordUnlockFailure,
   releaseUnlockAttempt,
   unlockAttemptAllowed,
+  unlockIpBlocked,
 } from "@/lib/family-access";
 import { erfassen } from "@/lib/statistik";
 
@@ -21,7 +22,12 @@ import { erfassen } from "@/lib/statistik";
 export async function unlockFamilyAccess(_state: UnlockState, formData: FormData): Promise<UnlockState> {
   const headerStore = await headers();
   const ip = clientIp(headerStore);
-  if (!unlockAttemptAllowed(ip)) return { fehler: "blockiert" };
+  if (!unlockAttemptAllowed(ip)) {
+    // Nach dem eigenen Limit der IP zählen weitere Versuche als falsch (Statistik), sonst sähe man nur 10. Sperrt nur
+    // das globale Limit, kann es eine Familie mit richtigem Passwort sein: nicht zählen.
+    if (unlockIpBlocked(ip)) after(() => erfassen(headerStore, { typ: "fehlversuch" }));
+    return { fehler: "blockiert" };
+  }
   // Den Versuch vor der asynchronen Prüfung zählen: Sonst kämen gleichzeitige Anfragen alle durch,
   // bevor der erste Fehlversuch gezählt ist. Freigegeben wird er auf jedem Weg ausser «falsch».
   recordUnlockFailure(ip);

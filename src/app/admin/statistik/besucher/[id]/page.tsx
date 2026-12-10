@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Download, Eye, Info, KeyRound, Lock, ShieldX } from "lucide-react";
+import { ArrowLeft, Clock, Compass, Download, Eye, Files, KeyRound, Link2, Lock, LogIn, MapPin, Monitor, Network, ShieldX, Wifi, type LucideIcon } from "lucide-react";
+import { Beleg, BesuchVerlauf, Einordnung, GeraetIcon, JahreStreifen, Kennzahl, StufePill } from "@/components/admin/statistik-hinweise";
 import { pbRequest } from "@/lib/pb";
 import {
   anbieter,
+  browser,
+  dafuer,
   DIREKT,
-  geraetText,
-  hinweise,
-  jahreText,
+  einschaetzung,
+  geraetName,
+  gruende,
   ortText,
   passwortText,
   pbZeit,
+  personTitel,
   seitenName,
   zeitspanne,
   zuerichTag,
@@ -20,15 +24,17 @@ import {
 } from "@/lib/statistik";
 import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Besucher" };
+export const metadata = { title: "Person" };
 
 const LAND = new Intl.DisplayNames(["de-CH"], { type: "region" });
 const TAG = new Intl.DateTimeFormat("de-CH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Zurich" });
 const UHR = new Intl.DateTimeFormat("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Zurich" });
+/** So viele Ereignisse liefert die Detail-Abfrage höchstens (statistik.js, besucher). */
+const VERLAUF_MAX = 2000;
 /** Ab dieser Lücke im Verlauf steht die Pause dazwischen. */
 const PAUSE_MIN = 10;
 
-/** Alles zu einer Person (Besucher-Hash) aus der Statistik: Steckbrief, Dokumente, Zusammenhänge, Verlauf. */
+/** Alles zu einer Person (Besucher-Hash): Einschätzung, Belege, Gerät und Anschluss, Dokumente, Zusammenhänge, Verlauf. */
 export default async function BesucherPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{16}$/.test(id)) notFound();
@@ -42,6 +48,9 @@ export default async function BesucherPage({ params }: { params: Promise<{ id: s
     if ((e as { status?: number })?.status === 404) notFound();
     console.error("fitundfun: Besucher nicht lesbar", e);
   }
+  const lager = await pb.collection("lager").getFullList<{ jahr: number }>({ fields: "jahr", sort: "jahr" }).catch(() => [] as { jahr: number }[]);
+  // Nur Jahre mit einem Lager in der Datenbank, keine Lücken auffüllen.
+  const jahreAlle = [...new Set(lager.map((l) => l.jahr))];
 
   return (
     <div>
@@ -49,7 +58,7 @@ export default async function BesucherPage({ params }: { params: Promise<{ id: s
         <ArrowLeft className="size-4" aria-hidden /> Hinweise
       </Link>
       {daten ? (
-        <Inhalt daten={daten} />
+        <Inhalt daten={daten} jahreAlle={jahreAlle} />
       ) : (
         <p role="alert" className="mt-8 rounded-[1.5rem] border border-ink/10 bg-white p-5 text-sm font-semibold text-ink">
           Die Statistik ist gerade nicht erreichbar. Bitte später nochmals versuchen.
@@ -59,14 +68,16 @@ export default async function BesucherPage({ params }: { params: Promise<{ id: s
   );
 }
 
-function Inhalt({ daten: { person: p, ereignisse, gleicheIp, zeitnah } }: { daten: BesucherDetail }) {
-  const h = hinweise(p);
+const NICHT_ERFASST = "nicht erfasst";
+
+function Inhalt({ daten: { person: p, ereignisse, gleicheIp, zeitnah }, jahreAlle }: { daten: BesucherDetail; jahreAlle: number[] }) {
+  const g = gruende(p);
   const downloads = ereignisse.filter((e) => e.typ === "download");
   // Einstieg: erste Seite (mit Pfad, wie im Link aus einer Mail) oder erstes direkt geöffnetes Dokument.
   const erstes = ereignisse.find((e) => e.typ === "seite" || e.typ === "download");
-  const einstieg = !erstes ? "–" : erstes.typ === "seite" ? `${seitenName(erstes.pfad)} (${erstes.pfad})` : erstes.name || "Gelöschtes Dokument";
+  const einstieg = !erstes ? NICHT_ERFASST : erstes.typ === "seite" ? `${seitenName(erstes.pfad)} (${erstes.pfad})` : erstes.name || "Gelöschtes Dokument";
   const woher = erstes?.herkunft === DIREKT ? "direkt, etwa Link aus einer Mail-App" : erstes?.herkunft ? `über ${erstes.herkunft}` : "";
-  const herkuenfte = [...new Set(ereignisse.map((e) => e.herkunft).filter((x) => x && x !== erstes?.herkunft))];
+  const lueckenhaft = !p.ip || !p.ua || !p.asn;
 
   // Dokumente: je Dokument wie oft und wann, nach Lagerjahr (neueste zuerst).
   const proDokument = new Map<string, { spur: Spur; zeiten: string[] }>();
@@ -75,7 +86,6 @@ function Inhalt({ daten: { person: p, ereignisse, gleicheIp, zeitnah } }: { date
     eintrag.zeiten.push(d.created);
     proDokument.set(d.dokument, eintrag);
   }
-  const dokumente = [...proDokument.values()].sort((a, b) => b.spur.jahr - a.spur.jahr || a.spur.name.localeCompare(b.spur.name, "de-CH"));
 
   // Verlauf nach Schweizer Tag, neueste Tage zuerst, innerhalb des Tages der Reihe nach.
   const tage = new Map<string, Spur[]>();
@@ -83,115 +93,130 @@ function Inhalt({ daten: { person: p, ereignisse, gleicheIp, zeitnah } }: { date
     const tag = zuerichTag(pbZeit(e.created));
     tage.set(tag, [...(tage.get(tag) ?? []), e]);
   }
+  const verwandt = [
+    ...zeitnah.map((z) => ({ id: z.besucher, wer: personTitel(z), was: `hat innert einer Stunde ${z.dokumente === 1 ? "dasselbe Dokument" : `${z.dokumente} derselben Dokumente`} geladen`, wann: zeitspanne(z.erster, z.letzter) })),
+    ...gleicheIp.map((z) => ({ id: z.besucher, wer: `${geraetName(z)} mit derselben IP-Adresse`, was: `${z.anzahl} ${z.anzahl === 1 ? "Ereignis" : "Ereignisse"}, anderes Gerät oder anderer Browser`, wann: zeitspanne(z.erster, z.letzter) })),
+  ];
 
   return (
     <>
-      <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em] text-accent">Besucher</p>
-      <h1 className="camp-display mt-2 text-4xl text-ink sm:text-5xl">{ortText(p) || "Ort unbekannt"}</h1>
-      <p className="mt-2 text-sm font-semibold text-muted">
-        {[p.asn ? anbieter(p.asn) : "", geraetText(p), zeitspanne(p.erster, p.letzter)].filter(Boolean).join(" · ")}
-      </p>
-      {h.length ? (
-        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Hinweise">
-          {h.map((t) => (
-            <li key={t} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-bold text-ink ring-1 ring-ink/10">
-              <Info className="size-3.5 text-accent" aria-hidden /> {t}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <div className="mt-6 flex items-start gap-4">
+        <GeraetIcon geraet={p.geraet} />
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Person</p>
+          <h1 className="camp-display mt-1 text-3xl text-ink sm:text-4xl">{personTitel(p)}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <StufePill stufe={einschaetzung(p)} />
+            <span className="text-sm text-muted">{zeitspanne(p.erster, p.letzter)}</span>
+          </div>
+        </div>
+      </div>
 
-      <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Zahl titel="Seitenaufrufe" wert={ereignisse.filter((e) => e.typ === "seite").length} />
-        <Zahl titel="Downloads" wert={downloads.length} />
-        <Zahl titel="Dokumente" wert={proDokument.size} />
-        <Zahl titel="Lagerjahre" wert={new Set(downloads.map((d) => d.jahr).filter(Boolean)).size} />
-        <Zahl titel="Falsches Passwort" wert={p.fehlversuche} />
+      <div className="mt-6">
+        <Einordnung gruende={g} dafuer={dafuer(p)} />
+      </div>
+
+      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {/* Aus der Datenbank, nicht aus dem Verlauf: Der zeigt höchstens die neuesten 2000 Ereignisse. */}
+        <Kennzahl icon={Eye} titel="Seiten angeschaut" wert={p.seiten} kachel="bg-slate-100 text-slate-700" />
+        <Kennzahl icon={Download} titel="Downloads" wert={p.alleDownloads} unter="je Dokument und Tag" kachel="bg-blue-100 text-blue-800" />
+        <Kennzahl icon={Lock} titel="Geschützte Dokumente" wert={p.dokumente} kachel="bg-blue-100 text-blue-800" />
+        <Kennzahl icon={Files} titel="Aus Lagerjahren" wert={p.jahre ? new Set(p.jahre.split(",")).size : 0} kachel="bg-amber-100 text-amber-800" />
+        <Kennzahl icon={KeyRound} titel="Falsche Passwörter" wert={p.fehlversuche} kachel="bg-orange-100 text-orange-800" />
       </dl>
 
-      <Kasten titel="Steckbrief">
-        <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Angabe titel="IP-Adresse" mono>{p.ip || "–"}</Angabe>
-          <Angabe titel="Netz">{p.asn ? `${anbieter(p.asn)}${anbieter(p.asn).startsWith("AS") ? "" : ` (AS${p.asn})`}` : "–"}</Angabe>
-          <Angabe titel="Ort">{[ortText(p), p.region.startsWith("CH-") ? LAND.of("CH") : ""].filter(Boolean).join(", ") || "–"}</Angabe>
-          <Angabe titel="Gerät">{geraetText(p) || "–"}</Angabe>
-          <Angabe titel="Erster Besuch">{zeitspanne(p.erster, p.erster)}</Angabe>
-          <Angabe titel="Letzter Besuch">{zeitspanne(p.letzter, p.letzter)}</Angabe>
-          <Angabe titel="Einstieg">
-            {einstieg}
-            {woher ? `, ${woher}` : ""}
-            {herkuenfte.length ? ` (später auch ${herkuenfte.join(", ")})` : ""}
-          </Angabe>
-          <Angabe titel="Lagerpasswort">{passwortText(p)}</Angabe>
-          <Angabe titel="Lagerjahre">{jahreText(p.jahre) || "–"}</Angabe>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <Angabe titel="Browserkennung" mono klein>{p.ua || "–"}</Angabe>
-          </div>
-        </dl>
+      <Kasten titel="Auf einen Blick">
+        <div className="space-y-6">
+          {p.jahre && jahreAlle.length ? (
+            <Beleg titel="Aus welchen Lagern geschützte Dokumente geöffnet wurden">
+              <JahreStreifen alle={jahreAlle} geoeffnet={p.jahre.split(",").map(Number)} />
+            </Beleg>
+          ) : null}
+          <Beleg titel="Ablauf des Besuchs">
+            <BesuchVerlauf ereignisse={ereignisse} />
+          </Beleg>
+        </div>
       </Kasten>
 
-      <Kasten titel="Dokumente">
-        {dokumente.length ? (
+      <Kasten titel="Gerät und Anschluss">
+        <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Angabe icon={Monitor} titel="Gerät">{geraetName(p)}</Angabe>
+          <Angabe icon={Compass} titel="Browser">{browser(p.ua) || NICHT_ERFASST}</Angabe>
+          <Angabe icon={MapPin} titel="Ort">{[ortText(p), p.region.startsWith("CH-") ? LAND.of("CH") : ""].filter(Boolean).join(", ") || NICHT_ERFASST}</Angabe>
+          <Angabe icon={Wifi} titel="Internetanbieter">{p.asn ? `${anbieter(p.asn)}${anbieter(p.asn).startsWith("AS") ? "" : ` (AS${p.asn})`}` : NICHT_ERFASST}</Angabe>
+          <Angabe icon={Network} titel="IP-Adresse" mono={!!p.ip}>{p.ip || NICHT_ERFASST}</Angabe>
+          <Angabe icon={LogIn} titel="Einstieg">{woher ? `${einstieg}, ${woher}` : einstieg}</Angabe>
+          <Angabe icon={KeyRound} titel="Lagerpasswort">{passwortText(p)}</Angabe>
+          <Angabe icon={Clock} titel="Erster Besuch">{zeitspanne(p.erster, p.erster)}</Angabe>
+          <Angabe icon={Clock} titel="Letzter Besuch">{zeitspanne(p.letzter, p.letzter)}</Angabe>
+        </dl>
+        {lueckenhaft ? (
+          <p className="mt-5 rounded-xl bg-ink/[0.03] px-4 py-3 text-sm text-muted">
+            «Nicht erfasst»: Vor dem 10. Dezember 2026 speicherte die Statistik das nicht. Nachgetragen wurde es aus den Cloudflare-Protokollen, wo sich ein passender Eintrag fand, bei diesem Besuch nicht.
+          </p>
+        ) : null}
+        <details className="mt-5 text-sm">
+          <summary className="cursor-pointer py-1 font-bold text-ink">Technische Angaben</summary>
+          <dl className="mt-2 grid gap-3 text-xs">
+            <div>
+              <dt className="font-bold uppercase tracking-wide text-muted">Browserkennung</dt>
+              <dd className="mt-0.5 break-words font-mono text-ink">{p.ua || NICHT_ERFASST}</dd>
+            </div>
+            <div>
+              <dt className="font-bold uppercase tracking-wide text-muted">Kennung in der Statistik</dt>
+              <dd className="mt-0.5 font-mono text-ink">{p.besucher}</dd>
+            </div>
+          </dl>
+        </details>
+      </Kasten>
+
+      <Kasten titel="Heruntergeladene Dokumente">
+        {proDokument.size ? (
           <ul className="divide-y divide-ink/5">
-            {dokumente.map(({ spur, zeiten }) => (
-              <li key={spur.dokument} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
-                <span className="min-w-0 break-words">
-                  <span className="font-semibold text-ink">{spur.name || "Gelöschtes Dokument"}</span>{" "}
-                  <span className="inline-flex items-center gap-1 text-xs text-muted">
-                    {spur.jahr ? `Lager ${spur.jahr}` : ""}
-                    {spur.sammlung === "dokumente_intern" ? (
-                      <>
-                        {spur.jahr ? " · " : ""}
-                        <Lock className="size-3" aria-hidden /> geschützt
-                      </>
-                    ) : null}
+            {[...proDokument.values()]
+              .sort((x, y) => y.spur.jahr - x.spur.jahr || x.spur.name.localeCompare(y.spur.name, "de-CH"))
+              .map(({ spur, zeiten }) => (
+                <li key={spur.dokument} className="grid grid-cols-[5.5rem_1fr] items-baseline gap-x-3 gap-y-1 py-2 sm:grid-cols-[5.5rem_1fr_auto]">
+                  <span className="inline-flex w-fit rounded-full bg-ink/5 px-2.5 py-0.5 text-xs font-bold text-ink">{spur.jahr ? `Lager ${spur.jahr}` : "ohne Lager"}</span>
+                  <span className="inline-flex min-w-0 items-center gap-2 break-words">
+                    {spur.sammlung === "dokumente_intern" ? <Lock className="size-3.5 shrink-0 text-accent" aria-label="geschützt" /> : <Download className="size-3.5 shrink-0 text-muted" aria-label="öffentlich" />}
+                    <span className="font-semibold text-ink">{spur.name || "Gelöschtes Dokument"}</span>
                   </span>
-                </span>
-                <span className="text-xs text-muted tabular-nums">
-                  <strong className="text-sm text-ink">{zeiten.length}×</strong> {zeiten.map((z) => UHR.format(pbZeit(z)).slice(0, 5)).join(", ")}
-                </span>
-              </li>
-            ))}
+                  <span className="col-start-2 text-xs text-muted tabular-nums sm:col-start-auto">
+                    <strong className="text-sm text-ink">{zeiten.length}×</strong> {zeiten.map((z) => UHR.format(pbZeit(z)).slice(0, 5)).join(", ")}
+                  </span>
+                </li>
+              ))}
           </ul>
         ) : (
           <p className="text-sm text-muted">Keine Downloads.</p>
         )}
       </Kasten>
 
-      <Kasten titel="Zusammenhänge">
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <h3 className="text-sm font-bold text-ink">Dieselben Dokumente innert einer Stunde</h3>
-            {zeitnah.length ? (
-              <ul className="mt-2 divide-y divide-ink/5">
-                {zeitnah.map((z) => (
-                  <Verweis key={z.besucher} id={z.besucher} titel={[ortText(z) || "Ort unbekannt", anbieter(z.asn)].filter(Boolean).join(" · ")}>
-                    {z.dokumente} {z.dokumente === 1 ? "Dokument" : "Dokumente"} · {geraetText(z)} · {zeitspanne(z.erster, z.letzter)}
-                  </Verweis>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-muted">Niemand.</p>
-            )}
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-ink">Gleiche IP-Adresse</h3>
-            {gleicheIp.length ? (
-              <ul className="mt-2 divide-y divide-ink/5">
-                {gleicheIp.map((g) => (
-                  <Verweis key={g.besucher} id={g.besucher} titel={geraetText(g) || "Unbekanntes Gerät"}>
-                    {g.anzahl} {g.anzahl === 1 ? "Ereignis" : "Ereignisse"} · {zeitspanne(g.erster, g.letzter)}
-                  </Verweis>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-muted">Kein anderes Gerät.</p>
-            )}
-          </div>
-        </div>
+      <Kasten titel="Passende andere Besuche">
+        {verwandt.length ? (
+          <ul className="divide-y divide-ink/5">
+            {verwandt.map((v) => (
+              <li key={v.id}>
+                <Link href={`/admin/statistik/besucher/${v.id}`} className="-mx-3 flex items-start gap-3 rounded-xl px-3 py-3 hover:bg-ink/[0.03]">
+                  <Link2 className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="font-semibold text-ink underline decoration-ink/20 underline-offset-4">{v.wer}</span>
+                    <span className="block text-sm text-muted">
+                      {v.was} · {v.wann}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">Niemand hat zur gleichen Zeit dieselben Dokumente geladen, und kein anderes Gerät nutzte dieselbe IP-Adresse.</p>
+        )}
       </Kasten>
 
-      <Kasten titel="Verlauf">
+      <Kasten titel="Schritt für Schritt">
+        {ereignisse.length >= VERLAUF_MAX ? <p className="mb-4 rounded-xl bg-ink/[0.03] px-4 py-3 text-sm text-muted">Der Verlauf zeigt die neuesten {VERLAUF_MAX} Ereignisse.</p> : null}
         <div className="space-y-6">
           {[...tage.entries()].reverse().map(([tag, liste]) => (
             <section key={tag}>
@@ -211,64 +236,44 @@ function Inhalt({ daten: { person: p, ereignisse, gleicheIp, zeitnah } }: { date
           ))}
         </div>
       </Kasten>
-
     </>
   );
 }
 
 function Zeile({ e }: { e: Spur }) {
   const art = {
-    seite: { icon: Eye, text: seitenName(e.pfad), farbe: "text-muted" },
-    download: { icon: Download, text: e.name || "Gelöschtes Dokument", farbe: "text-accent" },
-    freischaltung: { icon: KeyRound, text: "Lagerpasswort richtig", farbe: "text-emerald-700" },
-    fehlversuch: { icon: ShieldX, text: "Lagerpasswort falsch", farbe: "text-amber-700" },
+    seite: { icon: Eye, text: seitenName(e.pfad), farbe: "bg-slate-100 text-slate-600" },
+    download: { icon: e.sammlung === "dokumente_intern" ? Lock : Download, text: e.name || "Gelöschtes Dokument", farbe: "bg-blue-100 text-blue-700" },
+    freischaltung: { icon: KeyRound, text: "Lagerpasswort richtig", farbe: "bg-emerald-100 text-emerald-700" },
+    fehlversuch: { icon: ShieldX, text: "Lagerpasswort falsch", farbe: "bg-amber-100 text-amber-800" },
   }[e.typ];
   const Icon = art.icon;
   return (
-    <p className="-ml-[9px] flex items-start gap-3 py-1 text-sm">
-      <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-white">
-        <Icon className={cn("size-4", art.farbe)} aria-hidden />
+    <p className="-ml-[11px] flex items-start gap-3 py-1 text-sm">
+      <span className={cn("grid size-5 shrink-0 place-items-center rounded-full ring-2 ring-white", art.farbe)}>
+        <Icon className="size-3" aria-hidden />
       </span>
       <span className="w-[4.5rem] shrink-0 font-mono text-xs leading-5 text-muted tabular-nums">{UHR.format(pbZeit(e.created))}</span>
       <span className="min-w-0 break-words text-ink">
         <span className={cn(e.typ !== "seite" && "font-semibold")}>{art.text}</span>
-        {e.typ === "download" ? (
-          <span className="ml-1.5 inline-flex items-center gap-1 text-xs text-muted">
-            {e.jahr ? `Lager ${e.jahr}` : ""}
-            {e.sammlung === "dokumente_intern" ? <Lock className="size-3" aria-label="geschützt" /> : null}
-          </span>
-        ) : null}
+        {e.typ === "download" && e.jahr ? <span className="ml-1.5 text-xs text-muted">Lager {e.jahr}</span> : null}
         {e.herkunft ? <span className="ml-1.5 rounded-md bg-ink/5 px-1.5 py-0.5 text-xs font-semibold text-muted">{e.herkunft}</span> : null}
       </span>
     </p>
   );
 }
 
-function Zahl({ titel, wert }: { titel: string; wert: number }) {
+function Angabe({ icon: Icon, titel, children, mono }: { icon: LucideIcon; titel: string; children: string; mono?: boolean }) {
+  const fehlt = children === NICHT_ERFASST;
   return (
-    <div className="rounded-[1.25rem] border border-ink/10 bg-white p-4">
-      <dt className="text-sm font-semibold text-muted">{titel}</dt>
-      <dd className="mt-1 text-3xl font-bold text-ink">{wert}</dd>
-    </div>
-  );
-}
-
-function Verweis({ id, titel, children }: { id: string; titel: string; children: React.ReactNode }) {
-  return (
-    <li>
-      <Link href={`/admin/statistik/besucher/${id}`} className="-mx-3 block rounded-xl px-3 py-2.5 hover:bg-ink/[0.03]">
-        <span className="font-semibold text-ink underline decoration-ink/20 underline-offset-4">{titel}</span>
-        <span className="block text-xs text-muted">{children}</span>
-      </Link>
-    </li>
-  );
-}
-
-function Angabe({ titel, children, mono, klein }: { titel: string; children: React.ReactNode; mono?: boolean; klein?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-bold uppercase tracking-wide text-muted">{titel}</dt>
-      <dd className={cn("mt-1 break-words font-semibold text-ink", mono && "font-mono", klein ? "text-xs font-normal" : "text-sm")}>{children}</dd>
+    <div className="flex min-w-0 gap-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink/5 text-ink" aria-hidden>
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-xs font-bold uppercase tracking-wide text-muted">{titel}</dt>
+        <dd className={cn("mt-0.5 break-words text-sm font-semibold", fehlt ? "font-normal italic text-muted" : "text-ink", mono && "font-mono")}>{children}</dd>
+      </div>
     </div>
   );
 }

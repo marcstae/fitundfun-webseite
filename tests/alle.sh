@@ -29,5 +29,6 @@ echo "== Backup (Zugriff, Inhalt, Wiederherstellung, Upload, Zeitplan)"; node te
 echo "== PocketBase-Log nach dem Backup-Test"; if grep -iE "error|exception|panic" $S/pb.log | grep -vi "Wiederherstellung von hochgeladen_" ; then fehler=1; else echo "sauber"; fi
 echo "== Saisons (Knöpfe, Zahlen, Herkunft, Regionen, Aufbewahrung, Löschen)"; node tests/saisons.mjs > $S/saison-test.out; r=$?; echo "$(grep -c '^✔' $S/saison-test.out) ok"; grep -E '^✘|BESTANDEN' $S/saison-test.out; [ $r = 0 ] || fehler=1
 echo "== Grafiken (Kennzahlen, 48 Stunden, Langzeit, Saisonkurven, Heatmap, Geräte, Dokumente)"; node tests/grafiken.mjs > $S/grafik-test.out; r=$?; echo "$(grep -c '^✔' $S/grafik-test.out) ok"; grep -E '^✘|BESTANDEN' $S/grafik-test.out; [ $r = 0 ] || fehler=1
+echo "== Hinweise (Safari, beliebte Dokumente, Mobilfunk-IP, Raten, Sperre, Ausland, Darstellung)"; node tests/hinweise.mjs > $S/hinweise-test.out; r=$?; echo "$(grep -c '^✔' $S/hinweise-test.out) ok"; grep -E '^✘|BESTANDEN' $S/hinweise-test.out; [ $r = 0 ] || fehler=1
 echo "== Ergebnis: $([ $fehler = 0 ] && echo ALLES GRÜN || echo FEHLER)"
 exit $fehler

@@ -184,21 +184,27 @@ const ANBIETER: Record<string, string> = {
   "14061": "DigitalOcean", "31898": "Oracle", "63949": "Linode", "20473": "Vultr", "29222": "Infomaniak", "51852": "Private Layer",
 };
 const RECHENZENTRUM = new Set(["24940", "16276", "16509", "14618", "15169", "8075", "14061", "31898", "63949", "20473", "29222", "51852"]);
+/** Internetanschlüsse für zu Hause in der Schweiz (für «spricht für eine Lagerfamilie»). */
+const HEIMANSCHLUSS = new Set(["3303", "6730", "6830", "15796", "1836", "13030", "15600", "8758", "12350"]);
 export const anbieter = (asn: string) => (!asn ? "" : Object.hasOwn(ANBIETER, asn) ? ANBIETER[asn] : `AS${asn}`);
 
 const BROWSER: [RegExp, string][] = [
-  [/Edg(?:A|iOS)?\/(\d+)/, "Edge"],
+  // In-App-Browser zuerst (ihre Kennung enthält oft auch Safari oder Chrome); Version der App ist hier ohne Nutzen.
+  [/Instagram/, "Instagram-App"],
+  [/FBAN|FBAV|FB_IAB/, "Facebook-App"],
+  [/ GSA\//, "Google-App"],
+  [/Edg(?:A|iOS)?\/(\d+)/, "Microsoft Edge"],
   [/OPR\/(\d+)/, "Opera"],
   [/SamsungBrowser\/(\d+)/, "Samsung Internet"],
   [/(?:Firefox|FxiOS)\/(\d+)/, "Firefox"],
-  [/(?:CriOS|Chrome)\/(\d+)/, "Chrome"],
+  [/(?:CriOS|Chrome)\/(\d+)/, "Google Chrome"],
   [/Version\/(\d+)[.\d]* (?:Mobile\/\S+ )?Safari/, "Safari"],
 ];
-/** «Edge 158» aus der Browserkennung; leer, wenn unbekannt. */
+/** «Microsoft Edge 158» aus der Browserkennung; leer, wenn unbekannt. */
 export function browser(ua: string): string {
   for (const [muster, name] of BROWSER) {
     const treffer = muster.exec(ua);
-    if (treffer) return `${name} ${treffer[1]}`;
+    if (treffer) return treffer[1] ? `${name} ${treffer[1]}` : name;
   }
   return "";
 }
@@ -442,8 +448,10 @@ export interface Person {
   dokumente: number;
   /** Lagerjahre der geschützten Downloads, mit Komma getrennt. */
   jahre: string;
-  /** Meiste geschützte Downloads innerhalb von 60 Sekunden. */
+  /** Meiste verschiedene Dokumente (auch öffentliche) innerhalb von 60 Sekunden; Doppel-Abrufe zählen einmal. */
   proMinute: number;
+  /** Alle Downloads, je Dokument und Tag einmal (wie die Übersicht). */
+  alleDownloads: number;
   /** Erste Seite (Pfad) oder erstes Dokument (Name, direkt geöffnet) und woher. */
   einstieg: string;
   einstiegHerkunft: string;
@@ -488,25 +496,137 @@ export interface Gesehen {
   wer: string;
 }
 
+/** Lagerpasswort je Tag: richtig, falsch, Geräte mit falschen Eingaben und wie viele davon auch richtig eingaben. */
+export interface PasswortTag {
+  tag: string;
+  richtig: number;
+  falsch: number;
+  geraete: number;
+  mitRichtig: number;
+}
+
 export type Hinweis =
   | { art: "person"; schluessel: string; zeit: string; stand: string; gruende: string[]; person: Person }
-  | { art: "woche"; schluessel: string; zeit: string; stand: string; woche: Woche; ueblich: number };
+  | { art: "woche"; schluessel: string; zeit: string; stand: string; woche: Woche; ueblich: number }
+  | { art: "raten"; schluessel: string; zeit: string; stand: string; tag: PasswortTag };
 
 /** Ab hier gibt es einen Hinweis (Lagerpasswort mehrfach falsch, viele Lagerjahre, Takt eines Skripts). */
 // Takt: Wer von Hand durch die Lagerjahre klickt, schafft bis 6 pro Minute (Vorfall 10.12.2026), ein Skript Dutzende.
-export const GRENZEN = { fehlversuche: 3, jahre: 3, proMinute: 10 };
+// Raten über mehrere Geräte: so viele falsche Eingaben an einem Tag, verteilt auf so viele Geräte.
+export const GRENZEN = { fehlversuche: 3, jahre: 3, proMinute: 10, tagFalsch: 10, tagGeraete: 3 };
 
-/** Was an einer Person ungewöhnlich ist, sachlich formuliert; leer = nichts. */
-export function hinweise(p: Pick<Person, "fehlversuche" | "jahre" | "proMinute" | "asn" | "land">): string[] {
-  const jahre = p.jahre ? p.jahre.split(",").length : 0;
-  return [
-    jahre >= GRENZEN.jahre ? `Dokumente aus ${jahre} Lagerjahren` : "",
-    p.fehlversuche >= GRENZEN.fehlversuche ? `${p.fehlversuche} Fehlversuche beim Lagerpasswort` : "",
-    p.proMinute >= GRENZEN.proMinute ? `${p.proMinute} Downloads in einer Minute` : "",
-    RECHENZENTRUM.has(p.asn) ? `Netz eines Rechenzentrums (${anbieter(p.asn)})` : "",
-    p.land && p.land !== "CH" ? `aus ${LAENDER.of(p.land) ?? p.land}` : "",
-  ].filter(Boolean);
+export type GrundArt = "jahre" | "passwort" | "tempo" | "rechenzentrum" | "ausland";
+/** Was an einer Person ungewöhnlich ist: kurz (Abzeichen), als Satz (Titel) und warum es auffällt. */
+export interface Grund {
+  art: GrundArt;
+  kurz: string;
+  titel: string;
+  text: string;
 }
+
+/** Was an einer Person ungewöhnlich ist, sachlich und für jemanden verständlich, der die Seite zum ersten Mal sieht. */
+export function gruende(p: Pick<Person, "fehlversuche" | "freischaltungen" | "jahre" | "proMinute" | "asn" | "land">): Grund[] {
+  const jahre = p.jahre ? jahreText(p.jahre) : "";
+  const anzahlJahre = p.jahre ? new Set(p.jahre.split(",")).size : 0;
+  const land = p.land ? (LAENDER.of(p.land) ?? p.land) : "";
+  const liste: (Grund | false)[] = [
+    anzahlJahre >= GRENZEN.jahre && {
+      art: "jahre",
+      kurz: `Dokumente aus ${anzahlJahre} Lagerjahren`,
+      titel: `Geschützte Dokumente aus ${anzahlJahre} verschiedenen Lagerjahren geöffnet`,
+      text: `Familien holen meist nur die Dokumente des aktuellen Lagers. Hier waren es auch Teilnehmerlisten und Zimmerpläne früherer Lager (${jahre}).`,
+    },
+    p.fehlversuche >= GRENZEN.fehlversuche && {
+      art: "passwort",
+      kurz: `${p.fehlversuche} falsche Lagerpasswörter`,
+      // Ohne Reihenfolge: Die Zahlen sagen nicht, ob die richtige Eingabe vor oder nach den falschen kam.
+      titel: `Lagerpasswort ${p.fehlversuche}-mal falsch eingegeben, ${p.freischaltungen ? (p.freischaltungen === 1 ? "einmal richtig" : `${p.freischaltungen}-mal richtig`) : "nie richtig"}`,
+      text: "Vertippen kommt vor. Viele Versuche ohne Erfolg können heissen, dass jemand das Passwort errät. Nach 10 Versuchen in einer Stunde sperrt die Website.",
+    },
+    p.proMinute >= GRENZEN.proMinute && {
+      art: "tempo",
+      kurz: `${p.proMinute} Dokumente in einer Minute`,
+      titel: `${p.proMinute} verschiedene Dokumente innerhalb einer Minute heruntergeladen`,
+      text: "Von Hand schafft man etwa 5 pro Minute. So schnell lädt eher ein Programm.",
+    },
+    RECHENZENTRUM.has(p.asn) && {
+      art: "rechenzentrum",
+      kurz: `Rechenzentrum (${anbieter(p.asn)})`,
+      titel: `Über ein Rechenzentrum (${anbieter(p.asn)}) statt über einen Internetanschluss`,
+      text: "Familien surfen über Anbieter wie Swisscom, Sunrise oder Salt. Ein Rechenzentrum deutet auf ein Programm oder einen VPN-Dienst hin.",
+    },
+    !!p.land && p.land !== "CH" && {
+      art: "ausland",
+      kurz: `aus ${land}`,
+      titel: `Aufruf aus ${land}`,
+      text: "Die Website ist nur aus der Schweiz und den Nachbarländern erreichbar. Eine Familie in den Ferien ist gut möglich.",
+    },
+  ];
+  return liste.filter((g): g is Grund => !!g);
+}
+
+/** Kurzform der Gründe (Abzeichen); leer = nichts Ungewöhnliches. */
+export const hinweise = (p: Parameters<typeof gruende>[0]) => gruende(p).map((g) => g.kurz);
+
+const MAILDIENST = /mail|appsuite/i;
+/** Was dafür spricht, dass eine Lagerfamilie dahintersteckt (zur Einordnung neben den Gründen). */
+export function dafuer(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dokumente" | "einstieg" | "einstiegHerkunft" | "asn">): string[] {
+  const liste: string[] = [];
+  if (p.freischaltungen && p.fehlversuche < GRENZEN.fehlversuche)
+    liste.push(p.fehlversuche ? `Kannte das Lagerpasswort (dazu ${p.fehlversuche === 1 ? "eine falsche Eingabe" : `${p.fehlversuche} falsche Eingaben`})` : "Kannte das Lagerpasswort, ohne falsche Eingabe");
+  else if (!p.freischaltungen && !p.fehlversuche && p.dokumente) liste.push("War auf diesem Gerät schon freigeschaltet, hat das Lagerpasswort also früher eingegeben");
+  const lagerseite = /^\/lager\/\d{4}$/.test(p.einstieg);
+  if (p.einstiegHerkunft && p.einstiegHerkunft !== DIREKT && (MAILDIENST.test(p.einstiegHerkunft) || MAIL_NAMEN.has(p.einstiegHerkunft)))
+    liste.push(`Kam über einen Link in einer E-Mail (${p.einstiegHerkunft})`);
+  else if (p.einstiegHerkunft === DIREKT && lagerseite) liste.push(`Kam direkt auf «${seitenName(p.einstieg)}» (${p.einstieg}), etwa über den Link aus der Lager-Mail`);
+  else if (p.einstiegHerkunft === DIREKT && p.einstieg && !p.einstieg.startsWith("/")) liste.push("Öffnete direkt ein Dokument, etwa über einen Link aus einer Mail");
+  if (HEIMANSCHLUSS.has(p.asn)) liste.push(`Internetanschluss bei ${anbieter(p.asn)}, wie bei Familien üblich`);
+  return liste;
+}
+const MAIL_NAMEN = new Set(["Gmail", "Outlook", "Bluewin", "GMX", "Web.de", "iCloud Mail", "E-Mail"]);
+
+export type Stufe = "familie" | "anschauen" | "offen";
+export const STUFE_TEXT: Record<Stufe, string> = {
+  familie: "Wahrscheinlich eine Lagerfamilie",
+  anschauen: "Genauer anschauen",
+  offen: "Nicht eindeutig",
+};
+/**
+ * Einschätzung einer Person: «genauer anschauen» bei Zeichen eines Programms oder des Ratens (falsches Passwort,
+ * Tempo, Rechenzentrum), «wahrscheinlich eine Lagerfamilie» ab zwei Zeichen dafür, sonst «nicht eindeutig».
+ * ponytail: einfache Regel, keine Gewichtung; die Gründe stehen immer daneben.
+ */
+export function einschaetzung(p: Parameters<typeof gruende>[0] & Parameters<typeof dafuer>[0]): Stufe {
+  if (gruende(p).some((g) => g.art === "passwort" || g.art === "tempo" || g.art === "rechenzentrum")) return "anschauen";
+  return dafuer(p).length >= 2 ? "familie" : "offen";
+}
+
+/** «Windows-Computer», «iPhone», «Android-Handy» aus Gerät und System. */
+export function geraetName(p: Pick<Person, "geraet" | "system">): string {
+  if (p.system === "iOS") return p.geraet === "tablet" ? "iPad" : "iPhone";
+  if (p.system === "Android") return p.geraet === "tablet" ? "Android-Tablet" : "Android-Handy";
+  const namen: Record<string, string> = { macOS: "Mac", Windows: "Windows-Computer", ChromeOS: "Chromebook", Linux: "Linux-Computer" };
+  if (Object.hasOwn(namen, p.system)) return namen[p.system];
+  return Object.hasOwn(GERAET_NAME, p.geraet) ? GERAET_NAME[p.geraet] : "Gerät";
+}
+
+/** «aus Frauenfeld TG», «aus dem Kanton Thurgau», «aus Nürnberg (Deutschland)», «aus der Schweiz»; leer ohne Angaben. */
+export function herkunftOrt(p: Pick<Person, "ort" | "region" | "land">): string {
+  const kanton = p.region.startsWith("CH-") && Object.hasOwn(KANTONE, p.region.slice(3)) ? p.region.slice(3) : "";
+  const land = p.land === "CH" ? "der Schweiz" : p.land ? (LAENDER.of(p.land) ?? p.land) : "";
+  if (p.ort) return kanton ? `aus ${p.ort} ${kanton}` : p.land && p.land !== "CH" ? `aus ${p.ort} (${land})` : `aus ${p.ort}`;
+  if (kanton) return `aus dem Kanton ${KANTONE[kanton]}`;
+  return land ? `aus ${land}` : "";
+}
+
+/** Name für eine Person, die wir nur über ihr Gerät kennen: «Windows-Computer aus Frauenfeld TG». */
+export const personTitel = (p: Pick<Person, "geraet" | "system" | "ort" | "region" | "land">) => [geraetName(p), herkunftOrt(p)].filter(Boolean).join(" ");
+
+/** Titel und Erklärung eines Wochen-Hinweises. */
+export const wochenText = (w: Woche, ueblich: number) => ({
+  titel: `Mehr Besuche als üblich in der Woche ab ${kurzDatum(w.montag)}`,
+  text: `${w.seitenaufrufe} Seitenaufrufe statt sonst etwa ${ueblich} pro Woche. Das kommt oft vor, wenn eine Mail an die Familien geht.`,
+});
 
 /** Wochen-Hinweis ab doppelt so vielen Seitenaufrufen wie üblich (Median der 4 Wochen davor) und mindestens 100 mehr. */
 export const WOCHE = { faktor: 2, mehr: 100, vorwochen: 4 };
@@ -517,14 +637,23 @@ const median = (werte: number[]) => {
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
 };
 
-/** Wochen mit deutlich mehr Seitenaufrufen als in den Wochen davor (Lücken = 0, mindestens 2 Wochen Vorlauf). */
-export function wochenHinweise(wochen: Woche[], heute = zuerichTag()): Extract<Hinweis, { art: "woche" }>[] {
+/** Alle Wochen vom ersten Eintrag bis heute, Lücken mit 0. */
+export function wochenReihe(wochen: Woche[], heute = zuerichTag()): Woche[] {
   if (!wochen.length) return [];
   const proMontag = new Map(wochen.map((w) => [w.montag, w]));
   const alle: Woche[] = [];
   for (let m = wochen[0].montag; m <= montag(heute); m = tagPlus(m, 7)) alle.push(proMontag.get(m) ?? { montag: m, seitenaufrufe: 0, besucher: 0 });
+  return alle;
+}
+
+/**
+ * Wochen mit deutlich mehr Seitenaufrufen als in den Wochen davor (Lücken = 0, mindestens 2 Wochen Vorlauf). Die
+ * erste Woche der Aufzeichnung ist meist angebrochen und zählt nie als Massstab.
+ */
+export function wochenHinweise(wochen: Woche[], heute = zuerichTag()): Extract<Hinweis, { art: "woche" }>[] {
+  const alle = wochenReihe(wochen, heute);
   return alle.flatMap((w, i) => {
-    const davor = alle.slice(Math.max(0, i - WOCHE.vorwochen), i).map((x) => x.seitenaufrufe);
+    const davor = alle.slice(Math.max(1, i - WOCHE.vorwochen), i).map((x) => x.seitenaufrufe);
     if (davor.length < 2) return [];
     const ueblich = median(davor);
     if (w.seitenaufrufe < WOCHE.faktor * ueblich || w.seitenaufrufe - ueblich < WOCHE.mehr) return [];
@@ -532,22 +661,60 @@ export function wochenHinweise(wochen: Woche[], heute = zuerichTag()): Extract<H
   });
 }
 
+/** Tage, an denen viele falsche Lagerpasswörter von mehreren Geräten kamen (Raten mit wechselndem Gerät). */
+export function ratenHinweise(tage: PasswortTag[]): Extract<Hinweis, { art: "raten" }>[] {
+  return tage
+    .filter((t) => t.falsch >= GRENZEN.tagFalsch && t.geraete >= GRENZEN.tagGeraete)
+    .map((t) => ({ art: "raten" as const, schluessel: `raten-${t.tag}`, zeit: `${t.tag} 23:59:59.999Z`, stand: String(t.falsch), tag: t }));
+}
+
+/** Titel und Erklärung eines Hinweises «Raten an einem Tag». */
+export const ratenText = (t: PasswortTag) => ({
+  titel: `Lagerpasswort am ${kurzDatum(t.tag)} ${t.falsch}-mal falsch eingegeben, von ${t.geraete} Geräten`,
+  text: "An normalen Tagen gibt es höchstens ein paar falsche Eingaben. Viele, verteilt auf mehrere Geräte, können heissen, dass jemand rät und dabei Gerät oder Browser wechselt.",
+});
+
+/** Zahlen hinter den Gründen einer Person, kurz gespeichert («j11p0t6r0a0»): Ist eine grösser als beim Ansehen, ist der Hinweis wieder neu. */
+const STAND_ART: Record<string, GrundArt> = { j: "jahre", p: "passwort", t: "tempo", r: "rechenzentrum", a: "ausland" };
+function standWerte(p: Parameters<typeof gruende>[0]): Record<GrundArt, number> {
+  return {
+    jahre: p.jahre ? new Set(p.jahre.split(",")).size : 0,
+    passwort: p.fehlversuche,
+    tempo: p.proMinute,
+    rechenzentrum: RECHENZENTRUM.has(p.asn) ? 1 : 0,
+    ausland: p.land && p.land !== "CH" ? 1 : 0,
+  };
+}
+export const hinweisStand = (p: Parameters<typeof gruende>[0]) =>
+  Object.entries(standWerte(p)).map(([art, wert]) => `${art[0]}${wert}`).join("");
+
 /**
- * Alle Hinweise, neueste zuerst, getrennt in offen und gesehen. Eine Person ist wieder offen, wenn sie nach dem
- * Ansehen Neues getan hat; eine Woche bleibt gesehen.
+ * Alle Hinweise, neueste zuerst, getrennt in offen und gesehen. Eine Person gibt einen Hinweis, wenn mehr als nur
+ * «aus dem Ausland» auffällt (Nachbarländer sind erlaubt, Ferien häufig). Gesehen bleibt gesehen, bis ein Grund
+ * dazukommt oder grösser wird; neue Seitenaufrufe allein ändern nichts. Wochen und Tage bleiben gesehen.
  */
-export function hinweisListe(personen: Person[], wochen: Woche[], gesehen: Gesehen[], heute = zuerichTag()) {
+export function hinweisListe(personen: Person[], wochen: Woche[], gesehen: Gesehen[], heute = zuerichTag(), tage: PasswortTag[] = []) {
   const alle: Hinweis[] = [
     ...personen.flatMap((p) => {
-      const gruende = hinweise(p);
-      return gruende.length ? [{ art: "person" as const, schluessel: `person-${p.besucher}`, zeit: p.letzter, stand: p.letzter, gruende, person: p }] : [];
+      const g = gruende(p);
+      return g.some((x) => x.art !== "ausland")
+        ? [{ art: "person" as const, schluessel: `person-${p.besucher}`, zeit: p.letzter, stand: hinweisStand(p), gruende: g.map((x) => x.kurz), person: p }]
+        : [];
     }),
     ...wochenHinweise(wochen, heute),
+    ...ratenHinweise(tage),
   ].sort((a, b) => b.zeit.localeCompare(a.zeit));
   const proSchluessel = new Map(gesehen.map((g) => [g.schluessel, g]));
   const istOffen = (h: Hinweis) => {
     const g = proSchluessel.get(h.schluessel);
-    return !g || (h.art === "person" && h.stand > g.stand);
+    if (!g) return true;
+    if (h.art !== "person") return false;
+    // Ältere Einträge speicherten die Zeit der letzten Aktivität (vor dem 11.12.2026).
+    if (/^\d{4}-/.test(g.stand)) return h.person.letzter > g.stand;
+    const vorher: Partial<Record<GrundArt, number>> = {};
+    for (const [, k, wert] of g.stand.matchAll(/([a-z])(\d+)/g)) if (STAND_ART[k]) vorher[STAND_ART[k]] = Number(wert);
+    const jetzt = standWerte(h.person);
+    return gruende(h.person).some((x) => jetzt[x.art] > (vorher[x.art] ?? 0));
   };
   return {
     offen: alle.filter(istOffen),
@@ -555,11 +722,12 @@ export function hinweisListe(personen: Person[], wochen: Woche[], gesehen: Geseh
   };
 }
 
-/** Lagerpasswort einer Person in Worten. */
-export function passwortText(p: Pick<Person, "freischaltungen" | "fehlversuche">): string {
+export function passwortText(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dokumente">): string {
   const falsch = p.fehlversuche === 1 ? "1 Fehlversuch" : `${p.fehlversuche} Fehlversuche`;
   if (p.freischaltungen) return p.fehlversuche ? `richtig, ${falsch}` : "richtig, ohne Fehlversuch";
-  return p.fehlversuche ? `nie richtig, ${falsch}` : "schon freigeschaltet";
+  if (p.fehlversuche) return `nie richtig, ${falsch}`;
+  // Ohne Eingabe: geschützte Dokumente heissen, das Gerät war schon freigeschaltet; sonst nur Öffentliches geladen.
+  return p.dokumente ? "schon freigeschaltet" : "nicht eingegeben";
 }
 
 const GERAET_NAME: Record<string, string> = { handy: "Handy", tablet: "Tablet", computer: "Computer" };

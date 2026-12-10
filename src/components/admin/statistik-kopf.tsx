@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type PocketBase from "pocketbase";
 import { ChevronRight, Info } from "lucide-react";
-import { hinweisListe, ortText, type Hinweis, type Person, type Woche } from "@/lib/statistik";
+import { gruende, hinweisListe, personTitel, ratenText, wochenText, type Hinweis, type PasswortTag, type Person, type Woche } from "@/lib/statistik";
 import { cn } from "@/lib/utils";
 
 /** Kopf der Statistik: Titel und die Unterseiten «Übersicht» und «Hinweise» (mit der Zahl der offenen). */
@@ -40,7 +40,8 @@ export function StatistikKopf({ aktiv, offen }: { aktiv: "uebersicht" | "hinweis
 }
 
 /** Kurz, was ein Hinweis meldet (Zeile oben in der Übersicht). */
-export const hinweisKurz = (h: Hinweis) => (h.art === "person" ? `${ortText(h.person) || "Unbekannter Ort"}: ${h.gruende[0]}` : "Mehr Seitenaufrufe als üblich");
+export const hinweisKurz = (h: Hinweis) =>
+  h.art === "person" ? `${gruende(h.person)[0]?.titel ?? h.gruende[0]} (${personTitel(h.person)})` : h.art === "woche" ? wochenText(h.woche, h.ueblich).titel : ratenText(h.tag).titel;
 
 /** Eine Zeile oben in der Übersicht, nur wenn es neue Hinweise gibt; führt zur Unterseite. */
 export function HinweisZeile({ offen }: { offen: Hinweis[] }) {
@@ -65,7 +66,7 @@ export function HinweisZeile({ offen }: { offen: Hinweis[] }) {
 }
 
 type GesehenRecord = { id: string; schluessel: string; stand: string; updated: string; expand?: { von?: { name?: string; email?: string } } };
-export type HinweisDaten = { personen: Person[]; wochen: Woche[]; dokument: Person[] | null };
+export type HinweisDaten = { personen: Person[]; wochen: Woche[]; dokument: Person[] | null; passwortTage: PasswortTag[] };
 
 /** Hinweise aus PocketBase (statistik.js, hinweisDaten) und was davon schon gesehen ist; null, wenn nicht lesbar. */
 export async function ladeHinweise(pb: PocketBase, dokument = "") {
@@ -78,5 +79,6 @@ export async function ladeHinweise(pb: PocketBase, dokument = "") {
   ]);
   if (!daten) return null;
   const wer = (g: GesehenRecord) => g.expand?.von?.name || g.expand?.von?.email || "";
-  return { ...daten, ...hinweisListe(daten.personen, daten.wochen, gesehen.map((g) => ({ id: g.id, schluessel: g.schluessel, stand: g.stand, updated: g.updated, wer: wer(g) }))) };
+  const liste = gesehen.map((g) => ({ id: g.id, schluessel: g.schluessel, stand: g.stand, updated: g.updated, wer: wer(g) }));
+  return { ...daten, ...hinweisListe(daten.personen, daten.wochen, liste, undefined, daten.passwortTage) };
 }

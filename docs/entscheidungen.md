@@ -160,15 +160,32 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
   - **eine Unterseite «Hinweise».** Sie zeigt Ungewöhnliches mit allem zur Einordnung, also Einstieg, Lagerpasswort, Dokumente und Zusammenhänge. Darunter stehen alle Personen mit Lagerpasswort.
   - **eine Zeile oben in der Übersicht,** nur solange es neue Hinweise gibt
   - **«Gesehen»** je Hinweis, mit Konto und Zeit (`statistik_gesehen`). Tut eine Person danach Neues, ist ihr Hinweis wieder neu.
-  - **eine Detailseite je Person** mit Steckbrief, Dokumenten, Zusammenhängen (gleiche IP, dieselben Dokumente innert einer Stunde) und dem vollständigen Verlauf
+  - **eine Detailseite je Person** mit Einschätzung, Gerät und Anschluss, Dokumenten, Zusammenhängen (gleiche IP, dieselben Dokumente innert einer Stunde) und dem vollständigen Verlauf
+  - **Darstellung als Dashboard** (Nachtrag vom gleichen Tag, Wunsch: «zeigen, was die Daten meinen»). Personen heissen nach Gerät und Ort, etwa «Windows-Computer aus Frauenfeld TG», nicht nach dem Kanton. Jede Karte hat:
+    - eine Einschätzung: «Wahrscheinlich eine Lagerfamilie», «Genauer anschauen» oder «Nicht eindeutig» (`einschaetzung` in `src/lib/statistik.ts`)
+    - einen Titel als verständlichen Satz
+    - Belege als Grafik: Lagerjahr-Streifen, Besuchsverlauf, Wochensäulen mit der Linie für das Übliche
+    - die Einordnung «Was auffällt» und «Was für eine Lagerfamilie spricht»
+
+    Oben auf der Seite stehen Kennzahlen und zwei Übersichten: Lagerjahre je Person und Lagerpasswort je Tag. Statusfarben nur mit Symbol und Text.
   - **ein Klick auf ein Dokument** zeigt, wer es geladen hat
 
   Einen Hinweis gibt es bei:
   - geschützten Dokumenten aus mindestens 3 Lagerjahren
   - mindestens 3 falschen Lagerpasswörtern
-  - mindestens 10 Downloads in einer Minute
-  - Zugriff aus dem Netz eines Rechenzentrums oder aus dem Ausland
-  - einer Woche mit doppelt so vielen Seitenaufrufen wie üblich (Median der 4 Wochen davor) und mindestens 100 mehr
+  - mindestens 10 verschiedenen Dokumenten in einer Minute (Doppel-Abrufe von Safari zählen einmal)
+  - Zugriff aus dem Netz eines Rechenzentrums
+  - Zugriff aus dem Ausland, aber nur zusammen mit einem anderen Grund (Nachbarländer sind erlaubt, Ferien häufig)
+  - einer Woche mit doppelt so vielen Seitenaufrufen wie üblich und mindestens 100 mehr. Massstab ist der Median der 4 Wochen davor, die erste, meist angebrochene Woche zählt nicht.
+  - einem Tag mit mindestens 10 falschen Lagerpasswörtern von mindestens 3 Geräten (Raten mit wechselndem Gerät)
+
+  Weitere Regeln (nach Grenzfall-Tests vom 10.12.2026):
+  - **Gesehen bleibt gesehen,** bis ein Grund dazukommt oder grösser wird. Neue Seitenaufrufe allein öffnen nichts.
+  - **Texte nennen keine Reihenfolge,** etwa «3-mal falsch, einmal richtig», weil die Zahlen sie nicht kennen.
+  - **Downloads zählen je Dokument und Tag,** wie in der Übersicht.
+  - **«Dieselben Dokumente innert einer Stunde»** gilt nur für seltene Dokumente (höchstens 5 Personen). Der aktuelle Zimmerplan am Mail-Abend verbindet niemanden.
+  - **«Gleiche IP»** gilt nur am selben Tag im selben Kanton, weil Mobilfunk IPs teilt.
+  - **Nach der Sperre** (10 Versuche pro Stunde und IP) zählen weitere Versuche als falsch. Sperrt nur das globale Limit, zählen sie nicht, weil es dann auch eine Familie mit richtigem Passwort sein kann.
 - **Begründung:**
   - **Auslöser:** Am 10.12.2026 hat jemand mit gültigem Lagerpasswort die Teilnehmerlisten aller Jahre seit 2015 geladen. Der Einstieg über den Link aus der Lager-Mail zeigte: sehr wahrscheinlich eine Lagerfamilie. Herausfinden liess sich das nur von Hand, aus Cloudflare-Logs und Datenbankabfragen.
   - **Ton:** Die Hinweise sind sachlich formuliert und ohne Warnfarben. Meist steckt eine Familie dahinter, passiert ist nichts.
@@ -176,6 +193,7 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Folgen:**
   - **IP-Adressen** löscht der Server am Saisonende zusammen mit dem Salz (`salzAufraeumen`). Ort, Netz und Browser bleiben für die Statistik.
   - **Ohne die Cloudflare-Regeln** bleibt das jeweilige Feld leer: Das Netz braucht die Transform Rule «Netz an die Website» (siehe `docs/betrieb.md`), der Ort den Managed Transform «Add visitor location headers».
-  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/lib/statistik.ts`.
+  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/lib/statistik.ts`, `SELTEN` in `pb/pb_hooks/statistik.js`.
+  - **Tests:** `tests/hinweise.mjs` (Teil von `tests/alle.sh`) prüft die Grenzfälle mit erfundenen Daten.
   - **Nachgetragen** wurden die Daten vor dem 10.12.2026 aus den Cloudflare-Logs: IP, Browser und Netz, Ort nur vereinzelt. Das Vorgehen steht im privaten Betriebsdokument.
   - **Was fehlt:** Anmeldeversuche im Cockpit und von Cloudflare blockierte Anfragen stehen weiter nur in den Logs von PocketBase und Cloudflare.

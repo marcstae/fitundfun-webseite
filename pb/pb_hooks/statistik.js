@@ -58,9 +58,11 @@ const MAIL = ["Gmail", "Outlook", "Bluewin", "GMX", "Web.de", "iCloud Mail"].map
 
 const PERSON = {
   besucher: "", erster: "", letzter: "", ip: "", ort: "", region: "", land: "", asn: "", ua: "", geraet: "", system: "",
-  seiten: 0, freischaltungen: 0, fehlversuche: 0, downloads: 0, dokumente: 0, jahre: "", proMinute: 0,
+  seiten: 0, freischaltungen: 0, fehlversuche: 0, downloads: 0, dokumente: 0, jahre: "", proMinute: 0, alleDownloads: 0,
   einstieg: "", einstiegHerkunft: "",
 };
+/** «Dieselben Dokumente innert einer Stunde» nur bei seltenen Dokumenten (höchstens so viele Personen insgesamt). */
+const SELTEN = 5;
 
 /**
  * Personen (Besucher-Hash) mit ihren Zahlen im Zeitraum. Auswahl: ein Besucher, wer ein Dokument geladen hat,
@@ -78,17 +80,21 @@ function personen(von, bis, filter) {
          ELSE typ IN ('freischaltung', 'fehlversuch') OR sammlung = 'dokumente_intern' END
      ),
      s AS (SELECT * FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND besucher IN (SELECT besucher FROM auswahl)),
-     dl AS (
-       SELECT s.besucher, s.dokument, l.jahr,
-              COUNT(*) OVER (PARTITION BY s.besucher ORDER BY CAST(strftime('%s', s.created) AS INTEGER)
-                             RANGE BETWEEN 59 PRECEDING AND CURRENT ROW) AS takt
-       FROM s LEFT JOIN dokumente_intern di ON di.id = s.dokument LEFT JOIN lager l ON l.id = di.lager
-       WHERE s.typ = 'download' AND s.sammlung = 'dokumente_intern'
-     ),
+     -- Geschützte Downloads: je Dokument und Tag einmal (Safari lädt PDFs teils doppelt), mit Lagerjahr.
      d AS (
-       SELECT besucher, COUNT(*) AS downloads, COUNT(DISTINCT dokument) AS dokumente,
-              COALESCE(GROUP_CONCAT(DISTINCT jahr), '') AS jahre, MAX(takt) AS takt
-       FROM dl GROUP BY besucher
+       SELECT s.besucher, COUNT(DISTINCT s.dokument || '|' || s.tag) AS downloads, COUNT(DISTINCT s.dokument) AS dokumente,
+              COALESCE(GROUP_CONCAT(DISTINCT l.jahr), '') AS jahre
+       FROM s LEFT JOIN dokumente_intern di ON di.id = s.dokument LEFT JOIN lager l ON l.id = di.lager
+       WHERE s.typ = 'download' AND s.sammlung = 'dokumente_intern' GROUP BY s.besucher
+     ),
+     -- Takt: erster Abruf je Dokument (auch öffentliche), dann die meisten verschiedenen Dokumente in 60 Sekunden.
+     erste AS (
+       SELECT besucher, dokument, MIN(CAST(strftime('%s', created) AS INTEGER)) AS t FROM s WHERE typ = 'download' GROUP BY besucher, dokument
+     ),
+     takt AS (
+       SELECT besucher, MAX(n) AS takt FROM (
+         SELECT besucher, COUNT(*) OVER (PARTITION BY besucher ORDER BY t RANGE BETWEEN 59 PRECEDING AND CURRENT ROW) AS n FROM erste
+       ) GROUP BY besucher
      )
      SELECT s.besucher, MIN(s.created) AS erster, MAX(s.created) AS letzter,
             MAX(s.ip) AS ip, MAX(s.ort) AS ort, MAX(s.region) AS region, MAX(s.land) AS land, MAX(s.asn) AS asn,
@@ -96,15 +102,16 @@ function personen(von, bis, filter) {
             COUNT(CASE WHEN s.typ = 'seite' THEN 1 END) AS seiten,
             COUNT(CASE WHEN s.typ = 'freischaltung' THEN 1 END) AS freischaltungen,
             COUNT(CASE WHEN s.typ = 'fehlversuch' THEN 1 END) AS fehlversuche,
+            COUNT(DISTINCT CASE WHEN s.typ = 'download' THEN s.dokument || '|' || s.tag END) AS alleDownloads,
             COALESCE(MAX(d.downloads), 0) AS downloads, COALESCE(MAX(d.dokumente), 0) AS dokumente,
-            COALESCE(MAX(d.jahre), '') AS jahre, COALESCE(MAX(d.takt), 0) AS proMinute,
+            COALESCE(MAX(d.jahre), '') AS jahre, COALESCE(MAX(takt.takt), 0) AS proMinute,
             COALESCE((SELECT CASE WHEN e.typ = 'download' THEN COALESCE(od.name, id2.name, 'Gelöschtes Dokument') ELSE e.pfad END
                       FROM s e LEFT JOIN dokumente od ON e.sammlung = 'dokumente' AND od.id = e.dokument
                       LEFT JOIN dokumente_intern id2 ON e.sammlung = 'dokumente_intern' AND id2.id = e.dokument
                       WHERE e.besucher = s.besucher AND e.typ IN ('seite', 'download') ORDER BY e.created LIMIT 1), '') AS einstieg,
             COALESCE((SELECT e.herkunft FROM s e WHERE e.besucher = s.besucher AND e.typ IN ('seite', 'download')
                       ORDER BY e.created LIMIT 1), '') AS einstiegHerkunft
-     FROM s LEFT JOIN d ON d.besucher = s.besucher
+     FROM s LEFT JOIN d ON d.besucher = s.besucher LEFT JOIN takt ON takt.besucher = s.besucher
      GROUP BY s.besucher ORDER BY letzter DESC LIMIT 500`,
     PERSON,
     { von: von, bis: bis, besucher: filter.besucher || "", dokument: filter.dokument || "" }
@@ -112,8 +119,9 @@ function personen(von, bis, filter) {
 }
 
 /**
- * Alles zu einem Besucher: Zahlen, jedes Ereignis (neueste 2000), andere Besucher mit derselben IP und wer innert
- * einer Stunde dieselben geschützten Dokumente geladen hat (etwa ein weitergeleiteter Link).
+ * Alles zu einem Besucher: Zahlen, jedes Ereignis (neueste 2000), andere Besucher mit derselben IP am selben Tag
+ * und im selben Kanton (Mobilfunk teilt IPs) und wer innert einer Stunde dieselben seltenen geschützten Dokumente
+ * geladen hat (etwa ein weitergeleiteter Link; beliebte wie der aktuelle Zimmerplan verbinden nichts).
  */
 function besucher(id) {
   const person = personen("2000-01-01", "9999-12-31", { besucher: id })[0];
@@ -136,9 +144,11 @@ function besucher(id) {
     ? abfrage(
         `SELECT besucher, MIN(created) AS erster, MAX(created) AS letzter, COUNT(*) AS anzahl,
                 MAX(ua) AS ua, MAX(geraet) AS geraet, MAX(system) AS system
-         FROM statistik WHERE ip = {:ip} AND besucher != {:id} GROUP BY besucher ORDER BY letzter DESC LIMIT 20`,
+         FROM statistik WHERE ip = {:ip} AND besucher != {:id} AND region = {:region}
+           AND tag IN (SELECT DISTINCT tag FROM statistik WHERE besucher = {:id})
+         GROUP BY besucher ORDER BY letzter DESC LIMIT 20`,
         { besucher: "", erster: "", letzter: "", anzahl: 0, ua: "", geraet: "", system: "" },
-        { ip: person.ip, id: id }
+        { ip: person.ip, id: id, region: person.region }
       )
     : [];
   const zeitnah = abfrage(
@@ -148,9 +158,10 @@ function besucher(id) {
      FROM statistik s1 JOIN statistik s2 ON s2.typ = 'download' AND s2.dokument = s1.dokument AND s2.besucher != s1.besucher
        AND ABS(CAST(strftime('%s', s2.created) AS INTEGER) - CAST(strftime('%s', s1.created) AS INTEGER)) <= 3600
      WHERE s1.besucher = {:id} AND s1.typ = 'download' AND s1.sammlung = 'dokumente_intern'
+       AND s1.dokument IN (SELECT dokument FROM statistik WHERE typ = 'download' GROUP BY dokument HAVING COUNT(DISTINCT besucher) <= {:selten})
      GROUP BY s2.besucher ORDER BY dokumente DESC, erster LIMIT 20`,
     { besucher: "", dokumente: 0, erster: "", letzter: "", ort: "", region: "", land: "", asn: "", ua: "", geraet: "", system: "" },
-    { id: id }
+    { id: id, selten: SELTEN }
   );
   return { person: person, ereignisse: ereignisse, gleicheIp: gleicheIp, zeitnah: zeitnah };
 }
@@ -170,6 +181,16 @@ function hinweisDaten(dokument) {
       {}
     ),
     dokument: dokument ? personen("2000-01-01", "9999-12-31", { dokument: dokument }) : null,
+    // Lagerpasswort je Tag der letzten 30 Tage: richtig, falsch, Geräte mit falschen Eingaben und wie viele von
+    // ihnen das Passwort irgendwann auch richtig eingaben (dann eher Tippfehler als Raten).
+    passwortTage: abfrage(
+      `SELECT tag, COUNT(CASE WHEN typ = 'freischaltung' THEN 1 END) AS richtig, COUNT(CASE WHEN typ = 'fehlversuch' THEN 1 END) AS falsch,
+              COUNT(DISTINCT CASE WHEN typ = 'fehlversuch' THEN besucher END) AS geraete,
+              COUNT(DISTINCT CASE WHEN typ = 'fehlversuch' AND besucher IN (SELECT besucher FROM statistik WHERE typ = 'freischaltung') THEN besucher END) AS mitRichtig
+       FROM statistik WHERE typ IN ('freischaltung', 'fehlversuch') AND tag >= {:seit} GROUP BY tag ORDER BY tag`,
+      { tag: "", richtig: 0, falsch: 0, geraete: 0, mitRichtig: 0 },
+      { seit: new Date(Date.now() - 30 * 86400 * 1000).toISOString().slice(0, 10) }
+    ),
   };
 }
 

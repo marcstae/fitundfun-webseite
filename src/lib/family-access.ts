@@ -178,6 +178,9 @@ export function clientIp(requestHeaders: Headers): string {
   );
 }
 
+/** Diese IP hat ihr eigenes Limit erreicht (nicht nur das globale): weitere Versuche sind sehr wahrscheinlich Raten. */
+export const unlockIpBlocked = (ip: string) => !within(unlockAttempts.get(ip), MAX_UNLOCK_ATTEMPTS);
+
 export function unlockAttemptAllowed(ip: string): boolean {
   return (
     within(globalAttempts, MAX_GLOBAL_UNLOCK_ATTEMPTS) &&

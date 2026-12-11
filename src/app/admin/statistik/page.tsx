@@ -31,6 +31,7 @@ import {
   zeitraumText,
   zuerichTag,
   type Auswertung,
+  type KurzAuswertung,
   type Balken,
   type Zeitraum,
 } from "@/lib/statistik";
@@ -59,8 +60,8 @@ export default async function AdminStatistikPage({
 
   // Layout und Seite rendern parallel: Ohne Anmeldung leitet das Layout um, hier nicht abfragen.
   const pb = pbRequest((await cookies()).toString());
-  const auswerten = (z: Zeitraum) =>
-    pb.send<Auswertung>("/api/statistik", { query: { von: z.von, bis: z.bis } }).catch((e) => {
+  const auswerten = <T extends KurzAuswertung = Auswertung>(z: Zeitraum, kurz = false) =>
+    pb.send<T>("/api/statistik", { query: { von: z.von, bis: z.bis, ...(kurz ? { teil: "kurz" } : {}) } }).catch((e) => {
       console.error("fitundfun: Statistik nicht lesbar", e);
       return null;
     });
@@ -73,7 +74,7 @@ export default async function AdminStatistikPage({
     ? await Promise.all([
         auswerten(anfrage),
         // «Alle» hat keine Vorperiode.
-        anfrage.key === "alle" ? null : auswerten(vergleich),
+        anfrage.key === "alle" ? null : auswerten<KurzAuswertung>(vergleich, true),
         dokumente("dokumente"),
         dokumente("dokumente_intern"),
         // Mit der Anmeldung lesen: Entwürfe (Lager in Vorbereitung) sind öffentlich nicht sichtbar.
@@ -146,7 +147,7 @@ function Inhalt({
   alleLager,
 }: {
   daten: Auswertung;
-  vorher: Auswertung | null;
+  vorher: KurzAuswertung | null;
   vergleich: Zeitraum & { label: string };
   gewaehlt: Zeitraum;
   heute: string;

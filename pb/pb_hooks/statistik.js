@@ -115,6 +115,7 @@ function personen(von, bis, filter) {
             COUNT(DISTINCT CASE WHEN s.typ = 'download' THEN s.dokument || '|' || s.tag END) AS alleDownloads,
             COALESCE(MAX(d.downloads), 0) AS downloads, COALESCE(MAX(d.dokumente), 0) AS dokumente,
             COALESCE(MAX(d.jahre), '') AS jahre, COALESCE(MAX(takt.takt), 0) AS proMinute,
+            -- Vier gleiche Unterabfragen statt einer ROW_NUMBER-CTE: Die CTE war im Lasttest langsamer (0,47 statt 0,31 s).
             COALESCE((SELECT CASE WHEN e.typ = 'download' THEN COALESCE(od.name, id2.name, 'Gelöschtes Dokument') ELSE e.pfad END
                       FROM s e LEFT JOIN dokumente od ON e.sammlung = 'dokumente' AND od.id = e.dokument
                       LEFT JOIN dokumente_intern id2 ON e.sammlung = 'dokumente_intern' AND id2.id = e.dokument
@@ -235,6 +236,7 @@ function hinweisDaten(dokument) {
     passwortTage: abfrage(
       `SELECT tag, COUNT(CASE WHEN typ = 'freischaltung' THEN 1 END) AS richtig, COUNT(CASE WHEN typ = 'fehlversuch' THEN 1 END) AS falsch,
               COUNT(DISTINCT CASE WHEN typ = 'fehlversuch' THEN besucher END) AS geraete,
+              -- IN ohne Bezug (einmal je Abfrage), kein EXISTS je Zeile: 20 000 Fehlversuche einer Person kosteten damit 78 s.
               COUNT(DISTINCT CASE WHEN typ = 'fehlversuch' AND besucher IN (SELECT besucher FROM statistik WHERE typ = 'freischaltung') THEN besucher END) AS mitRichtig,
               COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN typ = 'fehlversuch' THEN besucher END), '') AS falschVon
        FROM statistik WHERE typ IN ('freischaltung', 'fehlversuch') AND tag >= {:seit} GROUP BY tag ORDER BY tag`,
@@ -245,13 +247,9 @@ function hinweisDaten(dokument) {
 }
 
 /** Alle Zahlen des Cockpits vom Tag «von» bis «bis» (YYYY-MM-DD, Schweizer Zeit). */
-function auswerten(von, bis) {
+function auswerten(von, bis, kurz) {
   const zeitraum = { von: von, bis: bis };
   const ergebnis = {
-    // Ältester Tag überhaupt: daraus entstehen die Saison-Knöpfe.
-    aeltester: abfrage("SELECT COALESCE(MIN(tag), '') AS tag FROM statistik", { tag: "" }, zeitraum)[0].tag,
-    // Ab diesem Tag sind Besucher über die Saison eindeutig, vorher nur pro Tag.
-    eindeutigAb: abfrage("SELECT COALESCE(MAX(statistik_eindeutig_ab), '') AS tag FROM einstellungen", { tag: "" }, zeitraum)[0].tag,
     summen: abfrage(
       `SELECT COUNT(DISTINCT besucher) AS besucher,
               COUNT(DISTINCT besucher || tag) AS besuche,
@@ -273,6 +271,39 @@ function auswerten(von, bis) {
       { tag: "", besucher: 0, seitenaufrufe: 0, downloads: 0, freischaltungen: 0, handy: 0 },
       zeitraum
     ),
+    // Je Woche (Montag bis Sonntag) eindeutige Besucher: nicht die Summe der Tage.
+    wochen: abfrage(
+      `SELECT date(tag, 'weekday 0', '-6 days') AS montag, COUNT(DISTINCT besucher) AS besucher,
+              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument || tag END) AS downloads
+       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND typ != 'fehlversuch' GROUP BY montag`,
+      { montag: "", besucher: 0, downloads: 0 },
+      zeitraum
+    ),
+    seiten: abfrage(
+      `SELECT pfad AS name, COUNT(*) AS anzahl FROM statistik
+       WHERE typ = 'seite' AND tag BETWEEN {:von} AND {:bis} GROUP BY pfad ORDER BY anzahl DESC, pfad LIMIT 10`,
+      { name: "", anzahl: 0 },
+      zeitraum
+    ),
+    // Webmail als eine Zeile «E-Mail» (eine Person über Gmail und Outlook zählt einmal), die Dienste
+    // daneben für die Favicons. Namen wie QUELLEN in src/lib/statistik.ts.
+    herkunft: abfrage(
+      `SELECT CASE WHEN herkunft IN (${MAIL}, 'E-Mail') THEN 'E-Mail' ELSE herkunft END AS name,
+              COUNT(DISTINCT besucher) AS anzahl,
+              COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN herkunft IN (${MAIL}) THEN herkunft END), '') AS dienste
+       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND herkunft != '' GROUP BY name ORDER BY anzahl DESC, name LIMIT 10`,
+      { name: "", anzahl: 0, dienste: "" },
+      zeitraum
+    ),
+  };
+  // «kurz» (Vergleichszeitraum, Wochen-Hinweis): nur diese Teile; die übrigen lesen teils die ganze Tabelle.
+  if (kurz) return ergebnis;
+  const seit48 = new Date(Date.now() - 49 * 3600 * 1000).toISOString().replace("T", " ");
+  Object.assign(ergebnis, {
+    // Ältester Tag überhaupt: daraus entstehen die Saison-Knöpfe.
+    aeltester: abfrage("SELECT COALESCE(MIN(tag), '') AS tag FROM statistik", { tag: "" }, zeitraum)[0].tag,
+    // Ab diesem Tag sind Besucher über die Saison eindeutig, vorher nur pro Tag.
+    eindeutigAb: abfrage("SELECT COALESCE(MAX(statistik_eindeutig_ab), '') AS tag FROM einstellungen", { tag: "" }, zeitraum)[0].tag,
     // Alle Tage (durch die Aufbewahrung begrenzt): Saisons im Vergleich.
     alleTage: abfrage(
       `SELECT tag, COUNT(DISTINCT besucher) AS besucher,
@@ -301,17 +332,10 @@ function auswerten(von, bis) {
     letzte48: abfrage(
       `SELECT strftime('%Y-%m-%d %H', created) AS stunde, COUNT(DISTINCT besucher) AS besucher,
               COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads
-       FROM statistik WHERE created >= {:seit} AND typ != 'fehlversuch' GROUP BY stunde`,
+       FROM statistik WHERE tag >= {:seitTag} AND created >= {:seit} AND typ != 'fehlversuch' GROUP BY stunde`,
       { stunde: "", besucher: 0, downloads: 0 },
-      { seit: new Date(Date.now() - 49 * 3600 * 1000).toISOString().replace("T", " ") }
-    ),
-    // Je Woche (Montag bis Sonntag) eindeutige Besucher: nicht die Summe der Tage.
-    wochen: abfrage(
-      `SELECT date(tag, 'weekday 0', '-6 days') AS montag, COUNT(DISTINCT besucher) AS besucher,
-              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument || tag END) AS downloads
-       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND typ != 'fehlversuch' GROUP BY montag`,
-      { montag: "", besucher: 0, downloads: 0 },
-      zeitraum
+      // tag (Schweizer Datum) ist nie vor dem UTC-Datum: grenzt über den Index ein, ohne etwas auszuschliessen.
+      { seit: seit48, seitTag: seit48.slice(0, 10) }
     ),
     // Stunde in UTC (created); die Schweizer Stunde rechnet die Website.
     stunden: abfrage(
@@ -333,23 +357,7 @@ function auswerten(von, bis) {
       { sammlung: "", dokument: "", name: "", jahr: 0, downloads: 0, personen: 0, zuletzt: "" },
       zeitraum
     ),
-    seiten: abfrage(
-      `SELECT pfad AS name, COUNT(*) AS anzahl FROM statistik
-       WHERE typ = 'seite' AND tag BETWEEN {:von} AND {:bis} GROUP BY pfad ORDER BY anzahl DESC, pfad LIMIT 10`,
-      { name: "", anzahl: 0 },
-      zeitraum
-    ),
-    // Webmail als eine Zeile «E-Mail» (eine Person über Gmail und Outlook zählt einmal), die Dienste
-    // daneben für die Favicons. Namen wie QUELLEN in src/lib/statistik.ts.
-    herkunft: abfrage(
-      `SELECT CASE WHEN herkunft IN (${MAIL}, 'E-Mail') THEN 'E-Mail' ELSE herkunft END AS name,
-              COUNT(DISTINCT besucher) AS anzahl,
-              COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN herkunft IN (${MAIL}) THEN herkunft END), '') AS dienste
-       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND herkunft != '' GROUP BY name ORDER BY anzahl DESC, name LIMIT 10`,
-      { name: "", anzahl: 0, dienste: "" },
-      zeitraum
-    ),
-  };
+  });
   RANGLISTEN.forEach(([schluessel, feld]) => {
     ergebnis[schluessel] = abfrage(
       `SELECT ${feld} AS name, COUNT(DISTINCT besucher) AS anzahl FROM statistik

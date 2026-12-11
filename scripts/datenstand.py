@@ -1,6 +1,7 @@
 # Datenstand von pb_data lesen, ohne die Live-Dateien zu verändern: arbeitet auf einer Kopie.
 # Zeilen je Sammlung, Prüfsummen der Inhalte, Dateien in storage; dazu schreibende Anfragen der letzten Stunde.
-# Vor und nach einem Deploy: ssh <server> "python3 - <pb_data> /tmp/vorher.txt" < scripts/datenstand.py, dann diff.
+# scripts/deploy.sh vergleicht damit die Kopie vor dem Deploy mit dem Stand danach. Von Hand:
+# ssh <server> "python3 - <pb_data> /tmp/vorher.txt" < scripts/datenstand.py, dann diff.
 # Auch für tests/backup.mjs (Backup = Stand vorher).
 import hashlib, json, os, shutil, sqlite3, sys, tempfile, time
 
@@ -22,20 +23,16 @@ try:
         if n in namen:
             for lager, anzahl in db.execute(f"select lager, count(*) from [{n}] group by lager order by lager"):
                 zeilen.append(f"dokumente {n} {lager} {anzahl}")
-    # Prüfsumme über alle Zeilen jeder Sammlung (ohne Sitzungs-/Login-Felder, die sich beim Anmelden ändern).
-    # Neu mit Migration 35: Sammlung statistik und Spalte statistik_aufbewahrung. Verglichen wird,
-    # was es vorher schon gab.
+    # Prüfsumme je Spalte jeder Sammlung (Systemsammlungen «_…» ausgenommen). Eine Migration, die eine Spalte
+    # hinzufügt, zeigt sich als neue Zeile im diff, eine veränderte Spalte als geänderte; nichts ist ausgeblendet.
     for n in namen:
         if n.startswith("_"):
             continue
-        # Neu mit Migration 39: created/updated der Dokumente.
-        # Neu mit Migration 40: statistik_eindeutig_ab (Datum der Umstellung auf das Saison-Salz).
-        neu = {"statistik_aufbewahrung", "statistik_eindeutig_ab"} | ({"created", "updated"} if n.startswith("dokumente") else set())
-        spalten = [r[1] for r in db.execute(f"pragma table_info([{n}])") if r[1] not in neu]
-        h = hashlib.sha256()
-        for row in db.execute(f"select {', '.join('[' + c + ']' for c in sorted(spalten))} from [{n}] order by id"):
-            h.update(repr(row).encode())
-        zeilen.append(f"inhalt {n} {h.hexdigest()[:16]}")
+        for c in [r[1] for r in db.execute(f"pragma table_info([{n}])")]:
+            h = hashlib.sha256()
+            for (wert,) in db.execute(f"select [{c}] from [{n}] order by id"):
+                h.update(repr(wert).encode())
+            zeilen.append(f"inhalt {n}.{c} {h.hexdigest()[:16]}")
     db.close()
     # Storage: relative Pfade, Grösse und Prüfsumme.
     st = os.path.join(quelle, "storage")

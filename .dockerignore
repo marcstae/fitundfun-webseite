@@ -12,3 +12,7 @@ pb_backups
 .test
 tests
 docs
+scripts
+.github
+*.md
+src/**/*.test.ts

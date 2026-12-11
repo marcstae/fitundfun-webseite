@@ -95,6 +95,15 @@ try {
     assert.ok(eintrag && eintrag.groesse > 100000, `${b1} in der Liste`);
   });
   const standB1 = datenstand(join(S, "pb_data"));
+  await pruefe("Datenvergleich (wie beim Deploy) meldet jede geänderte und jede neue Spalte", async () => {
+    const kopie = join(arbeit, "vergleich");
+    execFileSync("cp", ["-Rp", join(S, "pb_data"), kopie]);
+    const vorher = datenstand(kopie).split("\n");
+    // statistik_aufbewahrung war früher vom Vergleich ausgenommen; eine neue Spalte steht für eine Migration.
+    sql("update einstellungen set statistik_aufbewahrung = 'x' || coalesce(statistik_aufbewahrung, ''); alter table links add column neu text default 'n'", join(kopie, "data.db"));
+    const anders = datenstand(kopie).split("\n").filter((z) => !vorher.includes(z)).map((z) => z.split(" ")[1]);
+    assert.deepEqual(anders.sort(), ["einstellungen.statistik_aufbewahrung", "links.neu"]);
+  });
   let inhaltB1;
   await pruefe("Backup enthält Statistik, alle Daten und alle Dateien (identisch mit dem Live-Stand)", async () => {
     inhaltB1 = await herunterladen(b1);

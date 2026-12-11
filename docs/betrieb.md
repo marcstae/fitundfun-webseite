@@ -39,7 +39,7 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 
 | Wann | Was |
 |---|---|
-| Nach jedem Merge | Deploy laut README (`scripts/deploy.sh`), vorher und nachher `scripts/datenstand.py` vergleichen, danach `bash tests/produktion.sh`. |
+| Nach jedem Merge | Deploy laut README (`scripts/deploy.sh`), vorher nachsehen, dass niemand speichert; den Datenvergleich (`scripts/datenstand.py`) macht `deploy.sh` selbst («Datenstand: …» im Log), danach `bash tests/produktion.sh`. |
 | Vor grösseren Änderungen | `bash tests/alle.sh` auf einer Datenkopie, siehe README «Lokal entwickeln». |
 | Update-Runde | Dependabot-PRs prüfen. PocketBase von Hand prüfen, siehe README «Wartung». Issues mit Label `wartung` durchgehen. |
 | Nach DNS-, Cloudflare- oder Domain-Änderungen | `bash tests/produktion.sh`. Er prüft auch DNSSEC, Weiterleitungen und CORS. |

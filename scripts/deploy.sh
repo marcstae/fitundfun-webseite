@@ -62,12 +62,12 @@ main() {
   # Start, damit pb nicht länger steht. Die Ausgabe zu vorher nennt auch die Schreibzugriffe der letzten Stunde.
   local vorher nachher
   vorher=$(mktemp) nachher=$(mktemp)
+  trap "rm -f '$vorher' '$nachher'" EXIT # auch bei Abbruch (Bash führt EXIT auch bei INT/TERM aus)
   if python3 scripts/datenstand.py "$ziel" "$vorher" && python3 scripts/datenstand.py "$daten" "$nachher" >/dev/null; then
     if diff "$vorher" "$nachher"; then echo "Datenstand: unverändert"; else echo "Datenstand: Unterschiede oben prüfen (neue Spalten einer Migration sind erwartet)"; fi
   else
     echo "Datenstand: Vergleich nicht möglich, von Hand prüfen (docs/betrieb.md)" >&2
   fi
-  rm -f "$vorher" "$nachher"
 
   # Secret über stdin, nicht in der Prozessliste.
   printf '{"secret":"%s"}' "$REVALIDATE_SECRET" |

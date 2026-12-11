@@ -100,9 +100,12 @@ try {
     execFileSync("cp", ["-Rp", join(S, "pb_data"), kopie]);
     const vorher = datenstand(kopie).split("\n");
     // statistik_aufbewahrung war früher vom Vergleich ausgenommen; eine neue Spalte steht für eine Migration.
-    sql("update einstellungen set statistik_aufbewahrung = 'x' || coalesce(statistik_aufbewahrung, ''); alter table links add column neu text default 'n'", join(kopie, "data.db"));
-    const anders = datenstand(kopie).split("\n").filter((z) => !vorher.includes(z)).map((z) => z.split(" ")[1]);
-    assert.deepEqual(anders.sort(), ["einstellungen.statistik_aufbewahrung", "links.neu"]);
+    sql("update einstellungen set statistik_aufbewahrung = 'x' || coalesce(statistik_aufbewahrung, ''); update lagerpasswort set passwort = passwort || 'x'; alter table links add column neu text default 'n'", join(kopie, "data.db"));
+    const nachher = datenstand(kopie).split("\n");
+    const anders = nachher.filter((z) => !vorher.includes(z)).map((z) => z.split(" ")[1]);
+    assert.deepEqual(anders.sort(), ["einstellungen.statistik_aufbewahrung", "lagerpasswort", "links.neu"]);
+    // Das Lagerpasswort steht im Klartext in einer Zeile: nie als eigene, per Wörterbuch umkehrbare Prüfsumme.
+    assert.ok(!nachher.some((z) => z.startsWith("inhalt lagerpasswort.")), "keine Prüfsumme nur über das Lagerpasswort");
   });
   let inhaltB1;
   await pruefe("Backup enthält Statistik, alle Daten und alle Dateien (identisch mit dem Live-Stand)", async () => {

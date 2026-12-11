@@ -126,7 +126,8 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Datum:** 2026-12-08
 - **Entscheid:** Auf `fitund.fun` kommen nur Anfragen aus CH, LI, DE, AT, FR und IT durch. Ausnahme sind von Cloudflare verifizierte Bots, also Suchmaschinen und Link-Vorschauen. KI-Crawler und Archive bleiben gesperrt.
 - **Begründung:** Die Familien leben in der Schweiz. Scanner, die eine neue Domain über die Certificate-Transparency-Logs finden, sollen die Statistik nicht verfälschen. Google muss die Seite trotzdem lesen können, damit sie für «fitundfun brigels» auffindbar ist.
-- **Folgen:** Familien in den Ferien ausserhalb dieser Länder kommen nicht an die Dokumente. Ohne die Bot-Ausnahme sieht Google 403. Die Zone `marcstaeuble.ch` erlaubt weiterhin ganz Europa, ihre anderen Dienste sind davon betroffen.
+- **Folgen:** Familien in den Ferien ausserhalb dieser Länder kommen nicht an die Dokumente. Ohne die Bot-Ausnahme sieht Google 403.
+- **Nachtrag 2026-12-11:** Google sah trotzdem 403. Grund war Cloudflares «AI Crawler and Agent access policies» mit «Training: Block»: Cloudflare zählt Googlebot, BingBot und Applebot auch zu den Training-Crawlern. «Training» steht jetzt auf «Allow (do not block)» (wie bei `geissbergyogis.ch`). KI-Crawler und Archive sperrt weiterhin die eigene Firewall-Regel. `robots.txt` bittet Google mit `Google-Extended: Disallow`, die Seite nicht für das Training von Gemini zu nutzen; die Suche bleibt. Die KI-Antworten in der Google-Suche lassen sich davon nicht trennen. Die Zone `marcstaeuble.ch` erlaubt weiterhin ganz Europa, ihre anderen Dienste sind davon betroffen.
 
 ### E-15 DNSSEC und Mail-Schutz
 - **Datum:** 2026-12-08

@@ -60,6 +60,7 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
   - Managed Transform «Add visitor location headers», er liefert Kanton und Ort
   - Transform Rule «Netz an die Website» (Request Header): setzt `x-client-asn` auf `ip.src.asnum`. Daraus zeigt das Cockpit den Anbieter (E-17).
 - **Schutz:** Bot Fight Mode, AI Labyrinth, Client-side security, Erkennung geleakter Zugangsdaten ohne Rate-Limit-Regel
+- **AI Crawler and Agent access policies** (Security → Settings → Bot traffic): Search, Training, Agents auf «Allow». «Training: Block» sperrt auch Googlebot und BingBot (E-14, Nachtrag).
 - **Firewall-Regeln, in dieser Reihenfolge:**
   1. Ausnahme fürs eigene Monitoring
   2. Bot-Prüfung für Skripte, Rechenzentren und die Pfade `/login` und `/admin`
@@ -83,7 +84,7 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 | `curl` bekommt 403 | Bot-Regel: Browser-Kennung setzen (`-A "Mozilla/5.0 … Chrome/…"`). `/login` und `/admin` stellen auch Browsern eine kurze, unsichtbare Prüfung. |
 | Browser: «DNS-Adresse nicht gefunden», `dig` liefert SERVFAIL | Ein Resolver hält nach einem Nameserver-Wechsel noch alte Daten. Mit DNS-over-HTTPS prüfen (`tests/produktion.sh` macht das). Öffentliche Resolver heilen nach Ablauf der TTL. |
 | Cockpit: «Übersicht konnte nicht geladen werden» | Der Browser erreicht `api.fitund.fun` nicht (DNS) oder CORS passt nicht: `PB_ORIGINS` prüfen. |
-| Google: «Zugriffsverbot (403)» | Die Länderregel blockiert. Verifizierte Bots müssen ausgenommen sein (E-14). |
+| Google: «Zugriffsverbot (403)» | Cloudflare-Sicherheitsereignisse für Googlebot ansehen. «Block AI training crawlers» → «Training» muss auf «Allow» stehen; «Nur Schweiz…» → verifizierte Bots müssen ausgenommen sein (E-14). |
 | Plötzlich Besuche aus fernen Ländern | Scanner. Neue Zertifikate erscheinen in den Certificate-Transparency-Logs, Scanner kommen innerhalb von Minuten. Die Länderregel hält sie fern; einzelne Einträge nach E-12 entfernen. |
 | Test-Downloads verfälschen die Statistik | Nur `GET` ab Byte 0 zählt. Für Tests `HEAD` nehmen (`curl -I`). |
 

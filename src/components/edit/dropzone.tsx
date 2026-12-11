@@ -131,7 +131,10 @@ export function Dropzone({
         tabIndex={-1}
         aria-hidden
         className="sr-only"
-        onChange={(e) => handleFiles(e.target.files)}
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = ""; // sonst löst dieselbe Datei nach «Entfernen» kein change mehr aus
+        }}
       />
     </div>
   );

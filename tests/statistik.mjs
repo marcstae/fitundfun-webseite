@@ -35,7 +35,13 @@ try {
   await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
   let id = 0;
   const warten = new Map();
-  const send = (method, params = {}) => new Promise((r) => { const i = ++id; warten.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise((r, f) => {
+    const i = ++id;
+    // Ohne Antwort nach 30 s scheitern statt den ganzen Testlauf (alle.sh) zu blockieren, wie in website.mjs.
+    const uhr = setTimeout(() => { warten.delete(i); f(new Error(`Zeitüberschreitung: ${method}`)); }, 30000);
+    warten.set(i, (m) => { clearTimeout(uhr); warten.delete(i); r(m); });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   ws.onmessage = (e) => { const m = JSON.parse(e.data); warten.get(m.id)?.(m); };
   const js = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.result.value;
   const pfad = () => js("location.pathname + location.search");
@@ -255,7 +261,7 @@ try {
   assert.deepEqual(besuche, { Besucher: "1", Seitenaufrufe: "4", Downloads: "2", Lagerpasswort: "1 / 3" });
   const zeitstrahl = await js("[...document.querySelectorAll('section a[href^=\"#b-\"]')].map((a) => a.textContent.trim())");
   assert.deepEqual(zeitstrahl, ["Mac aus Chur GR"]);
-  const weg = await js("[...document.querySelectorAll('li[id^=\"b-\"] ol > li')].map((l) => l.querySelector('summary')?.textContent.trim() ?? l.textContent.trim()).join(' | ')");
+  const weg = await js("[...document.querySelectorAll('li:has(> [id^=\"b-\"]) ol > li')].map((l) => l.querySelector('summary')?.textContent.trim() ?? l.textContent.trim()).join(' | ')");
   for (const t of ["Startseite", "Kontakt", "Lagerpasswort falsch3×", "Lagerpasswort richtig", INTERN_NAME, PUB_NAME])
     assert.ok(weg.includes(t), `Schritte: «${t}» in ${weg}`);
   await js("document.querySelector('section a[href^=\"#b-\"]').click()");

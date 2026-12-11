@@ -107,7 +107,13 @@ try {
   ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
   await new Promise((r) => { ws.onopen = r; });
   let n = 0; const w = new Map(); const konsole = []; const dialoge = [];
-  const send = (method, params = {}) => new Promise((r) => { const i = ++n; w.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise((r, f) => {
+    const i = ++n;
+    // Ohne Antwort nach 30 s scheitern statt den ganzen Testlauf (alle.sh) zu blockieren, wie in website.mjs.
+    const uhr = setTimeout(() => { w.delete(i); f(new Error(`Zeitüberschreitung: ${method}`)); }, 30000);
+    w.set(i, (m) => { clearTimeout(uhr); w.delete(i); r(m); });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.id) return w.get(m.id)?.(m);
@@ -153,6 +159,11 @@ try {
   log("  Karten:", JSON.stringify(karten));
   pruefe("Passwort erst richtig, später falsch: ohne behauptete Reihenfolge", karten.includes("Lagerpasswort 3-mal falsch eingegeben, einmal richtig"), karten.join(" | "));
   pruefe("Raten über 6 Geräte gibt eine Karte für den Tag", karten.some((k) => /^Lagerpasswort am .+ \d+-mal falsch eingegeben, von \d+ Geräten$/.test(k)), karten.join(" | "));
+  const verlauf = await js(`(() => {
+    const personen = [...document.querySelectorAll("section[aria-labelledby=hinweise-titel] details")].filter((d) => !d.parentElement.closest("details") && [...d.querySelectorAll("a")].some((a) => a.textContent.includes("Alle Einzelheiten")));
+    return [personen.length, personen.filter((d) => d.textContent.includes("Letzte Schritte")).length];
+  })()`);
+  pruefe("Letzte Schritte für die ersten 5 Personen (Raten- und Wochen-Hinweise zählen nicht mit)", verlauf[1] === Math.min(5, verlauf[0]), JSON.stringify(verlauf));
   pruefe("Ferien in Italien allein geben keine Karte", !karten.some((k) => /Italien/.test(k)));
   const ratenLinks = await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details')].find((d) => /von \\d+ Geräten/.test(d.querySelector('summary')?.textContent ?? ''))?.querySelectorAll('a[href*=\"/besucher/\"]').length ?? -1");
   pruefe("Raten-Hinweis: nur Geräte mit falscher Eingabe an diesem Tag", ratenLinks === 8 && !(await js(`!!document.querySelector('section[aria-labelledby=hinweise-titel] a[href$="${h(50)}"]')`)), `${ratenLinks} Geräte`);
@@ -181,13 +192,17 @@ try {
   pruefe("Ungültiger Dokument-Parameter wird ignoriert (Tagesansicht)", await js("!!document.querySelector('nav[aria-label=Tag]')"));
   // Besuche (Zeitstrahl): Grenzfälle der Parameter, leerer Tag, sehr aktive Person, Handy.
   await geh("/admin/statistik/besucher?tag=2999-01-01&stunde=99");
-  pruefe("Besuche: Tag in der Zukunft und unsinnige Stunde fallen auf heute zurück", (await js("document.querySelectorAll('li[id^=\"b-\"]').length")) > 0 && !(await js("document.body.textContent.includes('99–100 Uhr')")));
-  const aktivZeile = await js(`document.querySelector('li[id="b-${h(14)}"]')?.textContent ?? ''`);
+  pruefe("Besuche: Tag in der Zukunft und unsinnige Stunde fallen auf heute zurück", (await js("document.querySelectorAll('li:has(> [id^=\"b-\"])').length")) > 0 && !(await js("document.body.textContent.includes('99–100 Uhr')")));
+  const aktivZeile = await js(`document.querySelector('li:has(> [id="b-${h(14)}"])')?.textContent ?? ''`);
   pruefe("Besuche: 2099 gleiche Seitenaufrufe nach dem Einstieg stehen als ein Schritt «2099×»", /Startseite\s*2099×/.test(aktivZeile), aktivZeile.slice(0, 120));
   pruefe("Besuche: Desktop ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"));
-  const haus = await js(`document.querySelector('li[id="b-${h(20)}"]')?.textContent ?? ''`);
+  const haus = await js(`document.querySelector('li:has(> [id="b-${h(20)}"])')?.textContent ?? ''`);
   pruefe("Besuche: zwei Geräte mit gleicher IP im selben Kanton sind ein Haushalt", /Haushalt/.test(haus) && /2 Geräte aus Genf GE/.test(haus), haus.slice(0, 120));
-  pruefe("Besuche: Bern (gestern) gehört nicht dazu", !(await js(`!!document.querySelector('li[id="b-${h(19)}"]')`)));
+  const kachel = await js("[...document.querySelectorAll('main dl > div')].find((d) => d.querySelector('dt')?.textContent.trim() === 'Besucher')?.querySelector('dd')?.textContent");
+  const uebersichtHeute = (await api(`/api/statistik?von=${tag(t0)}&bis=${tag(t0)}`)).summen.besucher;
+  pruefe("Besuche: Kachel «Besucher» zählt wie die Übersicht (Ratende ohne Seitenaufruf nicht)", Number(kachel) === uebersichtHeute, `${kachel} statt ${uebersichtHeute}`);
+  pruefe("Besuche: jedes Gerät eines Haushalts hat seinen Anker (Links von Person und Tag)", await js(`!!document.getElementById("b-${h(20)}") && !!document.getElementById("b-${h(21)}")`));
+  pruefe("Besuche: Bern (gestern) gehört nicht dazu", !(await js(`!!document.querySelector('li:has(> [id="b-${h(19)}"])')`)));
   await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
   await geh("/admin/statistik/besucher");
   pruefe("Besuche: Handy ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"), `${await js("document.documentElement.scrollWidth")}`);
@@ -195,14 +210,18 @@ try {
   await geh("/admin/statistik/besucher?tag=2000-01-01");
   pruefe("Besuche: leerer Tag mit Hinweis und Weg zum nächsten Tag", (await js("document.body.textContent")).includes("An diesem Tag gab es keine Besuche.") && (await js("!!document.querySelector('nav[aria-label=Tag] a[href*=\"tag=\"]')")));
   await geh(`/admin/statistik/besucher?stunde=${Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Zurich" }).format(new Date(t0)))}`);
-  pruefe("Besuche: eine Stunde zeigt nur, wer in dieser Stunde aktiv war", (await js("document.querySelectorAll('li[id^=\"b-\"]').length")) > 0 && (await js("document.body.textContent.includes('Ganzer Tag')")));
-  // Obergrenze: 500 ältere Personen mit Lagerpasswort dazu, die Liste ist dann gekürzt und die Seite sagt es.
-  const alt = Array.from({ length: 500 }, (_, i) => zeile(h(1000 + i), "freischaltung", t0 - 40 * 86400e3 + i * 1000, { ip: `198.51.100.${i % 250}` }));
+  pruefe("Besuche: eine Stunde zeigt nur, wer in dieser Stunde aktiv war", (await js("document.querySelectorAll('li:has(> [id^=\"b-\"])').length")) > 0 && (await js("document.body.textContent.includes('Ganzer Tag')")));
+  // Obergrenze: 500 ältere Personen, die Dokument A geladen haben; beide Listen sind dann gekürzt und die Seiten sagen es.
+  const alt = Array.from({ length: 500 }, (_, i) => zeile(h(1000 + i), "download", t0 - 40 * 86400e3 + i * 1000, { ...intern(A), ip: `198.51.100.${i % 250}` }));
   for (let i = 0; i < alt.length; i += 250) sql(`insert into statistik (id,tag,typ,pfad,sammlung,dokument,herkunft,geraet,system,land,region,besucher,created,quelle,ip,ua,ort,asn) values ${alt.slice(i, i + 250).join(",")}`);
   const voll = await api("/api/statistik/hinweise");
   pruefe("Mehr als 500 Personen: Liste gekürzt und als gekürzt gemeldet", voll.gekuerzt === true && voll.personen.length === 500 && voll.personen.some((p) => p.besucher === h(1)), `${voll.gekuerzt}, ${voll.personen.length}`);
   await geh("/admin/statistik/hinweise");
   pruefe("Gekürzte Liste: die Seite sagt es", /nur die 500 zuletzt aktiven Personen/.test(await js("document.querySelector('main')?.textContent ?? ''")));
+  const mitDokument = await api(`/api/statistik/hinweise?dokument=${A}`);
+  pruefe("«Wer hat es geladen» mit über 500 Personen: als gekürzt gemeldet", mitDokument.dokumentGekuerzt === true && mitDokument.dokument.length === 500, `${mitDokument.dokumentGekuerzt}, ${mitDokument.dokument?.length}`);
+  await geh(`/admin/statistik/besucher?dokument=${A}`);
+  pruefe("«Wer hat es geladen»: die Seite sagt, dass gekürzt ist", /Nur die 500 zuletzt aktiven Personen/.test(await js("document.querySelector('main')?.textContent ?? ''")));
   pruefe("Keine Fehler in der Browser-Konsole", konsole.length === 0, konsole.slice(0, 3).join(" | "));
 } catch (e) {
   pruefe(`Ablauf: ${e.message}`, false);

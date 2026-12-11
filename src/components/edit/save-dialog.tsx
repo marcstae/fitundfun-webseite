@@ -71,7 +71,12 @@ export function useFormular<T>(start: T, sonstGeaendert = false) {
   useLeaveGuard(dirty);
   // Stabil, damit es in useCallback/useEffect-Abhängigkeiten stehen kann (z. B. nach dem Laden).
   const alsGespeichert = React.useCallback((neu: T) => setGespeichert(JSON.stringify(neu)), []);
-  return { wert, setWert, dirty, alsGespeichert };
+  // Nach dem Speichern den bereinigten Stand zeigen, ausser es wurde seit dem Klick weitergetippt (bleibt ungespeichert).
+  const nachSpeichern = React.useCallback((abgeschickt: T, neu: T) => {
+    setWert((w) => (w === abgeschickt ? neu : w));
+    setGespeichert(JSON.stringify(neu));
+  }, []);
+  return { wert, setWert, dirty, alsGespeichert, nachSpeichern };
 }
 
 /**

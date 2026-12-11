@@ -50,7 +50,13 @@ try {
   const warten = new Map();
   const rueckfragen = [];
   let plan = [];
-  const send = (method, params = {}) => new Promise((r) => { const i = ++id; warten.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise((r, f) => {
+    const i = ++id;
+    // Ohne Antwort nach 30 s scheitern statt den ganzen Testlauf (alle.sh) zu blockieren, wie in website.mjs.
+    const uhr = setTimeout(() => { warten.delete(i); f(new Error(`Zeitüberschreitung: ${method}`)); }, 30000);
+    warten.set(i, (m) => { clearTimeout(uhr); warten.delete(i); r(m); });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.method === "Page.javascriptDialogOpening") {

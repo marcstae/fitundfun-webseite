@@ -63,7 +63,7 @@ export default async function BesucherPage({ searchParams }: { searchParams: Pro
       <StatistikKopf aktiv="besucher" offen={hinweise?.offen.length ?? 0} />
       <AnkerOeffnen />
       {dokument ? (
-        <DokumentPersonen personen={hinweise?.dokument ?? []} name={await dokumentName(pb, dokument)} />
+        <DokumentPersonen personen={hinweise?.dokument ?? []} gekuerzt={!!hinweise?.dokumentGekuerzt} name={await dokumentName(pb, dokument)} />
       ) : !daten ? (
         <p role="alert" className="mt-8 rounded-[1.5rem] border border-ink/10 bg-white p-5 text-sm font-semibold text-ink">
           Die Statistik ist gerade nicht erreichbar. Bitte später nochmals versuchen.
@@ -91,6 +91,9 @@ function Tag({ daten, heute, stunde, mitHinweis }: { daten: BesuchTag; heute: st
   const inStunde = (e: Spur) => stunde === null || Number(STUNDE.format(pbZeit(e.created))) === stunde;
   const gruppen = besucheGruppieren(daten.ereignisse.filter(inStunde));
   const haeuser = haushalte(gruppen, info);
+  // Wie die Übersicht: Wer nur ein falsches Lagerpasswort eingab, zählt nicht als Besucher (bleibt aber im Zeitstrahl).
+  const besucher = gruppen.filter((g) => g.ereignisse.some((e) => e.typ !== "fehlversuch"));
+  const besucherHaeuser = haushalte(besucher, info).length;
   const alle = gruppen.flatMap((g) => g.ereignisse);
   const link = (t: string) => `/admin/statistik/besucher?tag=${t}`;
   const alt = new Set(alle.filter((e) => e.host === ALTE_ADRESSE).map((e) => e.besucher)).size;
@@ -122,7 +125,7 @@ function Tag({ daten, heute, stunde, mitHinweis }: { daten: BesuchTag; heute: st
       </nav>
 
       <dl className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Kennzahl icon={Users} titel="Besucher" wert={gruppen.length} unter={haeuser.length < gruppen.length ? `in ${haeuser.length} Haushalten` : undefined} kachel="bg-sky-100 text-sky-800" />
+        <Kennzahl icon={Users} titel="Besucher" wert={besucher.length} unter={besucherHaeuser < besucher.length ? `in ${besucherHaeuser} Haushalten` : undefined} kachel="bg-sky-100 text-sky-800" />
         <Kennzahl icon={Eye} titel="Seitenaufrufe" wert={alle.filter((e) => e.typ === "seite").length} kachel="bg-slate-100 text-slate-700" />
         <Kennzahl icon={Download} titel="Downloads" wert={new Set(alle.filter((e) => e.typ === "download").map((e) => `${e.besucher}|${e.dokument}`)).size} unter="je Person und Dokument" kachel="bg-blue-100 text-blue-800" />
         <Kennzahl icon={KeyRound} titel="Lagerpasswort" wert={`${alle.filter((e) => e.typ === "freischaltung").length} / ${alle.filter((e) => e.typ === "fehlversuch").length}`} unter="richtig / falsch" kachel="bg-orange-100 text-orange-800" />
@@ -140,7 +143,11 @@ function Tag({ daten, heute, stunde, mitHinweis }: { daten: BesuchTag; heute: st
           <Kasten titel="Was die Besucher gemacht haben" text="Je Haushalt, neueste zuoberst. Jede Zeile klappt auf: Uhrzeit, ganze Adresse, Herkunft.">
             <ul className="space-y-4">
               {haeuser.map((h) => (
-                <li key={h.schluessel} id={`b-${h.schluessel}`} className="scroll-mt-24">
+                <li key={h.schluessel}>
+                  {/* Ein Anker je Gerät: Links von der Person oder vom Tag zeigen auf ihr eigenes Gerät. */}
+                  {h.mitglieder.map((m) => (
+                    <span key={m.besucher} id={`b-${m.besucher}`} className="block scroll-mt-24" />
+                  ))}
                   <Haushalt haus={h} info={info} hinweis={h.mitglieder.some((m) => mitHinweis.has(m.besucher))} />
                 </li>
               ))}
@@ -293,12 +300,12 @@ function Haushalt({ haus, info, hinweis }: { haus: Haus; info: Map<string, Info>
 }
 
 /** Wer ein Dokument geladen hat (Klick auf ein Dokument in der Übersicht), neueste zuerst. */
-function DokumentPersonen({ personen, name }: { personen: Person[]; name: string }) {
+function DokumentPersonen({ personen, gekuerzt, name }: { personen: Person[]; gekuerzt: boolean; name: string }) {
   return (
     <section className="mt-6 rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-6">
       <h2 className="font-display text-xl text-ink">Wer hat «{name}» geladen</h2>
       <p className="mt-1 text-sm text-muted">
-        Neueste zuerst.{" "}
+        Neueste zuerst.{gekuerzt ? ` Nur die ${personen.length} zuletzt aktiven Personen.` : ""}{" "}
         <Link href="/admin/statistik/besucher" className="font-bold text-ink underline decoration-ink/20 underline-offset-4">
           Zu den Besuchern von heute
         </Link>

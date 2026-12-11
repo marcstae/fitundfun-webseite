@@ -6,7 +6,11 @@ export const dynamic = "force-dynamic";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/login"] },
+    rules: [
+      { userAgent: "*", allow: "/", disallow: ["/api/", "/login"] },
+      // Google-Suche ja, Training von Googles KI (Gemini) nein; Googlebot selbst ruft für beides ab (E-14).
+      { userAgent: "Google-Extended", disallow: "/" },
+    ],
     sitemap: `${siteUrl()}/sitemap.xml`,
   };
 }

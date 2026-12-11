@@ -192,6 +192,7 @@ try {
     const robots = await js("fetch('/robots.txt').then((r) => r.text())");
     assert.match(robots, /Disallow: \/api\//);
     assert.match(robots, /Disallow: \/login/);
+    assert.match(robots, /User-Agent: Google-Extended\nDisallow: \/\n/);
     const sitemap = await js("fetch('/sitemap.xml').then((r) => r.text())");
     assert.match(sitemap, /<loc>/);
   });

@@ -144,9 +144,9 @@ function Tag({ daten, heute, stunde, mitHinweis }: { daten: BesuchTag; heute: st
             <ul className="space-y-4">
               {haeuser.map((h) => (
                 <li key={h.schluessel}>
-                  {/* Ein Anker je Gerät: Links von der Person oder vom Tag zeigen auf ihr eigenes Gerät. */}
+                  {/* Ein Anker je Gerät für Links von Person und Tag; div, weil span:target eine Ereigniszeile markiert. */}
                   {h.mitglieder.map((m) => (
-                    <span key={m.besucher} id={`b-${m.besucher}`} className="block scroll-mt-24" />
+                    <div key={m.besucher} id={`b-${m.besucher}`} className="scroll-mt-24" />
                   ))}
                   <Haushalt haus={h} info={info} hinweis={h.mitglieder.some((m) => mitHinweis.has(m.besucher))} />
                 </li>

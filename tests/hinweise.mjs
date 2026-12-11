@@ -202,6 +202,10 @@ try {
   const uebersichtHeute = (await api(`/api/statistik?von=${tag(t0)}&bis=${tag(t0)}`)).summen.besucher;
   pruefe("Besuche: Kachel «Besucher» zählt wie die Übersicht (Ratende ohne Seitenaufruf nicht)", Number(kachel) === uebersichtHeute, `${kachel} statt ${uebersichtHeute}`);
   pruefe("Besuche: jedes Gerät eines Haushalts hat seinen Anker (Links von Person und Tag)", await js(`!!document.getElementById("b-${h(20)}") && !!document.getElementById("b-${h(21)}")`));
+  // Markiert (ring) wird nur das angesprungene Ereignis, beim Sprung zu einem Gerät keine Zeile.
+  const markiert = async (ziel) => { await js(`location.hash = ${JSON.stringify(ziel)}`); await sleep(200); return js(`[...document.querySelectorAll("details")].filter((d) => getComputedStyle(d).boxShadow !== "none").length`); };
+  const ereignis = await js(`document.querySelector('li:has(> [id="b-${h(20)}"]) [id^="e-"]')?.id`);
+  pruefe("Besuche: Sprung zu einem Gerät markiert keine Zeile, Sprung zu einem Ereignis genau eine", (await markiert(`#b-${h(21)}`)) === 0 && (await markiert(`#${ereignis}`)) === 1, ereignis);
   pruefe("Besuche: Bern (gestern) gehört nicht dazu", !(await js(`!!document.querySelector('li:has(> [id="b-${h(19)}"])')`)));
   await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
   await geh("/admin/statistik/besucher");

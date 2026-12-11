@@ -20,7 +20,7 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
   const [removeVideo, setRemoveVideo] = React.useState(false);
   const [removePoster, setRemovePoster] = React.useState(false);
   // Dateien gehören nicht in den Schnappschuss (JSON), sie zählen über den zweiten Parameter.
-  const { wert: title, setWert: setTitle, dirty, alsGespeichert } = useFormular(
+  const { wert: title, setWert: setTitle, dirty, nachSpeichern } = useFormular(
     initial?.hero_titel || HERO_TITEL,
     !!video || !!poster || removeVideo || removePoster
   );
@@ -38,6 +38,7 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
       toast.error("Bitte einen Titel eingeben.");
       return;
     }
+    const abgeschickt = title;
     await run(async () => {
       const form = new FormData();
       form.set("hero_titel", title.trim());
@@ -50,9 +51,7 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
         ? await pbBrowser().collection("einstellungen").update<EinstellungenRecord>(record.id, form)
         : await pbBrowser().collection("einstellungen").create<EinstellungenRecord>(form);
       setRecord(saved);
-      const gespeicherterTitel = saved.hero_titel || HERO_TITEL;
-      setTitle(gespeicherterTitel);
-      alsGespeichert(gespeicherterTitel);
+      nachSpeichern(abgeschickt, saved.hero_titel || HERO_TITEL);
       setVideo(null);
       setPoster(null);
       setRemoveVideo(false);

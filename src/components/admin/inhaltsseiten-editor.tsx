@@ -56,7 +56,7 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
   const [bildName, setBildName] = React.useState(seite?.bilder?.[0] || "");
   const [bild, setBild] = React.useState<File | null>(null);
   const [bildEntfernen, setBildEntfernen] = React.useState(false);
-  const { wert, setWert, dirty, alsGespeichert } = useFormular(
+  const { wert, setWert, dirty, nachSpeichern } = useFormular(
     {
       titel: seite?.titel || LAGERHAUS_TITEL,
       einleitung: seite?.inhalt || LAGERHAUS_EINLEITUNG,
@@ -80,6 +80,7 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
       toast.error("Der Link zur Website ist ungültig. Er muss mit https:// beginnen.");
       return;
     }
+    const abgeschickt = wert;
     const neu = {
       titel: wert.titel.trim() || LAGERHAUS_TITEL,
       einleitung: wert.einleitung,
@@ -105,8 +106,7 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
       setBildName(saved.bilder?.[0] || "");
       setBild(null);
       setBildEntfernen(false);
-      setWert(neu);
-      alsGespeichert(neu);
+      nachSpeichern(abgeschickt, neu);
     });
   };
 
@@ -184,7 +184,7 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
 
 export function KontaktEditor({ seite }: { seite: SeiteRecord | null }) {
   const [id, setId] = React.useState(seite?.id);
-  const { wert, setWert, dirty, alsGespeichert } = useFormular({
+  const { wert, setWert, dirty, nachSpeichern } = useFormular({
     titel: seite?.titel || KONTAKT_TITEL,
     notfall: notfallKontakt(seite?.daten),
   });
@@ -198,13 +198,13 @@ export function KontaktEditor({ seite }: { seite: SeiteRecord | null }) {
       toast.error("Die Notfallnummer darf nur Ziffern, Leerzeichen und + ( ) / - enthalten.");
       return;
     }
+    const abgeschickt = wert;
     const neu = { titel: wert.titel.trim() || KONTAKT_TITEL, notfall: notfallKontakt({ notfall }) };
     await run(async () => {
       // Andere Angaben in seiten.daten bleiben erhalten.
       const saved = await seiteSpeichern(id, "kontakt", { titel: neu.titel, daten: { ...objekt(seite?.daten), notfall } });
       setId(saved.id);
-      setWert(neu);
-      alsGespeichert(neu);
+      nachSpeichern(abgeschickt, neu);
     });
   };
 

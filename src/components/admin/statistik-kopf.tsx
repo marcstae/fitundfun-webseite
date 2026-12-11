@@ -67,12 +67,13 @@ export function HinweisZeile({ offen }: { offen: Hinweis[] }) {
 }
 
 type GesehenRecord = { id: string; schluessel: string; stand: string; updated: string; expand?: { von?: { name?: string; email?: string } } };
-/** gekuerzt: Die Personenliste hat die Obergrenze des Hooks erreicht (MAX_PERSONEN in statistik.js). */
+/** gekuerzt, dokumentGekuerzt: Die Liste hat die Obergrenze des Hooks erreicht (MAX_PERSONEN in statistik.js). */
 export type HinweisDaten = {
   personen: Person[];
   gekuerzt: boolean;
   wochen: Woche[];
   dokument: Person[] | null;
+  dokumentGekuerzt: boolean;
   passwortTage: PasswortTag[];
   tage30: { tag: string; besucher: number; alt: number }[];
 };

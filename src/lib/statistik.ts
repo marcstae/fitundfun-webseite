@@ -478,6 +478,8 @@ export interface Spur {
   id?: string;
   /** Über welche Adresse (fitund.fun oder die alte); leer bei Einträgen vor E-18. */
   host?: string;
+  /** Gerät (Besucher-Hash); nur in Ansichten mit mehreren Geräten (Haushalt). */
+  besucher?: string;
   created: string;
   typ: "seite" | "download" | "freischaltung" | "fehlversuch";
   pfad: string;
@@ -535,7 +537,7 @@ export function ereignisZeilen<T extends Spur>(liste: T[], pauseAb = 10): Zeile<
     if (minuten >= pauseAb) aus.push({ art: "pause", minuten });
     const letzte = aus.at(-1);
     const vorher = letzte && "ereignisse" in letzte ? letzte.ereignisse[0] : null;
-    if (vorher && vorher.typ === e.typ && vorher.pfad === e.pfad && vorher.dokument === e.dokument) (letzte as { ereignisse: T[] }).ereignisse.push(e);
+    if (vorher && vorher.besucher === e.besucher && vorher.typ === e.typ && vorher.pfad === e.pfad && vorher.dokument === e.dokument) (letzte as { ereignisse: T[] }).ereignisse.push(e);
     else aus.push({ art: e.typ, ereignisse: [e] });
   });
   return aus;

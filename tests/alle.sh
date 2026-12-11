@@ -9,7 +9,8 @@ S=${TEST_DIR:-$R/.test}
 cd "$R"
 fehler=0
 echo "== Unit-Tests"; npm test 2>&1 | grep -E "^ℹ (pass|fail)" ; npm test > /dev/null 2>&1 || fehler=1
-echo "== Setup"; bash tests/umgebung.sh "${1:-}" 2>&1 | tail -1
+# Ohne Server laufen die Tests nur in Folgefehler: bei gescheitertem Setup mit seinem Log abbrechen.
+echo "== Setup"; setup=$(bash tests/umgebung.sh "${1:-}" 2>&1) || { echo "$setup" | tail -30; echo "== Ergebnis: FEHLER (Setup)"; exit 1; }; echo "$setup" | tail -1
 Q='select slug||"|"||titel||"|"||coalesce(daten,"") from seiten order by slug; select hero_titel||"|"||akzentfarbe from einstellungen; select jahr||"|"||titel||"|"||status from lager order by jahr; select titel||"|"||url||"|"||sort from links order by sort; select id||"|"||name from dokumente order by id; select id||"|"||name from dokumente_intern order by id; select count(*) from kontakte; select count(*) from kontaktgruppen;'
 sqlite3 $S/pb_data/data.db "$Q" > $S/vorher-e2e.txt
 echo "== Server-Grenzfälle"; bash tests/server.sh > $S/server-test.out; r=$?; echo "$(grep -c '^✔' $S/server-test.out) ok, $(grep -c '^✘' $S/server-test.out) Fehler"; grep '^✘' $S/server-test.out; [ $r = 0 ] || fehler=1

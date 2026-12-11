@@ -208,6 +208,7 @@ function hinweisDaten(dokument) {
   // bleiben in der Übersicht. Hält die Seite auch mit 5 gespeicherten Saisons schnell.
   const tagVor = (tage) => new Date(Date.now() - tage * 86400 * 1000).toISOString().slice(0, 10);
   const alle = personen(tagVor(400), "9999-12-31", {});
+  const geladen = dokument ? personen("2000-01-01", "9999-12-31", { dokument: dokument }) : null;
   return {
     personen: alle,
     gekuerzt: alle.length >= MAX_PERSONEN,
@@ -219,7 +220,8 @@ function hinweisDaten(dokument) {
       { montag: "", seitenaufrufe: 0, besucher: 0 },
       { seit: tagVor(210) }
     ),
-    dokument: dokument ? personen("2000-01-01", "9999-12-31", { dokument: dokument }) : null,
+    dokument: geladen,
+    dokumentGekuerzt: !!geladen && geladen.length >= MAX_PERSONEN,
     // Besucher je Tag der letzten 30 Tage, davon über die alte Adresse (nach dem Umzug, also per Weiterleitung).
     tage30: abfrage(
       `SELECT tag, COUNT(DISTINCT besucher) AS besucher,

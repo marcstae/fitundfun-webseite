@@ -510,6 +510,8 @@ test("besucheGruppieren, ereignisZeilen und haushalte: eine Zeile je Ereignis, G
     ["seite 1", "seite 1", "freischaltung 1", "download 2", "download 1", "Pause 17", "seite 1"]
   );
   assert.deepEqual(ereignisZeilen([]), []);
+  // Haushalt: zwei Geräte auf derselben Seite bleiben zwei Zeilen (jede mit ihrem Gerät).
+  assert.equal(ereignisZeilen([e("a", "14:00:00", "seite", "/"), e("c", "14:00:10", "seite", "/")]).length, 2);
   // a und c teilen IP und Kanton (Haushalt), b ist allein; neueste Aktivität zuerst.
   const info = new Map([["a", { ip: "198.51.100.1", region: "CH-AG" }], ["c", { ip: "198.51.100.1", region: "CH-AG" }], ["b", { ip: "198.51.100.1", region: "CH-ZH" }]]);
   assert.deepEqual(haushalte(gruppen, info).map((h) => [h.mitglieder.map((m) => m.besucher).join("+"), h.ereignisse.length]), [["a+c", 8], ["b", 2]]);

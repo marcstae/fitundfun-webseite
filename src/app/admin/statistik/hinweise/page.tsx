@@ -77,9 +77,10 @@ export default async function HinweisePage() {
 
   const offen = daten.offen;
   // Belege: Verlauf der offenen Personen, Seiten und Herkunft der Wochen.
+  const mitVerlauf = offen.filter((h) => h.art === "person").slice(0, 5);
   const [details, wochen] = await Promise.all([
     // Verlauf nur für die ersten 5 Personen (je eine Abfrage); die übrigen über «Alle Einzelheiten».
-    Promise.all(offen.map((h, i) => (h.art === "person" && i < 5 ? pb.send<BesucherDetail>(`/api/statistik/besucher/${h.person.besucher}`, {}).catch(() => null) : null))),
+    Promise.all(offen.map((h) => (h.art === "person" && mitVerlauf.includes(h) ? pb.send<BesucherDetail>(`/api/statistik/besucher/${h.person.besucher}`, {}).catch(() => null) : null))),
     Promise.all(offen.map((h) => (h.art === "woche" ? pb.send<Auswertung>("/api/statistik", { query: { von: h.woche.montag, bis: tagPlus(h.woche.montag, 6) } }).catch(() => null) : null))),
   ]);
   // Nur Jahre mit einem Lager in der Datenbank, keine Lücken auffüllen.

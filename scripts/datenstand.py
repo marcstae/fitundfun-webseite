@@ -3,7 +3,14 @@
 # scripts/deploy.sh vergleicht damit die Kopie vor dem Deploy mit dem Stand danach. Von Hand:
 # ssh <server> "python3 - <pb_data> /tmp/vorher.txt" < scripts/datenstand.py, dann diff.
 # Auch für tests/backup.mjs (Backup = Stand vorher).
-import hashlib, json, os, shutil, sqlite3, sys, tempfile, time
+import hashlib, json, os, shutil, signal, sqlite3, sys, tempfile, time
+
+# Abbruch (SSH-Verbindung weg, kill) wie ein normales Ende behandeln: finally löscht die Kopie der Datenbank.
+for sig in (signal.SIGHUP, signal.SIGTERM):
+    signal.signal(sig, lambda *_: sys.exit(1))
+# Ganze Zeile statt je Spalte: lagerpasswort.passwort ist Klartext in einer einzigen Zeile, allein gehasht wäre es
+# per Wörterbuch umkehrbar. Zusammen mit dem gesalzenen password_hash ist die Prüfsumme es nicht.
+GANZE_ZEILE = {"lagerpasswort"}
 
 quelle, ausgabe = sys.argv[1], sys.argv[2]
 tmp = tempfile.mkdtemp(prefix="fitundfun-check-")
@@ -28,7 +35,14 @@ try:
     for n in namen:
         if n.startswith("_"):
             continue
-        for c in [r[1] for r in db.execute(f"pragma table_info([{n}])")]:
+        spalten = [r[1] for r in db.execute(f"pragma table_info([{n}])")]
+        if n in GANZE_ZEILE:
+            h = hashlib.sha256()
+            for row in db.execute(f"select {', '.join('[' + c + ']' for c in sorted(spalten))} from [{n}] order by id"):
+                h.update(repr(row).encode())
+            zeilen.append(f"inhalt {n} {h.hexdigest()[:16]}")
+            continue
+        for c in spalten:
             h = hashlib.sha256()
             for (wert,) in db.execute(f"select [{c}] from [{n}] order by id"):
                 h.update(repr(wert).encode())

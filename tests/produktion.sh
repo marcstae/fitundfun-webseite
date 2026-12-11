@@ -27,8 +27,9 @@ pruefe "DS-Eintrag bei der Registry" "0 AD Antworten" "$(doh "$HOST" DS)"
 echo "== Weiterleitungen"
 pruefe "http → https" "301 $SITE/" "$(ziel "http://$HOST/")"
 pruefe "www → Hauptdomain, Pfad und Parameter bleiben" "301 $SITE/kontakt?x=1" "$(ziel "https://www.$HOST/kontakt?x=1")"
-pruefe "alte Domain → neue, Pfad und Parameter bleiben" "301 $SITE/kontakt?x=1&y=2" "$(ziel "$ALT/kontakt?x=1&y=2")"
-pruefe "alte Domain /admin → neue" "301 $SITE/admin" "$(ziel "$ALT/admin")"
+# Die Weiterleitung hängt ?alt=1 an: So erkennt die Statistik die alte Adresse (E-18).
+pruefe "alte Domain → neue, Pfad und Parameter bleiben" "301 $SITE/kontakt?alt=1&x=1&y=2" "$(ziel "$ALT/kontakt?x=1&y=2")"
+pruefe "alte Domain /admin → neue" "301 $SITE/admin?alt=1&" "$(ziel "$ALT/admin")"
 
 echo "== Seiten"
 for p in / /lager /lagerhaus /kontakt; do pruefe "$p" "200" "$(ziel "$SITE$p" | cut -d' ' -f1)"; done
@@ -48,7 +49,7 @@ lager=$(echo "$dok" | grep -oE "/lager/[0-9]{4}")
 link=$(holen "$SITE$lager" | grep -oE '/api/download/dokumente/[a-z0-9]{15}/[^"?# ]+' | head -1)
 if [ -n "$link" ]; then
   pruefe "Dokument-Link liefert die Datei" "200" "$(k -o /dev/null -I -A "$UA" -w "%{http_code}" "$SITE$link")"
-  pruefe "alter Dokument-Link → neue Domain" "301 $SITE$link" "$(k -o /dev/null -I -A "$UA" -w "%{http_code} %{redirect_url}" "$ALT$link")"
+  pruefe "alter Dokument-Link → neue Domain" "301 $SITE$link?alt=1&" "$(k -o /dev/null -I -A "$UA" -w "%{http_code} %{redirect_url}" "$ALT$link")"
 else
   echo "✘ kein Dokument-Link auf $SITE$lager gefunden"; fehler=1
 fi

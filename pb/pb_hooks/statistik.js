@@ -236,7 +236,8 @@ function hinweisDaten(dokument) {
     passwortTage: abfrage(
       `SELECT tag, COUNT(CASE WHEN typ = 'freischaltung' THEN 1 END) AS richtig, COUNT(CASE WHEN typ = 'fehlversuch' THEN 1 END) AS falsch,
               COUNT(DISTINCT CASE WHEN typ = 'fehlversuch' THEN besucher END) AS geraete,
-              COUNT(DISTINCT CASE WHEN typ = 'fehlversuch' AND EXISTS (SELECT 1 FROM statistik f WHERE f.besucher = statistik.besucher AND f.typ = 'freischaltung') THEN besucher END) AS mitRichtig,
+              -- IN ohne Bezug (einmal je Abfrage), kein EXISTS je Zeile: 20 000 Fehlversuche einer Person kosteten damit 78 s.
+              COUNT(DISTINCT CASE WHEN typ = 'fehlversuch' AND besucher IN (SELECT besucher FROM statistik WHERE typ = 'freischaltung') THEN besucher END) AS mitRichtig,
               COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN typ = 'fehlversuch' THEN besucher END), '') AS falschVon
        FROM statistik WHERE typ IN ('freischaltung', 'fehlversuch') AND tag >= {:seit} GROUP BY tag ORDER BY tag`,
       { tag: "", richtig: 0, falsch: 0, geraete: 0, mitRichtig: 0, falschVon: "" },

@@ -228,6 +228,12 @@ try {
   pruefe("«Wer hat es geladen» mit über 500 Personen: als gekürzt gemeldet", mitDokument.dokumentGekuerzt === true && mitDokument.dokument.length === 500, `${mitDokument.dokumentGekuerzt}, ${mitDokument.dokument?.length}`);
   await geh(`/admin/statistik/besucher?dokument=${A}`);
   pruefe("«Wer hat es geladen»: die Seite sagt, dass gekürzt ist", /Nur die 500 zuletzt aktiven Personen/.test(await js("document.querySelector('main')?.textContent ?? ''")));
+  // Rate-Skript: 20 000 Fehlversuche einer Person. Abfragen je Zeile (EXISTS) brauchten dafür 78 s statt 0,02 s.
+  const raten = Array.from({ length: 20000 }, (_, i) => zeile(h(60), "fehlversuch", t0 + i * 10, { ip: "192.0.2.60" }));
+  for (let i = 0; i < raten.length; i += 400) sql(`insert into statistik (id,tag,typ,pfad,sammlung,dokument,herkunft,geraet,system,land,region,besucher,created,quelle,ip,ua,ort,asn) values ${raten.slice(i, i + 400).join(",")}`);
+  const start = Date.now();
+  await api("/api/statistik/hinweise");
+  pruefe("20 000 Fehlversuche einer Person: Hinweis-Daten bleiben unter 5 s", Date.now() - start < 5000, `${Date.now() - start} ms`);
   pruefe("Keine Fehler in der Browser-Konsole", konsole.length === 0, konsole.slice(0, 3).join(" | "));
 } catch (e) {
   pruefe(`Ablauf: ${e.message}`, false);

@@ -93,6 +93,8 @@ const falschHeute = (tagHeute?.falschVon ?? "").split(",").sort().join();
 pruefe("Passwort-Tag: wer an diesem Tag falsch eingab (nicht wer gestern)", falschHeute === [16, 17, 30, 31, 32, 33, 34, 35].map(h).sort().join(), falschHeute);
 pruefe("Personenliste nicht gekürzt", daten.gekuerzt === false, String(daten.gekuerzt));
 const uebersicht = await api(`/api/statistik?von=${tag(t0)}&bis=${tag(t0)}`);
+const kurz = await api(`/api/statistik?von=${tag(t0)}&bis=${tag(t0)}&teil=kurz`);
+pruefe("teil=kurz (Vergleich, Wochen-Hinweis): nur die fünf Teile, Summen wie die volle Auswertung", Object.keys(kurz).sort().join() === "herkunft,seiten,summen,tage,wochen" && JSON.stringify(kurz.summen) === JSON.stringify(uebersicht.summen), Object.keys(kurz).join());
 pruefe("Übersicht: Raten ohne Seitenaufruf zählt nicht als Besucher (kein DE, kein Linux)", !uebersicht.laender.some((l) => l.name === "DE") && !uebersicht.systeme.some((s) => s.name === "Linux"), JSON.stringify([uebersicht.laender, uebersicht.systeme]));
 
 // ---- Seiten im Browser ----

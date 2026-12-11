@@ -25,7 +25,7 @@ routerAdd("GET", "/api/statistik", (e) => {
   const bis = q.get("bis") || "9999-12-31";
   const tag = /^\d{4}-\d{2}-\d{2}$/;
   if (!tag.test(von) || !tag.test(bis) || bis < von) throw new BadRequestError("Ungültiger Zeitraum.");
-  return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis));
+  return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis, q.get("teil") === "kurz"));
 }, $apis.requireAuth("users"));
 
 // Alle Ereignisse eines Tages fürs Cockpit (/admin/statistik/besuche).

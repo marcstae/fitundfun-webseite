@@ -38,7 +38,7 @@ import {
   wochenText,
   zeitspanne,
   zuerichTag,
-  type Auswertung,
+  type KurzAuswertung,
   type BesucherDetail,
   type Gesehen,
   type Hinweis,
@@ -81,7 +81,7 @@ export default async function HinweisePage() {
   const [details, wochen] = await Promise.all([
     // Verlauf nur für die ersten 5 Personen (je eine Abfrage); die übrigen über «Alle Einzelheiten».
     Promise.all(offen.map((h) => (h.art === "person" && mitVerlauf.includes(h) ? pb.send<BesucherDetail>(`/api/statistik/besucher/${h.person.besucher}`, {}).catch(() => null) : null))),
-    Promise.all(offen.map((h) => (h.art === "woche" ? pb.send<Auswertung>("/api/statistik", { query: { von: h.woche.montag, bis: tagPlus(h.woche.montag, 6) } }).catch(() => null) : null))),
+    Promise.all(offen.map((h) => (h.art === "woche" ? pb.send<KurzAuswertung>("/api/statistik", { query: { von: h.woche.montag, bis: tagPlus(h.woche.montag, 6), teil: "kurz" } }).catch(() => null) : null))),
   ]);
   // Nur Jahre mit einem Lager in der Datenbank, keine Lücken auffüllen.
   const jahreAlle = [...new Set(lager.map((l) => l.jahr))];
@@ -191,7 +191,7 @@ function Eintrag({
   offen?: boolean;
   gesehen?: Gesehen;
   detail?: BesucherDetail | null;
-  woche?: Auswertung | null;
+  woche?: KurzAuswertung | null;
   jahreAlle: number[];
   alleWochen: Woche[];
   tage: Parameters<typeof PasswortTage>[0]["tage"];
@@ -278,7 +278,7 @@ function PersonInhalt({ h, detail, jahreAlle }: { h: Extract<Hinweis, { art: "pe
   );
 }
 
-function WochenInhalt({ h, woche, alleWochen }: { h: Extract<Hinweis, { art: "woche" }>; woche: Auswertung | null; alleWochen: Woche[] }) {
+function WochenInhalt({ h, woche, alleWochen }: { h: Extract<Hinweis, { art: "woche" }>; woche: KurzAuswertung | null; alleWochen: Woche[] }) {
   const text = wochenText(h.woche, h.ueblich);
   const herkunft = woche?.herkunft ?? [];
   const summe = herkunft.reduce((s, x) => s + x.anzahl, 0);

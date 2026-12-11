@@ -215,13 +215,15 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
   - **Saisonwechsel:** Das Salz und die IPs einer Saison werden am 1. Oktober gelöscht. Zusammenhänge (Personen, Haushalte, Verlauf) gibt es deshalb nur innerhalb einer Saison. Dieselbe Familie erscheint in jeder Saison als neue Person, Zahlen je Saison bleiben richtig.
   - **Datenmenge:** Lasttest mit 6 Saisons (die laufende und 5 zurück), 288 545 Ereignissen, rund 130 pro Tag. Die Datenbank wird 131 MB gross. Dauer der Seiten:
 
-    | Seite | Dauer |
-    |---|---|
-    | Übersicht «Alle» | 3,6 s |
-    | 30 Tage | 0,7 s |
-    | Hinweise | 2,6 s, mit 500 auffälligen Personen |
-    | Tag | 0,4 s |
-    | Person | 0,3 s |
+    | Seite | Dauer (PR #30) | seit 11.12. |
+    |---|---|---|
+    | Übersicht «Alle» | 3,6 s | 3,8 s |
+    | 30 Tage | 0,7 s | 0,6 s |
+    | Hinweise (500 auffällige Personen) | 2,6 s | 0,4 s |
+    | Tag | 0,4 s | 0,4 s |
+    | Person | 0,3 s | 0,01 s |
+
+    Seit dem 11.12.: Index `idx_statistik_ip` (Migration 43) für «weitere Geräte im Haushalt», sonst las jede Personenseite die ganze Tabelle. Vergleichszeitraum und Wochen-Hinweis holen mit `teil=kurz` nur Summen, Tage, Wochen, Seiten und Herkunft. «Letzte 48 Stunden» grenzt zusätzlich über `tag` ein. Die vier Unterabfragen für den Einstieg bleiben: Eine ROW_NUMBER-CTE war langsamer (0,47 statt 0,31 s).
 
     Hinweise betrachten deshalb nur die letzten 400 Tage (höchstens 500 Personen, `MAX_PERSONEN`), der Wochenvergleich die letzten 30 Wochen. Die Personen-Abfrage nutzt den Index `idx_statistik_besucher`, der neue Index `idx_statistik_dokument` beschleunigt «Wer hat es geladen».
   - **Ohne `?alt=1`** in der Cloudflare-Regel erscheinen alle Besuche als `fitund.fun`.

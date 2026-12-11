@@ -438,6 +438,8 @@ export interface Auswertung {
   laender: { name: string; anzahl: number }[];
   regionen: { name: string; anzahl: number }[];
 }
+/** Antwort mit «teil=kurz» (Vergleichszeitraum, Wochen-Hinweis): nur die Teile, die vom Zeitraum abhängen. */
+export type KurzAuswertung = Pick<Auswertung, "summen" | "tage" | "wochen" | "seiten" | "herkunft">;
 
 /** Eine Person (Besucher-Hash) mit ihren Zahlen; Downloads, Dokumente und Jahre nur geschützte, der Takt auch öffentliche. */
 export interface Person {

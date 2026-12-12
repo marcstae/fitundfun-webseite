@@ -91,11 +91,16 @@ export async function browser(basis, { dialog = () => true } = {}) {
     await groesse(breite, hoehe);
   };
 
-  await send("Page.enable");
-  await send("Runtime.enable");
-  await send("Log.enable");
-  await send("Network.enable");
-  await send("Emulation.setUserAgentOverride", { userAgent: UA });
-  await groesse(1280, 900);
+  try {
+    await send("Page.enable");
+    await send("Runtime.enable");
+    await send("Log.enable");
+    await send("Network.enable");
+    await send("Emulation.setUserAgentOverride", { userAgent: UA });
+    await groesse(1280, 900);
+  } catch (e) {
+    await schliessen();
+    throw e;
+  }
   return { send, js, geh, hydriert, tippen, ersetzen, groesse, shot, konsole, dialoge, schliessen };
 }

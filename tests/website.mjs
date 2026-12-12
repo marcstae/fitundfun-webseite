@@ -326,7 +326,8 @@ try {
 
   await pruefe("Backup «Jetzt sichern» erscheint in der Liste", async () => {
     await geh("/admin/backups");
-    await hydriert("main button");
+    // Knopf und Liste erscheinen erst, wenn der Stand geladen ist; davor steht schon ein anderer Knopf.
+    assert.ok(await bis(() => js("[...document.querySelectorAll('main button')].some((b) => b.textContent.trim() === 'Jetzt sichern')")), "Backups geladen");
     const vorher = await js("document.querySelectorAll('main li').length");
     await klick("Jetzt sichern");
     assert.ok(await bis(async () => (await js("document.querySelectorAll('main li').length")) > vorher, 60000), "neues Backup");

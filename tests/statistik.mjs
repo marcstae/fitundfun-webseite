@@ -12,7 +12,8 @@ const BASIS = "http://localhost:3100";
 const lies = (f) => readFileSync(join(S, f), "utf8").trim();
 const log = (...a) => writeSync(1, a.join(" ") + "\n");
 const sql = (q) => execFileSync("sqlite3", [join(S, "pb_data/data.db"), q], { encoding: "utf8" }).trim();
-const anzahl = async (typ) => { await sleep(700); return Number(sql(`select count(*) from statistik where typ='${typ}'`)); };
+// 1300 ms: Seitenaufrufe kommen erst nach der Hydrierung (useEffect → sendBeacon); «zählt nicht» braucht dieselbe Frist.
+const anzahl = async (typ) => { await sleep(1300); return Number(sql(`select count(*) from statistik where typ='${typ}'`)); };
 
 
 const b = await browser(BASIS);

@@ -28,11 +28,11 @@ export default async function HomePage() {
 
   return (
       <section
-        className="camp-hero relative h-dvh min-h-[36rem] overflow-hidden bg-sand sm:p-3"
+        className="camp-hero relative h-dvh min-h-[36rem] overflow-hidden"
         aria-labelledby="hero-headline"
       >
-        {/* Handy: randlos bis an den Bildschirmrand und hinter die Statusleiste. Ab sm: abgerundete Fläche mit 12 px Rand. */}
-        <div className="relative isolate h-full overflow-hidden bg-navy-900 sm:rounded-[2rem]">
+        {/* Randlos bis an den Bildschirmrand, auf dem Handy auch hinter die Statusleiste. */}
+        <div className="relative isolate h-full overflow-hidden bg-navy-900">
           <HeroVideo
             videoUrl={heroVideoUrl}
             posterUrl={heroPosterUrl}
@@ -42,8 +42,10 @@ export default async function HomePage() {
           <div aria-hidden className="camp-hero-grain pointer-events-none absolute inset-0 z-[4]" />
 
           {/* Abstand gleich wie Logo und Menü, siehe site-header: Handy 24 px vom Bildschirmrand
-              (plus Statusleiste und Home-Balken), ab sm 40/48 px vom Rand der Videofläche. */}
-          <div className="relative z-10 mx-auto flex h-full w-full max-w-[96rem] flex-col px-6 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] pt-[calc(6rem+env(safe-area-inset-top))] sm:px-10 sm:pb-10 sm:pt-32 lg:px-12 lg:pb-12 xl:pt-9">
+              (plus Statusleiste und Home-Balken), ab sm 52/60 px vom Fensterrand. Die Werte stammen
+              aus der Zeit mit 12 px weissem Rand (40/48 px plus 12 px) und halten Texte und Knöpfe an
+              ihrem Platz; ebenso max-w 97,5rem statt 96rem auf sehr breiten Bildschirmen. */}
+          <div className="relative z-10 mx-auto flex h-full w-full max-w-[97.5rem] flex-col px-6 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] pt-[calc(6rem+env(safe-area-inset-top))] sm:px-[3.25rem] sm:pb-[3.25rem] sm:pt-[8.75rem] lg:px-[3.75rem] lg:pb-[3.75rem] xl:pt-12">
 
             <div className="mt-auto w-full max-xl:contents xl:grid xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:items-end xl:gap-x-8">
               {/* Datum: auf dem Handy ausgeblendet (wenig Platz); ab md mittig über den Knöpfen, ab xl links über dem Titel. */}

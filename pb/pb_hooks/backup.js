@@ -33,7 +33,7 @@ function zeitstempel() {
 /** PocketBase lässt nur ein Backup oder eine Wiederherstellung gleichzeitig zu. */
 function sichern(name) {
   try {
-    $app.createBackup(new Context(), name);
+    $app.createBackup(name);
   } catch (err) {
     if (String(err).includes("try again later")) {
       throw new BadRequestError("Es läuft bereits ein Backup oder eine Wiederherstellung. Bitte kurz warten.");

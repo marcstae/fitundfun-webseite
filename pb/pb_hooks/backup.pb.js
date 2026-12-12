@@ -78,7 +78,8 @@ routerAdd("GET", "/api/backup", (e) => {
 routerAdd("POST", "/api/backup", (e) => {
   const b = require(`${__hooks}/backup.js`);
   b.nurCockpit(e.auth);
-  const name = `manuell_${b.zeitstempel()}.zip`;
+  // Zufallsendung: zwei Klicks in derselben Sekunde (zwei Fenster) überschreiben einander nicht.
+  const name = `manuell_${b.zeitstempel()}_${$security.randomStringWithAlphabet(4, "abcdefghijkmnpqrstuvwxyz23456789")}.zip`;
   b.sichern(name);
   return e.json(200, { name });
 }, $apis.requireAuth("users"));
@@ -175,7 +176,7 @@ routerAdd("POST", "/api/backup/{name}/wiederherstellen", (e) => {
   e.noContent(204);
   e.flush();
   try {
-    $app.restoreBackup(new Context(), name);
+    $app.restoreBackup(name);
   } catch (err) {
     console.log(`fitundfun: Wiederherstellung von ${name} fehlgeschlagen, Daten unverändert:`, err);
   }

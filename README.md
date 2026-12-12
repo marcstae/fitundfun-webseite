@@ -12,7 +12,7 @@ Gepflegt von einer Lagerleitung ohne Technikkenntnisse, betrieben auf einem Heim
 ![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![PocketBase](https://img.shields.io/badge/PocketBase-0.42-B8DBE4?logo=pocketbase&logoColor=black)
+![PocketBase](https://img.shields.io/badge/PocketBase-0.43-B8DBE4?logo=pocketbase&logoColor=black)
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare_Tunnel-F38020?logo=cloudflare&logoColor=white)
 
@@ -50,7 +50,7 @@ flowchart TB
   subgraph H["Heimserver"]
     direction LR
     T["cloudflared"] -->|"172.17.0.1:3843"| W["web: Next.js 16<br/>SSR, Server Actions"]
-    T -->|"172.17.0.1:8090"| P["pb: PocketBase 0.42<br/>API, Auth, Dateien"]
+    T -->|"172.17.0.1:8090"| P["pb: PocketBase 0.43<br/>API, Auth, Dateien"]
     W -->|"intern pb:8090"| P
     P --- D[("pb_data und Backups<br/>SQLite, Uploads, Zip täglich")]
   end
@@ -165,7 +165,7 @@ NEXT_PUBLIC_PB_URL=http://127.0.0.1:8090 SITE_URL=http://localhost:3000 REVALIDA
 
 - Dependabot-Pull-Requests mergen, wenn CI grün ist, dann mit `--pull` deployen.
 - `npm audit --omit=dev` muss 0 zeigen (prüft auch die CI); Meldungen nur in Entwicklungswerkzeugen betreffen die Website nicht.
-- PocketBase sieht Dependabot nicht: Releases seit 0.41 unter [ganigeorgiev.com](https://ganigeorgiev.com/pocketbase/pocketbase/releases), nicht mehr auf GitHub. Bei jeder Update-Runde dort nachsehen; zum Anheben in `pb/Dockerfile` `PB_VERSION` und die beiden SHA-256 aus `checksums.txt` setzen. Offen: Update auf 0.43 ([#20](https://github.com/marcstae/fitundfun-webseite/issues/20)).
+- PocketBase sieht Dependabot nicht: Releases seit 0.41 unter [ganigeorgiev.com](https://ganigeorgiev.com/pocketbase/pocketbase/releases), nicht mehr auf GitHub. Bei jeder Update-Runde dort nachsehen; zum Anheben in `pb/Dockerfile` `PB_VERSION` und die beiden SHA-256 aus `checksums.txt` setzen.
 
 **Offene Übergangslösungen** (bei jeder Update-Runde prüfen und auflösen, sobald möglich):
 

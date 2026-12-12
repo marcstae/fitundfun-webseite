@@ -92,6 +92,7 @@ try {
     const r = await api("/api/backup", { method: "POST" });
     assert.equal(r.status, 200);
     b1 = (await r.json()).name;
+    assert.match(b1, /^manuell_\d{8}_\d{6}_[a-z2-9]{4}\.zip$/);
     const s = await stand();
     const eintrag = s.backups.find((b) => b.name === b1);
     assert.ok(eintrag && eintrag.groesse > 100000, `${b1} in der Liste`);
@@ -228,9 +229,11 @@ try {
     const rs = await Promise.all([1, 2, 3].map(() => api("/api/backup", { method: "POST" })));
     const antworten = await Promise.all(rs.map(async (r) => ({ status: r.status, text: await r.text() })));
     assert.ok(antworten.some((a) => a.status === 200), "eines gelingt");
+    const namen = antworten.filter((a) => a.status === 200).map((a) => JSON.parse(a.text).name);
+    assert.equal(new Set(namen).size, namen.length, `verschiedene Namen: ${namen}`);
     for (const a of antworten) if (a.status !== 200) assert.match(a.text, /bereits ein Backup/, `${a.status} ${a.text.slice(0, 200)}`);
     // Die neuen Backups wieder weg, damit die Liste wie vorher ist.
-    for (const a of antworten.filter((a) => a.status === 200)) assert.equal((await api(`/api/backup/${encodeURIComponent(JSON.parse(a.text).name)}`, { method: "DELETE" })).status, 204);
+    for (const n of namen) assert.equal((await api(`/api/backup/${encodeURIComponent(n)}`, { method: "DELETE" })).status, 204);
     log(`  (${antworten.filter((a) => a.status !== 200).length} von 3 abgewiesen)`);
   });
 

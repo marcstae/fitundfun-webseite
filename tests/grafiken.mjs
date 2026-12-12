@@ -1,19 +1,16 @@
 // Grafiken der Statistik-Seite mit Daten aus vier Saisons (Test-PocketBase :8091, next start :3100).
-import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { bis, browser, sleep } from "./browser.mjs";
 
 // Arbeitsordner der Testumgebung (tests/umgebung.sh): Datenkopie, Wegwerf-Konten, Logs, Screenshots.
 const S = process.env.TEST_DIR ?? fileURLToPath(new URL("../.test", import.meta.url));
-const CHROME = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
-assert.ok(CHROME, "Chrome nicht gefunden (Pfad über CHROME setzen)");
 const B = "http://localhost:3100";
 const log = (...a) => writeSync(1, a.join(" ") + "\n");
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const lies = (f) => readFileSync(join(S, f), "utf8").trim();
 const DB = join(S, "pb_data/data.db");
 const sql = (q) => execFileSync("sqlite3", [DB, q], { encoding: "utf8" }).trim();
@@ -50,32 +47,11 @@ log(`Testdaten: ${zeilen.length} Ereignisse`);
 const eindeutigVorher = sql("select statistik_eindeutig_ab from einstellungen");
 sql("update einstellungen set statistik_eindeutig_ab = '2023-01-01'");
 
-const profil = mkdtempSync(join(tmpdir(), "grafik-"));
-const chrome = spawn(CHROME, ["--headless=new", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "about:blank"], { stdio: "ignore" });
-async function bis(fn, ms = 20000) { const s = Date.now(); while (Date.now() - s < ms) { try { if (await fn()) return true; } catch {} await sleep(150); } return false; }
 const fehler = [];
 async function pruefe(name, fn) { try { await fn(); log("✔", name); } catch (e) { fehler.push(name); log("✘", name, "—", e.message.split("\n")[0]); } }
-let ws;
+const b = await browser(B);
+const { send, js, geh, hydriert, konsole } = b;
 try {
-  const pd = join(profil, "DevToolsActivePort");
-  await bis(() => existsSync(pd) && readFileSync(pd, "utf8").includes("\n"));
-  const tabs = await (await fetch(`http://127.0.0.1:${readFileSync(pd, "utf8").split("\n")[0]}/json`)).json();
-  ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
-  await new Promise((r) => { ws.onopen = r; });
-  let n = 0; const w = new Map(); const konsole = [];
-  const send = (method, params = {}) => new Promise((r, f) => {
-    const i = ++n; const uhr = setTimeout(() => f(new Error(`Zeitüberschreitung ${method}`)), 30000);
-    w.set(i, (m) => { clearTimeout(uhr); r(m); }); ws.send(JSON.stringify({ id: i, method, params }));
-  });
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.method === "Runtime.exceptionThrown") konsole.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-    if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && !/favicon|icons\.duckduckgo/.test(m.params.entry.url || "")) konsole.push(m.params.entry.text);
-    w.get(m.id)?.(m);
-  };
-  const js = async (x) => (await send("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true })).result.result?.value;
-  const geh = async (p) => { await send("Page.navigate", { url: B + p }); await bis(async () => (await js("document.readyState")) === "complete"); await sleep(900); };
-  const hydriert = (sel) => bis(() => js(`!!Object.keys(document.querySelector(${JSON.stringify(sel)}) || {}).find((k) => k.startsWith('__react'))`));
   const abschnitt = (titel) => `[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent.startsWith(${JSON.stringify(titel)}))`;
   // Text der ersten zwei sich überlappenden Elemente, leer wenn keine.
   const ueberlappt = (liste) => js(`(() => { const r = [...${liste}].map((e) => [e.textContent, e.getBoundingClientRect()]);
@@ -89,18 +65,7 @@ try {
     await sleep(300);
     return r;
   };
-  const shot = async (name, breite) => {
-    await send("Emulation.setDeviceMetricsOverride", { width: breite, height: 900, deviceScaleFactor: 2, mobile: breite < 600 });
-    await sleep(500);
-    const h = await js("document.documentElement.scrollHeight");
-    await send("Emulation.setDeviceMetricsOverride", { width: breite, height: h, deviceScaleFactor: 2, mobile: breite < 600 });
-    await sleep(1500);
-    writeFileSync(join(S, name), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
-    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  };
-  await send("Page.enable"); await send("Runtime.enable"); await send("Log.enable");
-  await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" });
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  const shot = async (name, breite) => { await b.shot(join(S, name), breite); await b.groesse(1280, 900); };
   await geh("/login");
   await hydriert("input[type=email]");
   await js("document.querySelector('input[type=email]').focus()"); await send("Input.insertText", { text: "test-cockpit@example.invalid" });
@@ -256,6 +221,6 @@ try {
   await shot("grafik-desktop.png", 1280);
   await geh("/admin/statistik?zeitraum=saison-2025");
   await shot("grafik-handy.png", 390);
-} finally { ws?.close(); chrome.kill(); await sleep(300); rmSync(profil, { recursive: true, force: true }); sql(`update einstellungen set statistik_eindeutig_ab = '${eindeutigVorher}'`); }
+} finally { await b.schliessen(); sql(`update einstellungen set statistik_eindeutig_ab = '${eindeutigVorher}'`); }
 log(fehler.length ? `\n${fehler.length} FEHLER` : "\nALLE GRAFIK-TESTS BESTANDEN");
 process.exitCode = fehler.length ? 1 : 0;

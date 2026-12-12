@@ -1,75 +1,29 @@
 // Browser-Test der Statistik gegen next start (:3100) und Test-PocketBase (:8091) mit Datenkopie.
-import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { bis, browser, sleep } from "./browser.mjs";
 
 // Arbeitsordner der Testumgebung (tests/umgebung.sh): Datenkopie, Wegwerf-Konten, Logs, Screenshots.
 const S = process.env.TEST_DIR ?? fileURLToPath(new URL("../.test", import.meta.url));
-const CHROME = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
-assert.ok(CHROME, "Chrome nicht gefunden (Pfad über CHROME setzen)");
 const BASIS = "http://localhost:3100";
 const lies = (f) => readFileSync(join(S, f), "utf8").trim();
 const log = (...a) => writeSync(1, a.join(" ") + "\n");
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sql = (q) => execFileSync("sqlite3", [join(S, "pb_data/data.db"), q], { encoding: "utf8" }).trim();
-const anzahl = async (typ) => { await sleep(700); return Number(sql(`select count(*) from statistik where typ='${typ}'`)); };
+// 1300 ms: Seitenaufrufe kommen erst nach der Hydrierung (useEffect → sendBeacon); «zählt nicht» braucht dieselbe Frist.
+const anzahl = async (typ) => { await sleep(1300); return Number(sql(`select count(*) from statistik where typ='${typ}'`)); };
 
-const profil = mkdtempSync(join(tmpdir(), "statistik-test-"));
-const chrome = spawn(CHROME, ["--headless=new", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "about:blank"], { stdio: "ignore" });
-async function bis(fn, ms = 15000) {
-  const start = Date.now();
-  while (Date.now() - start < ms) { try { if (await fn()) return true; } catch {} await sleep(150); }
-  return false;
-}
 
-let ws;
+const b = await browser(BASIS);
+const { send, js, geh, hydriert, tippen } = b;
 try {
-  const portDatei = join(profil, "DevToolsActivePort");
-  assert.ok(await bis(() => existsSync(portDatei) && readFileSync(portDatei, "utf8").includes("\n"), 20000), "Chrome startet");
-  const port = readFileSync(portDatei, "utf8").split("\n")[0];
-  const tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
-  await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
-  let id = 0;
-  const warten = new Map();
-  const send = (method, params = {}) => new Promise((r, f) => {
-    const i = ++id;
-    // Ohne Antwort nach 30 s scheitern statt den ganzen Testlauf (alle.sh) zu blockieren, wie in website.mjs.
-    const uhr = setTimeout(() => { warten.delete(i); f(new Error(`Zeitüberschreitung: ${method}`)); }, 30000);
-    warten.set(i, (m) => { clearTimeout(uhr); warten.delete(i); r(m); });
-    ws.send(JSON.stringify({ id: i, method, params }));
-  });
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); warten.get(m.id)?.(m); };
-  const js = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.result.value;
   const pfad = () => js("location.pathname + location.search");
   const ok = (name) => log("✔", name);
-  const geh = async (p, referrer) => {
-    await send("Page.navigate", { url: BASIS + p, ...(referrer ? { referrer } : {}) });
-    await bis(async () => (await js("document.readyState")) === "complete");
-    await sleep(600);
-  };
-  const hydriert = (sel) => bis(() => js(`!!Object.keys(document.querySelector(${JSON.stringify(sel)}) || {}).find((k) => k.startsWith('__react'))`), 20000);
-  const tippen = async (sel, text) => { await js(`document.querySelector(${JSON.stringify(sel)}).focus()`); await send("Input.insertText", { text }); };
-  const shot = async (name, breite, hoehe) => {
-    await send("Emulation.setDeviceMetricsOverride", { width: breite, height: hoehe, deviceScaleFactor: 2, mobile: breite < 600 });
-    await sleep(600);
-    const h = await js("Math.ceil(document.documentElement.scrollHeight)");
-    await send("Emulation.setDeviceMetricsOverride", { width: breite, height: h, deviceScaleFactor: 2, mobile: breite < 600 });
-    await sleep(600);
-    const { result } = await send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(join(S, name), Buffer.from(result.data, "base64"));
-    await send("Emulation.setDeviceMetricsOverride", { width: breite, height: hoehe, deviceScaleFactor: 1, mobile: breite < 600 });
-  };
-  await send("Page.enable");
-  // Headless Chrome nennt sich «HeadlessChrome» und gilt zu Recht als Bot: normale Kennung setzen.
+  const shot = (name, breite, hoehe) => b.shot(join(S, name), breite, hoehe);
   // Wie hinter Cloudflare: Jede Anfrage trägt die Besucher-IP, den Standort und das Netz (Transform Rule).
-  await send("Network.enable");
   await send("Network.setExtraHTTPHeaders", { headers: { "CF-Connecting-IP": "198.51.100.77", "CF-IPCountry": "CH", "CF-Region-Code": "GR", "CF-IPCity": "Chur", "X-Client-ASN": "3303" } });
-  await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" });
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
   sql("delete from statistik_gesehen");
 
@@ -320,8 +274,5 @@ try {
   log("✘", e.message);
   process.exitCode = 1;
 } finally {
-  ws?.close();
-  chrome.kill();
-  await sleep(300);
-  rmSync(profil, { recursive: true, force: true });
+  await b.schliessen();
 }

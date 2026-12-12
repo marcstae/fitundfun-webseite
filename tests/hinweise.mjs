@@ -1,19 +1,17 @@
 // Grenzfälle der Unterseite «Hinweise» (E-17) gegen next start (:3100) und Test-PocketBase (:8091) mit Datenkopie:
 // Safari lädt PDFs doppelt, beliebte Dokumente, Mobilfunk-IP, Raten über Geräte, Sperre, Ausland allein, sehr aktive
 // Personen, gelöschte Dokumente, HTML in Kennungen, Darstellung. Spielt erfundene Daten ein (IPs aus RFC 5737/3849).
-import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
+import { bis as bisStandard, browser, sleep } from "./browser.mjs";
 
 const S = process.env.TEST_DIR ?? fileURLToPath(new URL("../.test", import.meta.url));
-const CHROME = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
 const B = "http://localhost:3100";
 const P = "http://127.0.0.1:8091";
 const log = (...a) => writeSync(1, a.join(" ") + "\n");
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sql = (q) => execFileSync("sqlite3", [join(S, "pb_data/data.db"), q], { encoding: "utf8", maxBuffer: 1 << 26 }).trim();
 const id = () => Array.from(randomBytes(15), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 const fehler = [];
@@ -98,35 +96,10 @@ pruefe("teil=kurz (Vergleich, Wochen-Hinweis): nur die fünf Teile, Summen wie d
 pruefe("Übersicht: Raten ohne Seitenaufruf zählt nicht als Besucher (kein DE, kein Linux)", !uebersicht.laender.some((l) => l.name === "DE") && !uebersicht.systeme.some((s) => s.name === "Linux"), JSON.stringify([uebersicht.laender, uebersicht.systeme]));
 
 // ---- Seiten im Browser ----
-const profil = mkdtempSync(join(tmpdir(), "hinweise-test-"));
-const chrome = spawn(CHROME, ["--headless=new", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "about:blank"], { stdio: "ignore" });
-async function bis(fn, ms = 20000) { const s = Date.now(); while (Date.now() - s < ms) { try { if (await fn()) return true; } catch {} await sleep(150); } return false; }
-let ws;
+const bis = (fn, ms = 20000) => bisStandard(fn, ms);
+const b = await browser(B);
+const { send, js, geh, konsole, dialoge } = b;
 try {
-  const pd = join(profil, "DevToolsActivePort");
-  await bis(() => existsSync(pd) && readFileSync(pd, "utf8").includes("\n"));
-  const tabs = await (await fetch(`http://127.0.0.1:${readFileSync(pd, "utf8").split("\n")[0]}/json`)).json();
-  ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
-  await new Promise((r) => { ws.onopen = r; });
-  let n = 0; const w = new Map(); const konsole = []; const dialoge = [];
-  const send = (method, params = {}) => new Promise((r, f) => {
-    const i = ++n;
-    // Ohne Antwort nach 30 s scheitern statt den ganzen Testlauf (alle.sh) zu blockieren, wie in website.mjs.
-    const uhr = setTimeout(() => { w.delete(i); f(new Error(`Zeitüberschreitung: ${method}`)); }, 30000);
-    w.set(i, (m) => { clearTimeout(uhr); w.delete(i); r(m); });
-    ws.send(JSON.stringify({ id: i, method, params }));
-  });
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.id) return w.get(m.id)?.(m);
-    if (m.method === "Runtime.exceptionThrown") konsole.push(m.params.exceptionDetails.exception?.description?.split("\n")[0] ?? "Ausnahme");
-    if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") konsole.push(m.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 200));
-    if (m.method === "Page.javascriptDialogOpening") { dialoge.push(m.params.message); send("Page.handleJavaScriptDialog", { accept: true }); }
-  };
-  const js = async (x) => (await send("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true })).result.result?.value;
-  const geh = async (p) => { await send("Page.navigate", { url: B + p }); await bis(async () => (await js("document.readyState")) === "complete"); await sleep(1200); };
-  await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable");
-  await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" });
 
   // Sperre: 12 falsche Lagerpasswörter von einer IP, 10 geprüft und 2 gesperrt, alle gezählt.
   const ipSperre = `198.51.100.${200 + Math.floor(Math.random() * 50)}`;
@@ -238,9 +211,11 @@ try {
   const start = Date.now();
   await api("/api/statistik/hinweise");
   pruefe("20 000 Fehlversuche einer Person: Hinweis-Daten bleiben unter 5 s", Date.now() - start < 5000, `${Date.now() - start} ms`);
-  pruefe("Keine Fehler in der Browser-Konsole", konsole.length === 0, konsole.slice(0, 3).join(" | "));
+  // Die zwei unbekannten Kennungen oben antworten absichtlich mit 404.
+  const echte = konsole.filter((t) => !/besucher\/(0000000000000000|GROSS)\b/.test(t));
+  pruefe("Keine Fehler in der Browser-Konsole", echte.length === 0, echte.slice(0, 3).join(" | "));
 } catch (e) {
   pruefe(`Ablauf: ${e.message}`, false);
-} finally { ws?.close(); chrome.kill(); await sleep(300); rmSync(profil, { recursive: true, force: true }); }
+} finally { await b.schliessen(); }
 log(fehler.length ? `\n${fehler.length} FEHLER` : "\nALLE HINWEIS-TESTS BESTANDEN");
 process.exitCode = fehler.length ? 1 : 0;

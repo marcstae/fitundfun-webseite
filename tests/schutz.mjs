@@ -2,71 +2,19 @@
 // Der Zurück-Knopf-Schutz hängt am Verlaufs-Verhalten von Next.js; ein Update kann ihn still brechen.
 // Aufruf: E2E=1 npm run build && npx next start -p 3100 & node tests/schutz.mjs http://localhost:3100
 // Ohne Abhängigkeiten: Chrome über das DevTools-Protokoll, WebSocket aus Node.
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { writeSync } from "node:fs";
 import assert from "node:assert/strict";
+import { bis, browser, sleep } from "./browser.mjs";
 
 const BASIS = process.argv[2] || "http://localhost:3100";
 const log = (...a) => writeSync(1, a.join(" ") + "\n"); // sofort, auch wenn der Test abbricht
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const CHROME = [
-  process.env.CHROME,
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-].find((p) => p && existsSync(p));
-assert.ok(CHROME, "Chrome nicht gefunden (Pfad über CHROME setzen)");
-
-// Frisches Profil und freier Port pro Lauf; Chrome schreibt den Port in DevToolsActivePort.
-const profil = mkdtempSync(join(tmpdir(), "e2e-schutz-"));
-const chrome = spawn(CHROME, [
-  "--headless=new", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0",
-  `--user-data-dir=${profil}`, ...(process.env.CI ? ["--no-sandbox"] : []), "about:blank",
-], { stdio: "ignore" });
-
-let ws;
-async function bis(fn, ms = 15000) {
-  const start = Date.now();
-  while (Date.now() - start < ms) {
-    try { if (await fn()) return true; } catch {}
-    await sleep(150);
-  }
-  return false;
-}
-
+const rueckfragen = [];
+let plan = [];
+// Rückfragen nach Plan beantworten (ohne Plan: nein) und mitschreiben.
+const b = await browser(BASIS, { dialog: (d) => { const ja = plan.shift() ?? false; rueckfragen.push(`${d.type}:${ja ? "ja" : "nein"}`); return ja; } });
+const { send, js } = b;
 try {
-  const portDatei = join(profil, "DevToolsActivePort");
-  assert.ok(await bis(() => existsSync(portDatei) && readFileSync(portDatei, "utf8").includes("\n"), 20000), "Chrome startet nicht");
-  const port = readFileSync(portDatei, "utf8").split("\n")[0];
-  const tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
-  await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
-
-  let id = 0;
-  const warten = new Map();
-  const rueckfragen = [];
-  let plan = [];
-  const send = (method, params = {}) => new Promise((r, f) => {
-    const i = ++id;
-    // Ohne Antwort nach 30 s scheitern statt den ganzen Testlauf (alle.sh) zu blockieren, wie in website.mjs.
-    const uhr = setTimeout(() => { warten.delete(i); f(new Error(`Zeitüberschreitung: ${method}`)); }, 30000);
-    warten.set(i, (m) => { clearTimeout(uhr); warten.delete(i); r(m); });
-    ws.send(JSON.stringify({ id: i, method, params }));
-  });
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.method === "Page.javascriptDialogOpening") {
-      const ja = plan.shift() ?? false;
-      rueckfragen.push(`${m.params.type}:${ja ? "ja" : "nein"}`);
-      send("Page.handleJavaScriptDialog", { accept: ja });
-    }
-    warten.get(m.id)?.(m);
-  };
-  const js = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.result.value;
   const pfad = () => js("location.pathname");
   const leiste = () => js("[...document.querySelectorAll('[role=status]')].map((e) => e.textContent).join('|')");
   const tippen = async (sel, text) => { await js(`document.querySelector('${sel}').focus()`); await send("Input.insertText", { text }); };
@@ -77,7 +25,6 @@ try {
     assert.ok(await bis(() => js("!!Object.keys(document.querySelector('#feld-A') || {}).find((k) => k.startsWith('__react'))"), 20000), "Testseite hydriert");
   };
   const ok = (name) => log("✔", name);
-  await send("Page.enable");
 
   await laden();
   const l0 = await js("history.length");
@@ -156,8 +103,5 @@ try {
   log("FEHLER:", e.message.split("\n")[0]);
   process.exitCode = 1;
 } finally {
-  ws?.close();
-  chrome.kill();
-  await sleep(300);
-  rmSync(profil, { recursive: true, force: true });
+  await b.schliessen();
 }

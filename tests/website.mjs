@@ -5,29 +5,14 @@
 // Aufruf: E2E_EDITOR_EMAIL=… E2E_EDITOR_PASSWORT=… E2E_LAGERPASSWORT=… node tests/website.mjs http://localhost:3100
 // (bequemer: bash tests/alle.sh, legt die Testumgebung samt Konten an)
 // Ohne Abhängigkeiten: Chrome über das DevTools-Protokoll (wie schutz.mjs).
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { writeSync } from "node:fs";
 import assert from "node:assert/strict";
+import { bis, browser, sleep } from "./browser.mjs";
 
 const BASIS = process.argv[2] || "http://localhost:3100";
 const { E2E_EDITOR_EMAIL: EMAIL, E2E_EDITOR_PASSWORT: PASSWORT, E2E_LAGERPASSWORT: LAGERPASSWORT } = process.env;
 assert.ok(EMAIL && PASSWORT && LAGERPASSWORT, "E2E_EDITOR_EMAIL, E2E_EDITOR_PASSWORT und E2E_LAGERPASSWORT setzen");
 const log = (...a) => writeSync(1, a.join(" ") + "\n");
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const CHROME = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
-assert.ok(CHROME, "Chrome nicht gefunden (Pfad über CHROME setzen)");
-// Headless Chrome nennt sich «HeadlessChrome»; die Statistik zählt Bots zu Recht nicht.
-const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-const profil = mkdtempSync(join(tmpdir(), "e2e-website-"));
-const chrome = spawn(CHROME, ["--headless=new", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profil}`, ...(process.env.CI ? ["--no-sandbox"] : []), "about:blank"], { stdio: "ignore" });
-async function bis(fn, ms = 15000) {
-  const start = Date.now();
-  while (Date.now() - start < ms) { try { if (await fn()) return true; } catch {} await sleep(150); }
-  return false;
-}
 
 const fehler = [];
 async function pruefe(name, fn) {
@@ -40,55 +25,12 @@ async function pruefe(name, fn) {
   }
 }
 
-let ws;
+let dialogAntwort = true;
+const b = await browser(BASIS, { dialog: () => dialogAntwort });
+const { send, js, geh, hydriert, tippen, ersetzen, konsole, dialoge } = b;
 try {
-  const portDatei = join(profil, "DevToolsActivePort");
-  assert.ok(await bis(() => existsSync(portDatei) && readFileSync(portDatei, "utf8").includes("\n"), 20000), "Chrome startet nicht");
-  const port = readFileSync(portDatei, "utf8").split("\n")[0];
-  const tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
-  await new Promise((r, f) => { ws.onopen = r; ws.onerror = f; });
-
-  let id = 0;
-  const warten = new Map();
-  const konsole = [];
-  let dialogAntwort = true;
-  const dialoge = [];
-  // Mit Zeitlimit: Ein hängender Befehl wird zum Fehler mit Namen, statt den Lauf endlos zu blockieren.
-  const send = (method, params = {}) => new Promise((r, f) => {
-    const i = ++id;
-    const uhr = setTimeout(() => { warten.delete(i); f(new Error(`Zeitüberschreitung: ${method} ${JSON.stringify(params).slice(0, 120)}`)); }, 30000);
-    warten.set(i, (m) => { clearTimeout(uhr); warten.delete(i); r(m); });
-    ws.send(JSON.stringify({ id: i, method, params }));
-  });
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.method === "Runtime.exceptionThrown") konsole.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-    if (m.method === "Log.entryAdded" && m.params.entry.level === "error") konsole.push(`${m.params.entry.text} ${m.params.entry.url || ""}`);
-    if (m.method === "Page.javascriptDialogOpening") { dialoge.push(m.params.message); send("Page.handleJavaScriptDialog", { accept: dialogAntwort }).catch(() => {}); }
-    warten.get(m.id)?.(m);
-  };
-  const js = async (expression) => {
-    const r = (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result;
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-    return r.result.value;
-  };
   const pfad = () => js("location.pathname + location.search");
   const text = () => js("document.body.innerText");
-  const geh = async (p) => {
-    await send("Page.navigate", { url: p.startsWith("http") ? p : BASIS + p });
-    await bis(async () => (await js("document.readyState")) === "complete");
-    await sleep(500);
-  };
-  const hydriert = (sel) => bis(() => js(`!!Object.keys(document.querySelector(${JSON.stringify(sel)}) || {}).find((k) => k.startsWith('__react'))`), 20000);
-  const tippen = async (sel, wert) => {
-    await js(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); i.focus(); i.select?.(); })()`);
-    await send("Input.insertText", { text: wert });
-  };
-  const ersetzen = async (sel, wert) => {
-    await js(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); const set = Object.getOwnPropertyDescriptor(i.constructor.prototype, 'value').set; set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    await tippen(sel, wert);
-  };
   const klick = (selOderText, tag = "button, a") => js(`(() => {
     // Text wie «7 Tage» ist kein gültiger Selektor: matches() würde werfen.
     const passt = (e) => { try { return e.matches(${JSON.stringify(selOderText)}); } catch { return false; } };
@@ -114,12 +56,6 @@ try {
   const handy = () => send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
   const desktop = () => send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
-  await send("Page.enable");
-  await send("Runtime.enable");
-  await send("Log.enable");
-  await send("Network.enable");
-  await send("Emulation.setUserAgentOverride", { userAgent: UA });
-  await desktop();
 
   // ---------------- Öffentliche Seiten ----------------
   await geh("/lager");
@@ -351,7 +287,8 @@ try {
     assert.ok(await bis(async () => (await js(`fetch(${JSON.stringify(aktuell)}, { cache: 'no-store' }).then((r) => r.text())`)).includes("E2E Testlink"), 10000), "auf Lagerseite");
     await geh("/admin/inhaltsseiten/links");
     await hydriert("main button");
-    await klick("E2E Testlink löschen");
+    // Die Liste lädt im Browser nach: klicken, sobald der Knopf da ist.
+    assert.ok(await bis(() => klick("E2E Testlink löschen").then(() => true)), "Löschen-Knopf");
     await sleep(500);
     if (await js("!!document.querySelector('[role=alertdialog], [role=dialog]')")) await klick("Löschen", "[role=alertdialog] button, [role=dialog] button");
     assert.ok(await bis(async () => !(await js(`fetch(${JSON.stringify(aktuell)}, { cache: 'no-store' }).then((r) => r.text())`)).includes("E2E Testlink"), 10000), "gelöscht");
@@ -389,7 +326,8 @@ try {
 
   await pruefe("Backup «Jetzt sichern» erscheint in der Liste", async () => {
     await geh("/admin/backups");
-    await hydriert("main button");
+    // Knopf und Liste erscheinen erst, wenn der Stand geladen ist; davor steht schon ein anderer Knopf.
+    assert.ok(await bis(() => js("[...document.querySelectorAll('main button')].some((b) => b.textContent.trim() === 'Jetzt sichern')")), "Backups geladen");
     const vorher = await js("document.querySelectorAll('main li').length");
     await klick("Jetzt sichern");
     assert.ok(await bis(async () => (await js("document.querySelectorAll('main li').length")) > vorher, 60000), "neues Backup");
@@ -480,19 +418,15 @@ try {
 
   await pruefe("Abmelden → Login, Cockpit wieder gesperrt", async () => {
     await geh("/admin");
-    await hydriert("aside button");
-    await klick("Abmelden");
-    assert.ok(await bis(async () => (await pfad()).startsWith("/login")));
+    // Klicken, bis die Abmeldung greift: «Abmelden» ist erst bereit, wenn die Anmeldung im Browser geladen ist.
+    assert.ok(await bis(async () => (await pfad()).startsWith("/login") || (await klick("Abmelden").then(() => sleep(500)).then(() => false))), "zum Login");
     assert.equal(await status("/admin"), "umleitung");
   });
 } catch (e) {
   fehler.push(`Abbruch: ${e.message}`);
   log("✘ Abbruch:", e.message);
 } finally {
-  ws?.close();
-  chrome.kill();
-  await sleep(300);
-  rmSync(profil, { recursive: true, force: true });
+  await b.schliessen();
 }
 log(fehler.length ? `\n${fehler.length} FEHLER:\n- ${fehler.join("\n- ")}` : "\nALLE TESTS BESTANDEN");
 process.exitCode = fehler.length ? 1 : 0;

@@ -1,21 +1,18 @@
 // Mehrere Saisons: Knöpfe, Zeitraum, Zahlen, Herkunft mit Favicons, Regionen, Aufbewahrung mit Rückfrage,
 // nächtliches Löschen ganzer Saisons. Gegen next start (:3100) und Test-PocketBase (:8091) mit Datenkopie.
-import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { bis, browser, sleep } from "./browser.mjs";
 
 // Arbeitsordner der Testumgebung (tests/umgebung.sh): Datenkopie, Wegwerf-Konten, Logs, Screenshots.
 const S = process.env.TEST_DIR ?? fileURLToPath(new URL("../.test", import.meta.url));
-const CHROME = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
-assert.ok(CHROME, "Chrome nicht gefunden (Pfad über CHROME setzen)");
 const B = "http://localhost:3100";
 const P = "http://127.0.0.1:8091";
 const log = (...a) => writeSync(1, a.join(" ") + "\n");
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const lies = (f) => readFileSync(join(S, f), "utf8").trim();
 const DB = join(S, "pb_data/data.db");
 const sql = (q) => execFileSync("sqlite3", [DB, q], { encoding: "utf8" }).trim();
@@ -59,39 +56,13 @@ sql(`insert into statistik (id, tag, typ, pfad, sammlung, dokument, herkunft, ge
 log(`Testdaten: ${zeilen.length} Ereignisse in 4 Saisons`);
 
 // ---- Browser ----
-const profil = mkdtempSync(join(tmpdir(), "saison-"));
-const chrome = spawn(CHROME, ["--headless=new", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profil}`, "about:blank"], { stdio: "ignore" });
-async function bis(fn, ms = 20000) { const s = Date.now(); while (Date.now() - s < ms) { try { if (await fn()) return true; } catch {} await sleep(150); } return false; }
 const fehler = [];
 async function pruefe(name, fn) { try { await fn(); log("✔", name); } catch (e) { fehler.push(name); log("✘", name, "—", e.message.split("\n")[0]); } }
-let ws;
+let antwort = true;
+const b = await browser(B, { dialog: () => antwort });
+const { send, js, geh, dialoge } = b;
 try {
-  const pd = join(profil, "DevToolsActivePort");
-  await bis(() => existsSync(pd) && readFileSync(pd, "utf8").includes("\n"));
-  const tabs = await (await fetch(`http://127.0.0.1:${readFileSync(pd, "utf8").split("\n")[0]}/json`)).json();
-  ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
-  await new Promise((r) => { ws.onopen = r; });
-  let n = 0; const w = new Map(); const dialoge = []; let antwort = true;
-  const send = (method, params = {}) => new Promise((r, f) => {
-    const i = ++n; const uhr = setTimeout(() => f(new Error(`Zeitüberschreitung ${method}`)), 30000);
-    w.set(i, (m) => { clearTimeout(uhr); r(m); }); ws.send(JSON.stringify({ id: i, method, params }));
-  });
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.method === "Page.javascriptDialogOpening") { dialoge.push(m.params.message); send("Page.handleJavaScriptDialog", { accept: antwort }).catch(() => {}); }
-    w.get(m.id)?.(m);
-  };
-  const js = async (x) => (await send("Runtime.evaluate", { expression: x, returnByValue: true, awaitPromise: true })).result.result?.value;
-  const geh = async (p) => { await send("Page.navigate", { url: B + p }); await bis(async () => (await js("document.readyState")) === "complete"); await sleep(700); };
-  const shot = async (name, breite) => {
-    await send("Emulation.setDeviceMetricsOverride", { width: breite, height: 900, deviceScaleFactor: 2, mobile: breite < 600 });
-    await sleep(500);
-    const h = await js("document.documentElement.scrollHeight");
-    await send("Emulation.setDeviceMetricsOverride", { width: breite, height: h, deviceScaleFactor: 2, mobile: breite < 600 });
-    await sleep(1200);
-    writeFileSync(join(S, name), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
-    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-  };
+  const shot = async (name, breite) => { await b.shot(join(S, name), breite); await b.groesse(1280, 900); };
   const ausschnitt = async (name, titel) => {
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false });
     await js(`[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === ${JSON.stringify(titel)}).scrollIntoView({ block: 'center' })`);
@@ -100,9 +71,6 @@ try {
     writeFileSync(join(S, name), Buffer.from((await send("Page.captureScreenshot", { format: "png", clip: { ...r, scale: 1 } })).result.data, "base64"));
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   };
-  await send("Page.enable");
-  await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" });
-  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await geh("/login");
   await bis(() => js("!!Object.keys(document.querySelector('input[type=email]') || {}).find((k) => k.startsWith('__react'))"));
   await js("document.querySelector('input[type=email]').focus()"); await send("Input.insertText", { text: "test-cockpit@example.invalid" });
@@ -212,6 +180,6 @@ try {
     assert.equal(await saisons(), "2026/27,2025/26");
     sql("update einstellungen set statistik_aufbewahrung = ''");
   });
-} finally { ws?.close(); chrome.kill(); await sleep(300); rmSync(profil, { recursive: true, force: true }); }
+} finally { await b.schliessen(); }
 log(fehler.length ? `\n${fehler.length} FEHLER` : "\nALLE SAISON-TESTS BESTANDEN");
 process.exitCode = fehler.length ? 1 : 0;

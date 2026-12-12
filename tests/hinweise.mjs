@@ -143,6 +143,9 @@ try {
     await js("document.querySelector('input[name=password]').form.requestSubmit()");
     // Warten, bis der Versuch gezählt ist (statt fester Pause), beim 11. auf die Meldung der Sperre.
     await bis(() => Number(sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`)) >= i, 8000);
+    // Die Zeile schreibt der Server nach seiner Antwort: auch warten, bis der Browser sie verarbeitet und das Formular
+    // zurückgesetzt hat, sonst leert React das nächste Passwort wieder.
+    await bis(() => js("!/Wird geprüft/.test(document.querySelector('form button[type=submit]')?.textContent ?? '')"), 8000);
     if (i === 11) { await bis(() => js("/Zu viele Versuche/.test(document.querySelector('form')?.textContent ?? '')"), 5000); meldung = await js("document.querySelector('form')?.textContent ?? ''"); }
   }
   await bis(() => Number(sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`)) === 12, 8000);

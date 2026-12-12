@@ -141,8 +141,9 @@ try {
     await js("(() => { const f = document.querySelector('input[name=password]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(f, ''); f.dispatchEvent(new Event('input', { bubbles: true })); f.focus(); })()");
     await send("Input.insertText", { text: `falsch-${i}` });
     await js("document.querySelector('input[name=password]').form.requestSubmit()");
-    await sleep(900);
-    if (i === 11) meldung = await js("document.querySelector('form')?.textContent ?? ''");
+    // Warten, bis der Versuch gezählt ist (statt fester Pause), beim 11. auf die Meldung der Sperre.
+    await bis(() => Number(sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`)) >= i, 8000);
+    if (i === 11) { await bis(() => js("/Zu viele Versuche/.test(document.querySelector('form')?.textContent ?? '')"), 5000); meldung = await js("document.querySelector('form')?.textContent ?? ''"); }
   }
   await bis(() => Number(sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`)) === 12, 8000);
   pruefe("Nach der Sperre zählen weitere Versuche (12 von 12)", Number(sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`)) === 12, sql(`select count(*) from statistik where typ = 'fehlversuch' and ip = '${ipSperre}'`));

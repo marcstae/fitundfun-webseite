@@ -38,6 +38,10 @@ P=http://127.0.0.1:8091
 token() { curl -s -X POST "$P/api/collections/$1/auth-with-password" -H 'content-type: application/json' \
   -d "{\"identity\":\"$2\",\"password\":\"$3\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])'; }
 T=$(token _superusers test-su@example.invalid "$(cat $S/su-pw)"); echo "$T" > "$S/su-token"
+# Login-Limit (10 je Minute, Migration 16) nur in der Testkopie anheben: Die Browser-Tests melden sich kurz
+# hintereinander an; alle.sh wartete dafür zweimal 61 s. Die Regel bleibt aktiv, nur mit höherer Grenze.
+curl -sf -X PATCH "$P/api/settings" -H "Authorization: $T" -H 'content-type: application/json' \
+  -d '{"rateLimits":{"enabled":true,"rules":[{"label":"*:authWithPassword","audience":"","duration":60,"maxRequests":100}]}}' > /dev/null
 EP=$(cat $S/ed-pw)
 curl -sf -X POST "$P/api/collections/users/records" -H "Authorization: $T" -H 'content-type: application/json' \
   -d "{\"email\":\"test-cockpit@example.invalid\",\"password\":\"$EP\",\"passwordConfirm\":\"$EP\",\"rolle\":\"editor\",\"verified\":true,\"muss_passwort_aendern\":false}" > /dev/null

@@ -175,7 +175,7 @@ routerAdd("POST", "/api/backup/{name}/wiederherstellen", (e) => {
   e.noContent(204);
   e.flush();
   try {
-    $app.restoreBackup(new Context(), name);
+    $app.restoreBackup(name);
   } catch (err) {
     console.log(`fitundfun: Wiederherstellung von ${name} fehlgeschlagen, Daten unverändert:`, err);
   }

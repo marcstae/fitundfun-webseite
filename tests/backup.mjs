@@ -83,6 +83,8 @@ try {
   await sleep(800);
   const statistikB1 = statistik();
   assert.ok(Number(statistikB1.split("|")[0]) >= 3, "Statistik vorhanden");
+  // Wert aus der Datenkopie (leer oder schon gesetzt); nach dem Backup auf einen anderen ändern.
+  const aufbewahrungB1 = sql("select coalesce(statistik_aufbewahrung, '') from einstellungen");
 
   // ---- Backup anlegen und Inhalt prüfen ----
   let b1;
@@ -125,7 +127,7 @@ try {
   assert.equal(seitenR.status, 200, "Kontakt geändert");
   assert.equal((await editor("POST", "/api/collections/links/records", { titel: "Link nach dem Backup", url: "https://example.com/nach", sort: 99 })).status, 200);
   const einst = sql("select id from einstellungen limit 1");
-  assert.equal((await editor("PATCH", `/api/collections/einstellungen/records/${einst}`, { statistik_aufbewahrung: "1" })).status, 200);
+  assert.equal((await editor("PATCH", `/api/collections/einstellungen/records/${einst}`, { statistik_aufbewahrung: aufbewahrungB1 === "1" ? "2" : "1" })).status, 200);
   await fetch(`${W}/api/revalidate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ secret: lies("rev-secret") }) });
   await sleep(800);
   assert.match(await seiteText("/kontakt"), /Nach dem Backup/, "Änderung öffentlich sichtbar");
@@ -142,7 +144,7 @@ try {
     assert.equal(datenstand(join(S, "pb_data")), standB1);
     assert.equal(statistik(), statistikB1);
     assert.equal(sql("select count(*) from links where titel='Link nach dem Backup'"), "0");
-    assert.equal(sql("select statistik_aufbewahrung from einstellungen"), "");
+    assert.equal(sql("select coalesce(statistik_aufbewahrung, '') from einstellungen"), aufbewahrungB1);
     // Das eben entstandene, nicht ein älteres aus früheren Läufen.
     sicherheit = neu.backups.find((b) => b.name.startsWith("vor_wiederherstellung_") && !bekannt.has(b.name))?.name;
     assert.ok(sicherheit, "Sicherheitsbackup in der Liste");
@@ -219,6 +221,17 @@ try {
     }
     assert.equal(await put({ cron: "", behalten: 5 }), 200, "aus");
     assert.equal(await put({ cron: vorher.cron, behalten: vorher.behalten }), 200);
+  });
+
+  // ---- Gleichzeitig ----
+  await pruefe("Drei «Jetzt sichern» gleichzeitig: mindestens eines gelingt, die anderen melden «bereits», nie ein anderer Fehler", async () => {
+    const rs = await Promise.all([1, 2, 3].map(() => api("/api/backup", { method: "POST" })));
+    const antworten = await Promise.all(rs.map(async (r) => ({ status: r.status, text: await r.text() })));
+    assert.ok(antworten.some((a) => a.status === 200), "eines gelingt");
+    for (const a of antworten) if (a.status !== 200) assert.match(a.text, /bereits ein Backup/, `${a.status} ${a.text.slice(0, 200)}`);
+    // Die neuen Backups wieder weg, damit die Liste wie vorher ist.
+    for (const a of antworten.filter((a) => a.status === 200)) assert.equal((await api(`/api/backup/${encodeURIComponent(JSON.parse(a.text).name)}`, { method: "DELETE" })).status, 204);
+    log(`  (${antworten.filter((a) => a.status !== 200).length} von 3 abgewiesen)`);
   });
 
   // ---- Löschen ----

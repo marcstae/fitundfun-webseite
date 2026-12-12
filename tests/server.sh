@@ -62,6 +62,28 @@ pruefe "Passwortabfrage zählt nicht" 4 "$(anzahl download)"
 pruefe "Unbekanntes Dokument → 404" 404 "$(dl dokumente aaaaaaaaaaaaaaa -A "$IPHONE")"
 pruefe "404 zählt nicht" 4 "$(anzahl download)"
 
+# Geschützte Dateien (#38): PocketBase prüft beim Datei-Abruf die View-Regel des Datensatzes. Veröffentlichte
+# Dokumente bleiben ohne Token abrufbar, Dateien von Lagern im Entwurf nur noch für die Lagerleitung.
+json() { python3 -c "import sys,json;print(json.load(sys.stdin)$1)"; }
+pbdatei() { curl -s -o /dev/null -w "%{http_code}" "$P/api/files/dokumente/$1/$2${3:+?token=$3}"; }
+ftoken() { curl -s -X POST $P/api/files/token -H "Authorization: $1" | json '["token"]'; }
+FAM=$(curl -s -X POST $P/api/collections/users/auth-with-password -H 'content-type: application/json' \
+  -d "{\"identity\":\"familie@fitundfun.local\",\"password\":\"$(cat $S/fam-secret)\"}" | json '["token"]')
+PUBDATEI=$(sqlite3 $S/pb_data/data.db "select datei from dokumente where id='$PUB'")
+pruefe "Veröffentlichtes Dokument: direkte PocketBase-URL → 200" 200 "$(pbdatei $PUB $PUBDATEI)"
+ENTWURF=$(sqlite3 $S/pb_data/data.db "select id from lager where status='entwurf' limit 1")
+printf '%%PDF-1.4\n%%E2E Entwurf\n' > $S/entwurf.pdf
+NEU=$(curl -s -X POST $P/api/collections/dokumente/records -H "Authorization: $ET" -F name="E2E Entwurf" -F lager=$ENTWURF -F "datei=@$S/entwurf.pdf;type=application/pdf" | json '["id"]')
+NEUDATEI=$(sqlite3 $S/pb_data/data.db "select datei from dokumente where id='$NEU'")
+pruefe "Entwurf: Dokument angelegt" 1 "$(sqlite3 $S/pb_data/data.db "select count(*) from dokumente where id='$NEU' and lager='$ENTWURF'")"
+pruefe "Entwurf: direkte URL ohne Token → 404" 404 "$(pbdatei $NEU $NEUDATEI)"
+pruefe "Entwurf: direkte URL mit Token des Familienkontos → 404" 404 "$(pbdatei $NEU $NEUDATEI $(ftoken $FAM))"
+pruefe "Entwurf: Website-Route als Gast → 404" 404 "$(dl dokumente $NEU -A "$IPHONE")"
+pruefe "Entwurf: Website-Route aus dem Cockpit → 200" 200 "$(dl dokumente $NEU -A "$IPHONE" -H "Cookie: $COOKIE")"
+pruefe "Entwurf: direkte URL mit Datei-Token der Lagerleitung → 200" 200 "$(pbdatei $NEU $NEUDATEI $(ftoken $ET))"
+pruefe "Entwurf: Abrufe zählen nicht" 4 "$(anzahl download)"
+pruefe "Entwurf: Testdokument gelöscht" 204 "$(curl -s -o /dev/null -w "%{http_code}" -X DELETE $P/api/collections/dokumente/records/$NEU -H "Authorization: $ET")"
+
 # Gespeicherte Felder
 echo "Gespeichert (typ|herkunft|geraet|system|land|besucher-länge):"
 sqlite3 $S/pb_data/data.db "select typ, herkunft, geraet, system, land, region, length(besucher) from statistik order by created"

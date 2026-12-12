@@ -197,7 +197,10 @@ try {
     const vor = datenstand(join(S, "pb_data"));
     const r = await api(`/api/backup/${encodeURIComponent(name)}/wiederherstellen`, { method: "POST" });
     log("    Antwort auf die Wiederherstellung:", r.status);
-    await sleep(8000);
+    // Warten, bis PocketBase das Scheitern meldet (backup.pb.js), statt einer festen Pause: beweist auch den Versuch.
+    const start = Date.now();
+    while (!readFileSync(join(S, "pb.log"), "utf8").includes(`Wiederherstellung von ${name} fehlgeschlagen`) && Date.now() - start < 30000) await sleep(200);
+    assert.ok(readFileSync(join(S, "pb.log"), "utf8").includes(`Wiederherstellung von ${name} fehlgeschlagen`), "Scheitern im PocketBase-Log");
     assert.equal((await fetch(`${P}/api/health`)).status, 200, "PocketBase läuft");
     assert.equal(datenstand(join(S, "pb_data")), vor, "Daten unverändert");
     assert.equal(statistik(), statistikNach);

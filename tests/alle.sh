@@ -15,9 +15,7 @@ Q='select slug||"|"||titel||"|"||coalesce(daten,"") from seiten order by slug; s
 sqlite3 $S/pb_data/data.db "$Q" > $S/vorher-e2e.txt
 echo "== Server-Grenzfälle"; bash tests/server.sh > $S/server-test.out; r=$?; echo "$(grep -c '^✔' $S/server-test.out) ok, $(grep -c '^✘' $S/server-test.out) Fehler"; grep '^✘' $S/server-test.out; [ $r = 0 ] || fehler=1
 sqlite3 $S/pb_data/data.db "delete from statistik"
-sleep 61
 echo "== Statistik im Browser"; node tests/statistik.mjs > $S/statistik-browser.out; r=$?; echo "$(grep -c '^✔' $S/statistik-browser.out) ok"; grep -E '^✘|BESTANDEN' $S/statistik-browser.out; [ $r = 0 ] || fehler=1
-sleep 61
 echo "== Website-E2E"; E2E_EDITOR_EMAIL=test-cockpit@example.invalid E2E_EDITOR_PASSWORT="$(cat $S/ed-pw)" E2E_LAGERPASSWORT="$(cat $S/lager-pw)" node tests/website.mjs http://localhost:3100 > $S/e2e.out; r=$?; echo "$(grep -c '^✔' $S/e2e.out) ok"; grep -E '^✘|BESTANDEN|FEHLER' $S/e2e.out; [ $r = 0 ] || fehler=1
 echo "== Daten nach den Tests"; sqlite3 $S/pb_data/data.db "$Q" > $S/nachher-e2e.txt
 # Erwartet (tests/website.mjs, Kopf): Ohne eigenen Kontakt-Datensatz legt das erste Speichern ihn mit Standardwerten an.

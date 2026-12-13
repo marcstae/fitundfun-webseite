@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
-import { KontaktEditor, LagerhausEditor } from "@/components/admin/inhaltsseiten-editor";
-import { EditableLinks } from "@/components/edit/editable-links";
-import { GruppenManager, KontakteManager } from "@/components/edit/kontakte-manager";
+import { Block } from "@/features/inhalte/inhaltsseiten-editor";
+import { LagerhausEditor } from "@/features/inhalte/lagerhaus-editor";
+import { KontaktEditor } from "@/features/inhalte/kontakt-editor";
+import { EditableLinks } from "@/features/inhalte/editable-links";
+import { KontakteManager } from "@/features/inhalte/kontakte-manager";
+import { GruppenManager } from "@/features/inhalte/gruppen-manager";
 import { kontakteBearbeiten, inhaltsseite, linksBearbeiten } from "@/features/inhalte/queries";
-import { INHALTSSEITEN_BEREICHE } from "@/lib/inhaltsseiten";
+import { INHALTSSEITEN_BEREICHE } from "@/features/inhalte/inhaltsseiten";
 
 type Props = { params: Promise<{ bereich: string }> };
 
@@ -42,9 +45,9 @@ export default async function AdminInhaltsseitenPage(props: Props) {
         ) : bereich.key === "lagerhaus" ? (
           <LagerhausEditor seite={await inhaltsseite("lagerhaus")} />
         ) : (
-          <Kasten titel="Links" text="Änderungen hier werden sofort gespeichert.">
+          <Block titel="Links" text="Änderungen hier werden sofort gespeichert.">
             <EditableLinks existing={await linksBearbeiten()} />
-          </Kasten>
+          </Block>
         )}
       </div>
     </div>
@@ -56,22 +59,12 @@ async function KontaktBereich() {
   return (
     <div className="space-y-5">
       <KontaktEditor seite={seite} />
-      <Kasten titel="Kontaktpersonen" text="Name, E-Mail und Telefon, je öffentlich oder nur mit Lagerpasswort. Änderungen hier werden sofort gespeichert.">
+      <Block titel="Kontaktpersonen" text="Name, E-Mail und Telefon, je öffentlich oder nur mit Lagerpasswort. Änderungen hier werden sofort gespeichert.">
         <KontakteManager existing={kontakte} gruppen={gruppen} />
-      </Kasten>
-      <Kasten titel="Gruppen" text="Überschriften über den Kontaktpersonen, in dieser Reihenfolge. Eine Gruppe ohne Kontakte erscheint nicht auf der Seite.">
+      </Block>
+      <Block titel="Gruppen" text="Überschriften über den Kontaktpersonen, in dieser Reihenfolge. Eine Gruppe ohne Kontakte erscheint nicht auf der Seite.">
         <GruppenManager existing={gruppen} kontakte={kontakte} />
-      </Kasten>
+      </Block>
     </div>
-  );
-}
-
-function Kasten({ titel, text, children }: { titel: string; text: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-6">
-      <h2 className="font-display text-xl text-ink">{titel}</h2>
-      <p className="mt-1 text-sm font-semibold leading-relaxed text-muted">{text}</p>
-      <div className="mt-5">{children}</div>
-    </section>
   );
 }

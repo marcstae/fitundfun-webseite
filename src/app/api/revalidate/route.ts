@@ -1,7 +1,7 @@
-import { websiteErneuern } from "@/lib/data";
+import { websiteErneuern } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import { salzVergessen } from "@/features/statistik/erfassung";
-import { safeEqual } from "@/lib/family-access";
+import { safeEqual } from "@/features/auth/family-access";
 import { REVALIDATE_SECRET } from "@/lib/pb";
 
 /** Nur Deploy und PocketBase-Neustart. Cockpit-Schreibvorgänge invalidieren direkt. */

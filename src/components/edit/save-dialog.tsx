@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formularOffen, VERWERFEN } from "@/lib/leave-guard";
+import { formularOffen, VERWERFEN } from "./leave-guard";
 import { getauscht } from "@/lib/utils";
 
 /** Verständlicher Grund aus einer PocketBase-Validierung, sonst null. */

@@ -46,7 +46,7 @@ export interface SeiteRecord {
   titel: string;
   inhalt: string;
   bilder: string[];
-  /** Bausteine der Inhaltsseiten, geprüft über lib/inhaltsseiten. */
+  /** Bausteine der Inhaltsseiten, geprüft in features/inhalte/inhaltsseiten.ts. */
   daten?: unknown;
   created: string;
   updated: string;

@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArchiveRestore, CalendarClock, DatabaseBackup, Download, HardDrive, Trash2, Upload } from "lucide-react";
+import { ArchiveRestore, DatabaseBackup, Download, HardDrive, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { abmelden, sitzungErneuern } from "@/features/auth/actions";
-import { useFormular } from "@/components/edit/save-dialog";
+import { ZeitplanFormular } from "./zeitplan-formular";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,23 +15,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   backupArt,
   cronAusZeitplan,
   groesseText,
-  WOCHENTAGE,
-  zeitplanAusCron,
   type BackupDatei,
   type BackupStand,
-  type Rhythmus,
   type Zeitplan,
 } from "./zeitplan";
 import { cockpit } from "@/lib/cockpit";
-
-const SELECT =
-  "flex h-12 w-full rounded-xl border border-ink/15 bg-white px-4 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30";
 
 const datumText = (iso: string) =>
   new Date(iso).toLocaleString("de-CH", { timeZone: "Europe/Zurich", dateStyle: "medium", timeStyle: "short" });
@@ -45,8 +37,7 @@ function fehlerText(error: unknown, ersatz: string): string {
   return fehler?.response?.message || ersatz;
 }
 
-const api = <T,>(pfad: string, optionen: { method?: string; body?: unknown } = {}) =>
-  cockpit<T>(`backup${pfad}`, optionen.method ?? "GET", optionen.body);
+const backupStand = () => cockpit<BackupStand>("backup", "GET");
 
 /** Nach dem Auslösen: warten, bis PocketBase mit den wiederhergestellten Daten neu gestartet ist. */
 async function warteAufNeustart(vorher: string): Promise<"ok" | "abgemeldet" | "fehler"> {
@@ -54,7 +45,7 @@ async function warteAufNeustart(vorher: string): Promise<"ok" | "abgemeldet" | "
   while (Date.now() < ende) {
     await new Promise((weiter) => setTimeout(weiter, 1500));
     try {
-      const jetzt = await api<BackupStand>("");
+      const jetzt = await backupStand();
       if (jetzt.gestartet !== vorher) return "ok";
       if (!jetzt.laeuft) return "fehler"; // ohne Neustart beendet: abgebrochen, Daten unverändert
     } catch (error) {
@@ -72,46 +63,30 @@ export function BackupVerwaltung() {
   const [ladeFehler, setLadeFehler] = React.useState(false);
   const [beschaeftigt, setBeschaeftigt] = React.useState<"" | "sichern" | "hochladen" | "zeitplan" | "wiederherstellen">("");
   const [ziel, setZiel] = React.useState<BackupDatei | null>(null);
-  const {
-    wert: zeitplan,
-    setWert: setZeitplan,
-    dirty: zeitplanGeaendert,
-    alsGespeichert,
-  } = useFormular<Zeitplan & { behalten: number }>({ rhythmus: "taeglich", uhrzeit: "03:00", wochentag: 0, behalten: 7 });
-  const { rhythmus, uhrzeit, wochentag, behalten } = zeitplan;
   const dateiFeld = React.useRef<HTMLInputElement>(null);
 
-  const laden = React.useCallback(async (zeitplanUebernehmen = false) => {
+  const laden = React.useCallback(async () => {
     try {
-      const neu = await api<BackupStand>("");
+      const neu = await backupStand();
       neu.backups.sort((a, b) => b.datum.localeCompare(a.datum));
       setStand(neu);
       setLadeFehler(false);
-      if (zeitplanUebernehmen) {
-        const plan = zeitplanAusCron(neu.cron) ?? { rhythmus: "taeglich" as const, uhrzeit: "03:00", wochentag: 0 };
-        const anzahl = neu.behalten || 7;
-        // Dasselbe Objekt für Formular und Schnappschuss, sonst bliebe «ungespeichert» stehen.
-        const geladen = { ...plan, behalten: anzahl };
-        setZeitplan(geladen);
-        alsGespeichert(geladen);
-      }
     } catch {
       setLadeFehler(true);
     }
-  }, [alsGespeichert, setZeitplan]);
+  }, []);
 
   React.useEffect(() => {
-    void laden(true);
+    void laden();
   }, [laden]);
 
   const gesperrt = !!beschaeftigt || !!stand?.laeuft;
-  const eigenerZeitplan = !!stand && zeitplanAusCron(stand.cron) === null;
   const letztes = stand?.backups[0];
 
   const jetztSichern = async () => {
     setBeschaeftigt("sichern");
     try {
-      await api("", { method: "POST" });
+      await cockpit("backup", "POST");
       toast.success("Backup erstellt.");
       await laden();
     } catch (error) {
@@ -127,7 +102,7 @@ export function BackupVerwaltung() {
     try {
       const daten = new FormData();
       daten.append("datei", datei);
-      await api("/hochladen", { method: "POST", body: daten });
+      await cockpit("backup/hochladen", "POST", daten);
       toast.success("Backup hochgeladen. Es steht jetzt in der Liste.");
       await laden();
     } catch (error) {
@@ -138,19 +113,16 @@ export function BackupVerwaltung() {
     }
   };
 
-  const zeitplanSpeichern = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const zeitplanSpeichern = async (plan: Zeitplan & { behalten: number }) => {
     setBeschaeftigt("zeitplan");
     try {
-      await api("/zeitplan", {
-        method: "PUT",
-        body: { cron: cronAusZeitplan({ rhythmus, uhrzeit, wochentag }), behalten },
-      });
-      alsGespeichert(zeitplan);
-      toast.success(rhythmus === "aus" ? "Automatische Backups ausgeschaltet." : "Zeitplan gespeichert.");
+      await cockpit("backup/zeitplan", "PUT", { cron: cronAusZeitplan(plan), behalten: plan.behalten });
+      toast.success(plan.rhythmus === "aus" ? "Automatische Backups ausgeschaltet." : "Zeitplan gespeichert.");
       await laden();
+      return true;
     } catch (error) {
       toast.error(fehlerText(error, "Zeitplan konnte nicht gespeichert werden."));
+      return false;
     } finally {
       setBeschaeftigt("");
     }
@@ -159,7 +131,7 @@ export function BackupVerwaltung() {
   const herunterladen = async (datei: BackupDatei) => {
     try {
       // Fehlt die Datei (z. B. in einem anderen Tab gelöscht), zeigte der Browser sonst eine Fehlerseite.
-      const aktuell = await api<BackupStand>("");
+      const aktuell = await backupStand();
       if (!aktuell.backups.some((b) => b.name === datei.name)) {
         toast.error("Dieses Backup gibt es nicht mehr.");
         await laden();
@@ -177,7 +149,7 @@ export function BackupVerwaltung() {
   const loeschen = async (datei: BackupDatei) => {
     if (!window.confirm(`Backup vom ${datumText(datei.datum)} löschen? Das lässt sich nicht rückgängig machen.`)) return;
     try {
-      await api(`/${encodeURIComponent(datei.name)}`, { method: "DELETE" });
+      await cockpit(`backup/${encodeURIComponent(datei.name)}`, "DELETE");
       toast.success("Backup gelöscht.");
       await laden();
     } catch (error) {
@@ -189,7 +161,7 @@ export function BackupVerwaltung() {
     if (!ziel || !stand) return;
     setBeschaeftigt("wiederherstellen");
     try {
-      await api(`/${encodeURIComponent(ziel.name)}/wiederherstellen`, { method: "POST" });
+      await cockpit(`backup/${encodeURIComponent(ziel.name)}/wiederherstellen`, "POST");
     } catch (error) {
       toast.error(fehlerText(error, "Wiederherstellen fehlgeschlagen. Die Daten sind unverändert."));
       setBeschaeftigt("");
@@ -217,7 +189,7 @@ export function BackupVerwaltung() {
     }
     toast.success("Wiederhergestellt. Die Website zeigt jetzt diesen Stand.");
     setBeschaeftigt("");
-    await laden(true);
+    await laden();
     router.refresh();
   };
 
@@ -275,65 +247,14 @@ export function BackupVerwaltung() {
           </div>
         </section>
 
-        <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-8">
-          <CalendarClock className="size-7 text-accent" />
-          <h2 className="mt-4 font-display text-2xl text-ink">Zeitplan</h2>
-          <p className="mt-2 text-sm font-semibold leading-relaxed text-muted">
-            Automatische Backups nach Schweizer Zeit. Ältere automatische Backups werden gelöscht, manuelle bleiben, bis du sie
-            löschst.
-          </p>
-          {eigenerZeitplan ? (
-            <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
-              Eigener Zeitplan aus PocketBase: <code>{stand.cron}</code>. Speichern ersetzt ihn.
-            </p>
-          ) : null}
-          <form onSubmit={zeitplanSpeichern} className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="backup-rhythmus">Automatisch sichern</Label>
-              <select id="backup-rhythmus" value={rhythmus} onChange={(event) => setZeitplan({ ...zeitplan, rhythmus: event.target.value as Rhythmus })} className={SELECT}>
-                <option value="taeglich">Täglich</option>
-                <option value="woechentlich">Wöchentlich</option>
-                <option value="aus">Aus</option>
-              </select>
-            </div>
-            {rhythmus === "woechentlich" ? (
-              <div className="space-y-2">
-                <Label htmlFor="backup-wochentag">Wochentag</Label>
-                <select id="backup-wochentag" value={wochentag} onChange={(event) => setZeitplan({ ...zeitplan, wochentag: Number(event.target.value) })} className={SELECT}>
-                  {WOCHENTAGE.map((tag, index) => (
-                    <option key={tag} value={index}>{tag}</option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-            {rhythmus !== "aus" ? (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="backup-uhrzeit">Uhrzeit</Label>
-                  <Input id="backup-uhrzeit" type="time" required value={uhrzeit} onChange={(event) => setZeitplan({ ...zeitplan, uhrzeit: event.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="backup-behalten">Automatische Backups behalten</Label>
-                  <Input
-                    id="backup-behalten"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={60}
-                    required
-                    value={behalten}
-                    onChange={(event) => setZeitplan({ ...zeitplan, behalten: Math.round(Number(event.target.value)) })}
-                  />
-                </div>
-              </>
-            ) : null}
-            <div className="sm:col-span-2">
-              <Button type="submit" disabled={gesperrt || (!zeitplanGeaendert && !eigenerZeitplan)}>
-                {beschaeftigt === "zeitplan" ? "Speichert…" : "Zeitplan speichern"}
-              </Button>
-            </div>
-          </form>
-        </section>
+        {/* Erst nach dem Neustart mit den wiederhergestellten Daten das Formular zurücksetzen. */}
+        <ZeitplanFormular
+          key={stand.gestartet}
+          stand={stand}
+          gesperrt={gesperrt}
+          speichert={beschaeftigt === "zeitplan"}
+          speichern={zeitplanSpeichern}
+        />
       </div>
 
       <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-8">

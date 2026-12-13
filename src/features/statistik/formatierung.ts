@@ -2,6 +2,9 @@ import { browser } from "./herkunft.ts";
 import { type Person } from "./typen.ts";
 import { kurzDatum, zuerichTag } from "./zeitraum.ts";
 
+export const UHR = new Intl.DateTimeFormat("de-CH", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zurich" });
+export const STUNDE = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Zurich" });
+export const TAG_LANG = new Intl.DateTimeFormat("de-CH", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Zurich" });
 export const LAENDER = new Intl.DisplayNames(["de-CH"], { type: "region" });
 
 /** «Windows-Computer», «iPhone», «Android-Handy» aus Gerät und System. */
@@ -46,7 +49,6 @@ export function ortText(p: Pick<Person, "ort" | "region" | "land">): string {
 
 /** PocketBase-Zeitstempel («2026-12-10 14:01:41.123Z») als Date. */
 export const pbZeit = (zeit: string) => new Date(zeit.replace(" ", "T"));
-const UHR = new Intl.DateTimeFormat("de-CH", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zurich" });
 /** «10. Dez. 15:01–15:49» oder über Tage «8. Dez. 21:44 – 10. Dez. 15:49», Schweizer Zeit. */
 export function zeitspanne(von: string, bis: string): string {
   const [a, b] = [pbZeit(von), pbZeit(bis)];

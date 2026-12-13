@@ -1,11 +1,6 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  CalendarDays,
-  Play,
-  UsersRound,
-} from "lucide-react";
-import { getLager } from "@/lib/data";
+import { ArrowUpRight, CalendarDays, Play, UsersRound } from "lucide-react";
+import { getLager } from "@/features/lager/oeffentlich";
 import { formatDateRange } from "@/lib/datum";
 import { richTextToPlainText } from "@/lib/sanitize";
 import type { LagerRecord } from "@/lib/pb-types";

@@ -333,13 +333,23 @@ try {
     assert.ok(await bis(async () => { await geh(editor); return (await js("document.querySelector('#lager-titel')?.value")) === alt; }, 15000), "zurück");
   });
 
-  await pruefe("Backup «Jetzt sichern» erscheint in der Liste", async () => {
+  const rhythmus = () => js("document.querySelector('#backup-rhythmus')?.value");
+  const rhythmusAendern = () => js(`(() => {
+    const auswahl = document.querySelector("#backup-rhythmus");
+    auswahl.value = auswahl.value === "woechentlich" ? "taeglich" : "woechentlich";
+    auswahl.dispatchEvent(new Event("change", { bubbles: true }));
+    return auswahl.value;
+  })()`);
+
+  await pruefe("Manuelles Backup erscheint in der Liste und behält den ungespeicherten Zeitplan", async () => {
     await geh("/admin/backups");
     // Knopf und Liste erscheinen erst, wenn der Stand geladen ist; davor steht schon ein anderer Knopf.
     assert.ok(await bis(() => js("[...document.querySelectorAll('main button')].some((b) => b.textContent.trim() === 'Jetzt sichern')")), "Backups geladen");
     const vorher = await js("document.querySelectorAll('main li').length");
+    const entwurf = await rhythmusAendern();
     await klick("Jetzt sichern");
     assert.ok(await bis(async () => (await js("document.querySelectorAll('main li').length")) > vorher, 60000), "neues Backup");
+    assert.equal(await rhythmus(), entwurf);
   });
 
   await pruefe("Wiederherstellen im Cockpit: Änderung nach dem Backup ist weg, öffentlich und im Editor; Speichern geht danach", async () => {
@@ -352,11 +362,14 @@ try {
     assert.ok(await bis(async () => (await js("fetch('/kontakt', { cache: 'no-store' }).then((r) => r.text())")).includes("E2E nach dem Backup"), 10000), "Änderung öffentlich");
     await geh("/admin/backups");
     await hydriert("main li button");
+    const gesichert = await rhythmus();
+    assert.notEqual(await rhythmusAendern(), gesichert);
     await js("[...document.querySelector('main ul li').querySelectorAll('button')].find((b) => b.textContent.trim() === 'Wiederherstellen').click()");
     assert.ok(await bis(() => js("!!document.querySelector('[role=dialog]')")), "Rückfrage");
     await klick("Wiederherstellen", "[role=dialog] button");
     assert.ok(await bis(async () => /Wiederhergestellt\. Die Website zeigt jetzt diesen Stand/.test(await text()), 90000), "Meldung «Wiederhergestellt»");
     assert.ok(await bis(async () => /Vor Wiederherstellung/.test(await text()), 10000), "Sicherheitsbackup in der Liste");
+    assert.equal(await rhythmus(), gesichert, "Zeitplan aus dem wiederhergestellten Backup");
     assert.doesNotMatch(await js("fetch('/kontakt', { cache: 'no-store' }).then((r) => r.text())"), /E2E nach dem Backup/, "öffentlich zurück");
     await geh("/admin/inhaltsseiten/kontakt");
     await hydriert("#ko-titel");

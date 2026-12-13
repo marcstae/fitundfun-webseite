@@ -249,3 +249,11 @@ Ergänzung zu E-19. Next.js speichert die anonym gelesenen Listen für Lager, Li
 Bei der Anmeldung reicht der Webserver nur eine gültige IP aus `CF-Connecting-IP` an PocketBase weiter (Migration 32). Schreibanfragen an die Cockpit-API werden gegen die öffentliche Adresse aus `SITE_URL` geprüft. Der interne Hostname kann sich auf dem Weg durch den Proxy ändern.
 
 Wenn mehrere Formulare beim Öffnen noch keine Einstellungs-ID hatten, sucht PocketBase die Einstellungen beim Speichern erneut. Suche und Speichern laufen in einer Transaktion. Bereits vorhandene Duplikate werden nicht automatisch zusammengeführt, weil Dateien und Aufbewahrungsfristen voneinander abweichen können.
+
+### E-21 Code nach Fachbereichen ordnen
+
+Am 14. Dezember 2026 haben wir die Website und das Cockpit in sechs [Fachbereiche](../src/features) gegliedert. In `auth`, `backups`, `dokumente`, `inhalte`, `lager` und `statistik` liegen jeweils Oberfläche, Fachregeln und Tests zusammen. Wer zum Beispiel die Aufbewahrung ändert, findet die Berechnung und ihre Grenzfälle in `statistik/zeitraum.ts` und `statistik/zeitraum.test.ts`. Die nächtliche Löschung bleibt in PocketBase.
+
+Die Routen unter `src/app` lesen Parameter, steuern Navigation und setzen Seiten zusammen. Die Fachbereiche kapseln die Datenabfragen für diese Seiten. Nur gemeinsam verwendete Komponenten gehören nach `src/components`, technische Hilfsfunktionen nach `src/lib`. ESLint verhindert Importe aus den Fachbereichen und Routen in den gemeinsamen Code, aus den Routen in die Fachbereiche und direkte PocketBase-Importe in TSX-Dateien.
+
+`npm test` findet alle `*.test.ts` unter `src`. Die Tests mit PocketBase und Browser bleiben unter `tests/`, weil sie mehrere Bereiche zusammen prüfen.

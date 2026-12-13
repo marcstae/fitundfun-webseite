@@ -1,4 +1,4 @@
-import { editorPB } from "@/lib/admin-auth";
+import { editorPB } from "@/features/auth/admin-auth";
 import type { KontaktgruppeRecord, KontaktRecord, LinkRecord, SeiteRecord, EinstellungenRecord } from "@/lib/pb-types";
 import { sanitizeRichText } from "@/lib/sanitize";
 

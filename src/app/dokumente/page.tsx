@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAktuellesLager } from "@/lib/data";
+import { getAktuellesLager } from "@/features/lager/oeffentlich";
 
 export const dynamic = "force-dynamic";
 

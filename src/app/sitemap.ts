@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getLager } from "@/lib/data";
+import { getLager } from "@/features/lager/oeffentlich";
 import { siteUrl } from "@/lib/site";
 
 export const revalidate = 300;

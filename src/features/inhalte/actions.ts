@@ -1,6 +1,6 @@
 "use server";
 
-import { editorPB } from "@/lib/admin-auth";
+import { editorPB } from "@/features/auth/admin-auth";
 
 export async function anzahlKontakte(id: string) {
   const pb = await editorPB();

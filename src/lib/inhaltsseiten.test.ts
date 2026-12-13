@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LAGERHAUS_STANDARD, lagerhausInhalt, mapsUrl, NOTFALL_STANDARD, notfallKontakt, sichtbarerKontakt } from "./inhaltsseiten.ts";
 import type { KontaktRecord } from "./pb-types.ts";
-import { AKZENT_DUNKEL_STANDARD, akzentfarbe, DUNKLER_GRUND, kontrast } from "./utils.ts";
+import { AKZENT_DUNKEL_STANDARD, akzentfarbe, DUNKLER_GRUND, kontrast } from "./farben.ts";
 
 test("lagerhausInhalt: ohne Daten die bisherigen Texte, gespeicherte Werte geprüft", () => {
   assert.deepEqual(lagerhausInhalt(null), LAGERHAUS_STANDARD);

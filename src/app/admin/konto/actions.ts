@@ -12,7 +12,7 @@ export async function lagerpasswortAendern(
 ): Promise<{ ok: boolean; message: string }> {
   // Bewusst keine Längen- oder Zeichenvorgaben: Die Lagerleitung wählt ein Passwort, das
   // sich Familien merken können. Schutz gegen Durchprobieren bietet das Versuchslimit.
-  if (!password) {
+  if (typeof password !== "string" || !password) {
     return { ok: false, message: "Bitte ein Lagerpasswort eingeben." };
   }
   if (password !== confirmation) {
@@ -25,7 +25,7 @@ export async function lagerpasswortAendern(
 
     const result = await pb
       .collection("lagerpasswort")
-      .getList<LagerpasswortRecord>(1, 1);
+      .getList<LagerpasswortRecord>(1, 1, { fields: "id,password_hash,cookie_version" });
     const current = result.items[0];
     // Gleiches Passwort nochmals gespeichert (z. B. damit es im Konto lesbar wird):
     // bestehende Zugänge der Familien nicht abmelden.

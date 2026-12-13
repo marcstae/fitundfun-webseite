@@ -12,8 +12,8 @@ COOKIE=$(cat $S/ed-cookie)
 IPHONE="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
 WIN="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 # Ein öffentliches und ein geschütztes Dokument aus der Datenkopie
-PUB=$(sqlite3 $S/pb_data/data.db "select id from dokumente where datei != '' limit 1")
-INTERN=$(sqlite3 $S/pb_data/data.db "select id from dokumente_intern where datei != '' limit 1")
+PUB=$(sqlite3 $S/pb_data/data.db "select id from dokumente where sensibel=0 and datei != '' limit 1")
+INTERN=$(sqlite3 $S/pb_data/data.db "select id from dokumente where sensibel=1 and datei != '' limit 1")
 fehler=0
 
 anzahl() { sleep 0.6; sqlite3 $S/pb_data/data.db "select count(*) from statistik where typ='$1'"; }
@@ -87,16 +87,22 @@ pruefe "Entwurf: Testdokument gelöscht" 204 "$(curl -s -o /dev/null -w "%{http_
 # Gespeicherte Felder
 echo "Gespeichert (typ|herkunft|geraet|system|land|besucher-länge):"
 sqlite3 $S/pb_data/data.db "select typ, herkunft, geraet, system, land, region, length(besucher) from statistik order by created"
-pruefe "Keine IP-Adresse in der Datenbank" 0 "$(sqlite3 $S/pb_data/data.db "select count(*) from statistik where pfad||herkunft||besucher||system like '%198.51%'")"
+pruefe "Keine IP-Adresse in Pfad, Herkunft, Besucher-Hash oder System" 0 "$(sqlite3 $S/pb_data/data.db "select count(*) from statistik where pfad||herkunft||besucher||system like '%198.51%'")"
 
 # Auswertung
 A=$(curl -s "$P/api/statistik?von=$(date +%Y-%m-%d)" -H "Authorization: $ET")
 echo "summen: $(echo "$A" | python3 -c 'import sys,json;print(json.load(sys.stdin)["summen"])')"
 pruefe "Besucher (A, B, C)" 3 "$(echo "$A" | python3 -c 'import sys,json;print(json.load(sys.stdin)["summen"]["besucher"])')"
 pruefe "Downloads pro Person und Tag (B, C)" 2 "$(echo "$A" | python3 -c 'import sys,json;print(json.load(sys.stdin)["summen"]["downloads"])')"
-pruefe "Dokument mit Name und Jahr" "2026 Reni Sport Mietkonditionen|2026|2" "$(echo "$A" | python3 -c 'import sys,json;d=json.load(sys.stdin)["dokumente"][0];print(f"{d["name"]}|{d["jahr"]}|{d["downloads"]}")')"
+pruefe "Dokument mit Name und Jahr" "$(sqlite3 "$S/pb_data/data.db" "select d.name,l.jahr,2 from dokumente d join lager l on d.lager=l.id where d.id='$PUB'")" "$(echo "$A" | python3 -c 'import sys,json;d=json.load(sys.stdin)["dokumente"][0];print(f"{d["name"]}|{d["jahr"]}|{d["downloads"]}")')"
 pruefe "Region CH-GR" "CH-GR" "$(echo "$A" | python3 -c 'import sys,json;print(",".join(x["name"] for x in json.load(sys.stdin)["regionen"]))')"
 pruefe "Länder CH und DE" "CH,DE" "$(echo "$A" | python3 -c 'import sys,json;print(",".join(sorted(x["name"] for x in json.load(sys.stdin)["laender"])))')"
+# Derselbe Download war früher geschützt. In der Übersicht bleibt es ein Dokument.
+sqlite3 "$S/pb_data/data.db" "update statistik set sammlung='dokumente_intern' where id=(select id from statistik where dokument='$PUB' limit 1)"
+wechsel=$(curl -sf "$P/api/statistik?von=$(date +%Y-%m-%d)" -H "Authorization: $ET" |
+  python3 -c 'import sys,json;print([(d["sammlung"], d["personen"]) for d in json.load(sys.stdin)["dokumente"]])')
+pruefe "Schutzwechsel zählt Personen pro Dokument über beide Linkformen" "[('dokumente', 2)]" "$wechsel"
+
 # Salz je Saison (Migration 40, statistik.pb.js)
 K=$(cat $S/rev-secret)
 salz() { curl -s -o $S/salz.json -w "%{http_code}" "$P/api/statistik/salz?saison=$1" "${@:2}"; }
@@ -111,11 +117,12 @@ pruefe "Salz geht nicht über die normale API (ohne Regeln)" 403 "$(curl -s -o /
 # Gleiche Person nach einem Neustart der Website: gleicher Hash (Salz liegt in PocketBase, nicht im Speicher)
 dl dokumente $PUB -A "$WIN" -H 'CF-Connecting-IP: 198.51.100.70' >/dev/null; sleep 1
 H1=$(sqlite3 $S/pb_data/data.db "select besucher from statistik order by created desc limit 1")
-kill $(lsof -tiTCP:3100 -sTCP:LISTEN); sleep 1
+source "$R/tests/prozesse.sh"
+stoppe_server next 3100; sleep 1
 pruefe "Website gestoppt" 000 "$(curl -s -o /dev/null -w "%{http_code}" $W/login)"
-# macOS kennt kein setsid: Unterprozess mit eigener Ausgabe und ohne Eingabe, damit die Pipe nicht hängt.
-(cd "$R" && TZ=Europe/Zurich NEXT_PUBLIC_PB_URL=$P PB_INTERNAL_URL=$P WEB_INTERNAL_URL=$W FAMILY_ACCESS_SECRET="$(cat $S/fam-secret)" REVALIDATE_SECRET="$K" nohup npx next start -p 3100 >> $S/next.log 2>&1 < /dev/null &) > /dev/null 2>&1
-for i in $(seq 1 60); do curl -sf -o /dev/null $W/login && break; sleep 0.5; done
+starte_next || exit 1
+jahr=$(sqlite3 "$S/pb_data/data.db" "select jahr from lager where status='veroeffentlicht'")
+pruefe "Nach Neustart gilt das Lager der aktuellen Datenbank" "/lager/$jahr#dokumente" "$(curl -s -o /dev/null -w '%{redirect_url}' "$W/dokumente" | sed "s|^$W||")"
 pruefe "Website nach dem Neustart wieder da" 200 "$(curl -s -o /dev/null -w "%{http_code}" $W/login)"
 N1=$(sqlite3 $S/pb_data/data.db "select count(*) from statistik where besucher = '$H1'")
 dl dokumente $PUB -A "$WIN" -H 'CF-Connecting-IP: 198.51.100.70' >/dev/null; sleep 1

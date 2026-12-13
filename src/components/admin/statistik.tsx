@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Globe } from "lucide-react";
 import { toast } from "sonner";
-import { pbBrowser } from "@/lib/pb";
+import { speichern as eintragSpeichern } from "@/lib/cockpit";
 import type { EinstellungenRecord } from "@/lib/pb-types";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +29,7 @@ function Tooltip({ links, children }: { links: number; children: React.ReactNode
   );
 }
 
-/** Eine Stunde mit fertigen Texten vom Server (lib/statistik gehört nicht in den Browser). */
+/** Eine Stunde mit fertigen Texten vom Server. */
 export type StundenSaeule = { stunde: number; label: string; besucher: number; downloads: number; link?: string };
 
 /**
@@ -423,9 +423,7 @@ export function AufbewahrungWahl({ initial, warnungen }: { initial: Einstellunge
     setWert(neu);
     setSpeichert(true);
     try {
-      const pb = pbBrowser();
-      const record = initial ?? (await pb.collection("einstellungen").getList<EinstellungenRecord>(1, 1)).items[0];
-      await pb.collection("einstellungen").update(record.id, { statistik_aufbewahrung: neu === "2" ? "" : neu });
+      await eintragSpeichern("einstellungen", initial?.id, { statistik_aufbewahrung: neu === "2" ? "" : neu });
       toast.success("Aufbewahrung gespeichert.");
     } catch {
       setWert(vorher);

@@ -5,7 +5,7 @@ import { getKontaktgruppen, getKontakte, getSeite } from "@/lib/data";
 import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/lib/family-access";
 import { unlockFamilyAccess } from "@/lib/familien-freischalten";
 import { KONTAKT_TITEL, notfallKontakt, sichtbarerKontakt } from "@/lib/inhaltsseiten";
-import { telefonAnzeige, telefonLink } from "@/lib/utils";
+import { telefonAnzeige, telefonLink } from "@/lib/telefon";
 
 export const metadata = { title: "Kontakt" };
 
@@ -15,14 +15,11 @@ export default async function KontaktPage() {
   // Cookies zuerst: macht die Seite dynamisch, bevor Kontakte gelesen werden (sonst liefe die
   // Abfrage beim Build an, wo es weder PocketBase noch das Familien-Secret gibt).
   const cookieStore = await cookies();
-  const [kontakte, gruppen, seite] = await Promise.all([
-    getKontakte(),
+  const [sichtbar, gruppen, seite] = await Promise.all([
+    hasFamilyAccess(cookieStore.get(FAMILY_ACCESS_COOKIE)?.value).then(getKontakte),
     getKontaktgruppen(),
     getSeite("kontakt").catch(() => null),
   ]);
-  const zugang = await hasFamilyAccess(cookieStore.get(FAMILY_ACCESS_COOKIE)?.value);
-  // Titel, Gruppen und Personen sind im Cockpit unter «Kontakt» bearbeitbar.
-  const sichtbar = kontakte.map((k) => sichtbarerKontakt(k, zugang));
   const gesperrt = sichtbar.some((k) => k.emailGesperrt || k.telefonGesperrt);
   const ohneGruppe = sichtbar.filter((k) => !gruppen.some((g) => g.id === k.gruppe));
   // Notfall: im Cockpit änderbar, nie hinter dem Lagerpasswort; ohne Daten die bisherige Pistenrettung.

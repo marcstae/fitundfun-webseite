@@ -49,7 +49,15 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 **Backups, drei Ebenen:**
 1. **Cockpit-Backups:** täglich 03:00, Zips in `BACKUP_DIR`, Download und Wiederherstellung im Cockpit. Alte räumt der Zeitplan selbst auf.
 2. **Deploy-Kopien:** vor jedem Deploy, in `DEPLOY_BACKUP_DIR`, die neuesten 5 bleiben (E-16). Meilensteine markiert eine Datei `BEHALTEN`.
-3. **Kopien bei Datenkorrekturen:** `pre-<zweck>-<UTC>` im gleichen Ordner, werden mit aufgeräumt.
+3. **Kopien bei Datenkorrekturen:** `pre-<zweck>-<UTC>` im gleichen Ordner. Solche Kopien nach Prüfung von Hand aufräumen.
+
+### Deploy und Wiederherstellung ab Migration 45
+
+- Vor dem Deploy das bisherige `FAMILY_ACCESS_SECRET` separat vom Datenbackup sichern. Migration 46 braucht mindestens 32 Zeichen. Frühere Backups können das Lagerpasswort im Klartext enthalten.
+- Beim Wechsel von zwei Sammlungen auf `dokumente` ändern sich Tabellen, Speicherpfade und die Prüfsumme des Lagerpassworts. Der Datenvergleich meldet das als Abweichung. Die neue Version läuft bereits und der Tag `deployed` zeigt auf diesen Stand. Keine automatische Rücksicherung, da sie zwischenzeitliche Änderungen überschreiben könnte.
+- Den Vergleich prüfen, insbesondere Anzahl pro Lager, IDs, Zeitstempel, Schutzstatus und Dateiinhalt. Mit `python3 scripts/dokumente_pruefen.py <Kopie-vorher> <pb_data>` die Migration von Schema 44 prüfen, bevor jemand Dokumente bearbeitet. Der Vergleich braucht Python ab 3.11. Bei unerwarteten Unterschieden Schreibzugriffe stoppen, die Kopie mit `BEHALTEN` markieren und die Rückkehr zu Code und Daten des vorherigen Stands gemäss README prüfen.
+- Bei Schlüsselwechsel bleibt die Passwortprüfung über den vorhandenen Hash möglich. Das Cockpit kann den alten Anzeigewert dann nicht entschlüsseln. Das bekannte Passwort erneut speichern, um die Anzeige wiederherzustellen.
+- Aufräumen läuft nur nach erfolgreichem Vergleich und erfolgreicher Cache-Erneuerung. `DEPLOY_BACKUP_BEHALTEN` muss eine positive ganze Zahl sein.
 
 ## 4. Konfiguration ausserhalb des Codes
 

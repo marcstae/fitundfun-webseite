@@ -6,7 +6,8 @@ import { SiteChrome } from "@/components/site-chrome";
 import { StatistikBeacon } from "@/components/statistik-beacon";
 import { getAktuellesLager, getEinstellungen } from "@/lib/data";
 import { siteUrl } from "@/lib/site";
-import { akzentfarbe, DUNKLER_GRUND, formatDateRange } from "@/lib/utils";
+import { formatDateRange } from "@/lib/datum";
+import { akzentfarbe, DUNKLER_GRUND } from "@/lib/farben";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -73,7 +74,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           {children}
         </SiteChrome>
-        {/* Im Root-Layout, nicht in Providers: Meldungen überstehen den Wechsel Cockpit ↔ Login. */}
+        {/* Im Root-Layout: Meldungen überstehen den Wechsel Cockpit ↔ Login. */}
         <Toaster
           containerAriaLabel="Benachrichtigungen"
           position="bottom-center"

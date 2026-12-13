@@ -59,7 +59,7 @@ export async function pruefeLagerpasswortHash(value: string, encoded: string): P
 
 /** null, solange im Cockpit kein Lagerpasswort gesetzt wurde. */
 async function lagerpasswortEintrag(): Promise<LagerpasswortRecord | null> {
-  const result = await mitFamilienkonto((pb) => pb.collection("lagerpasswort").getList<LagerpasswortRecord>(1, 1));
+  const result = await mitFamilienkonto((pb) => pb.collection("lagerpasswort").getList<LagerpasswortRecord>(1, 1, { fields: "cookie_version,password_hash" }));
   return result.items[0] ?? null;
 }
 

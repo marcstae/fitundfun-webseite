@@ -107,7 +107,7 @@ try {
     const nachher = datenstand(kopie).split("\n");
     const anders = nachher.filter((z) => !vorher.includes(z)).map((z) => z.split(" ")[1]);
     assert.deepEqual(anders.sort(), ["einstellungen.statistik_aufbewahrung", "lagerpasswort", "links.neu"]);
-    // Das Lagerpasswort steht im Klartext in einer Zeile: nie als eigene, per Wörterbuch umkehrbare Prüfsumme.
+    // Vor Migration 46 stand das Lagerpasswort im Klartext in einer Zeile. nie als eigene, per Wörterbuch umkehrbare Prüfsumme.
     assert.ok(!nachher.some((z) => z.startsWith("inhalt lagerpasswort.")), "keine Prüfsumme nur über das Lagerpasswort");
   });
   let inhaltB1;

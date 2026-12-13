@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cronAusZeitplan, zeitplanAusCron, type Zeitplan } from "./backup.ts";
+import { cronAusZeitplan, zeitplanAusCron, type Zeitplan } from "../features/backups/zeitplan.ts";
 
 test("Zeitplan: Cockpit-Einstellung und Cron ergeben hin und zurück dasselbe", () => {
   const faelle: [Zeitplan, string][] = [

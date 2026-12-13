@@ -1,16 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, FileText, Link2, Lock, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileText, Link2, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { pbBrowser } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
-import { documentHref } from "@/lib/utils";
+import { cockpit, speichern } from "@/lib/cockpit";
+import { documentHref } from "@/features/dokumente/links";
 import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dropzone } from "./dropzone";
-import { reihenfolgeAendern, SaveDialog, useSaveAction } from "./save-dialog";
+import { reihenfolgeAendern, SaveDialog, SortierPfeile, useSaveAction } from "./save-dialog";
 import type { DokumentRecord } from "@/lib/pb-types";
 
 
@@ -22,13 +21,10 @@ export function EditableDokumentList({
   existing: DokumentRecord[];
 }) {
   const [items, setItems] = React.useState(existing);
-  const [open, setOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<DokumentRecord | null>(null);
+  const [dialog, setDialog] = React.useState<DokumentRecord | "neu" | null>(null);
 
   const move = (index: number, delta: -1 | 1) =>
-    reihenfolgeAendern(items, setItems, index, delta, (document) =>
-      pbBrowser().collection(document.collection).update(document.id, { sort: document.sort })
-    );
+    reihenfolgeAendern(items, setItems, index, delta, "dokumente");
 
   const copyLink = async (document: DokumentRecord) => {
     const url = new URL(documentHref(document), window.location.origin).href;
@@ -47,7 +43,7 @@ export function EditableDokumentList({
         <p className="text-sm text-muted">
           {items.length === 0 ? "Noch keine Dokumente." : `${items.length} Dokument${items.length === 1 ? "" : "e"}`}
         </p>
-        <Button onClick={() => { setEditing(null); setOpen(true); }}>
+        <Button onClick={() => setDialog("neu")}>
           <Plus /> Dokument hochladen
         </Button>
       </div>
@@ -81,27 +77,10 @@ export function EditableDokumentList({
                 >
                   <Link2 className="size-4" />
                 </button>
+                <SortierPfeile name={d.name} index={index} anzahl={items.length} move={move} />
                 <button
                   type="button"
-                  onClick={() => move(index, -1)}
-                  disabled={index === 0}
-                  className={ICON_BUTTON}
-                  aria-label={`${d.name} nach oben verschieben`}
-                >
-                  <ArrowUp className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => move(index, 1)}
-                  disabled={index === items.length - 1}
-                  className={ICON_BUTTON}
-                  aria-label={`${d.name} nach unten verschieben`}
-                >
-                  <ArrowDown className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setEditing(d); setOpen(true); }}
+                  onClick={() => setDialog(d)}
                   className={ICON_BUTTON}
                   aria-label={`${d.name} bearbeiten oder neue Fassung hochladen`}
                 >
@@ -113,19 +92,19 @@ export function EditableDokumentList({
           ))}
         </ul>
       )}
-      {open && (
+      {dialog && (
         <DokumentForm
           lagerId={lagerId}
-          doc={editing}
+          doc={dialog === "neu" ? null : dialog}
           nextSort={Math.max(0, ...items.map((item) => item.sort || 0)) + 1}
           onSaved={(saved) => {
             setItems((current) => [
-              ...current.filter((item) => item.id !== editing?.id),
+              ...current.filter((item) => dialog === "neu" || item.id !== dialog.id),
               saved,
             ].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)));
-            setOpen(false);
+            setDialog(null);
           }}
-          onClose={() => setOpen(false)}
+          onClose={() => setDialog(null)}
         />
       )}
     </div>
@@ -152,7 +131,6 @@ function DokumentForm({
   const [file, setFile] = React.useState<File | null>(null);
   const { saving, run } = useSaveAction();
 
-  const collection = sensibel ? "dokumente_intern" : "dokumente";
 
   const save = async () => {
     if (!name.trim()) {
@@ -165,7 +143,6 @@ function DokumentForm({
     }
     let saved: DokumentRecord | null = null;
     const ok = await run(async () => {
-      const pb = pbBrowser();
       const form = new FormData();
       form.set("name", name.trim());
       form.set("lager", lagerId);
@@ -173,31 +150,7 @@ function DokumentForm({
       form.set("sort", String(doc?.sort ?? nextSort));
       if (file) form.set("datei", file);
 
-      if (doc && doc.collection !== collection) {
-        // Sichtbarkeit gewechselt: erst in der Zielsammlung anlegen, dann das Original löschen.
-        if (!file) {
-          const response = await fetch(documentHref(doc));
-          if (!response.ok) throw new Error("Bestehende Datei konnte nicht geladen werden");
-          const blob = await response.blob();
-          form.set("datei", new File([blob], doc.datei, { type: blob.type }));
-        }
-        const created = await pb.collection(collection).create<DokumentRecord>(form);
-        try {
-          await pb.collection(doc.collection).delete(doc.id);
-        } catch (error) {
-          // Keine doppelte (und womöglich weiterhin öffentliche) Kopie zurücklassen.
-          await pb.collection(collection).delete(created.id).catch(() => {});
-          throw error;
-        }
-        saved = { ...created, collection };
-      } else if (doc) {
-        const updated = await pb.collection(collection).update<DokumentRecord>(doc.id, form);
-        saved = { ...updated, collection };
-      } else {
-        const created = await pb.collection(collection).create<DokumentRecord>(form);
-        saved = { ...created, collection };
-      }
-      await revalidieren();
+      saved = await speichern<DokumentRecord>("dokumente", doc?.id, form);
     });
     if (ok && saved) onSaved(saved);
   };
@@ -209,7 +162,7 @@ function DokumentForm({
       title={doc ? "Dokument bearbeiten" : "Dokument hochladen"}
       description={
         doc
-          ? "Neue Fassung hochladen oder Angaben ändern. Bereits verschickte Links bleiben gültig, solange die Sichtbarkeit gleich bleibt."
+          ? "Neue Fassung hochladen oder Angaben ändern. Bereits verschickte Links bleiben gültig, auch wenn sich die Sichtbarkeit ändert."
           : "PDF oder Word (.docx), höchstens 25 MB."
       }
       saving={saving}
@@ -294,8 +247,7 @@ function DeleteDoc({ doc, onDeleted }: { doc: DokumentRecord; onDeleted: () => v
     if (!window.confirm(`Dokument «${doc.name}» wirklich löschen? Verschickte Links funktionieren danach nicht mehr.`)) return;
     setBusy(true);
     try {
-      await pbBrowser().collection(doc.collection).delete(doc.id);
-      await revalidieren();
+      await cockpit(`dokumente/${doc.id}`, "DELETE");
       toast.success("Gelöscht");
       onDeleted();
     } catch (e) {

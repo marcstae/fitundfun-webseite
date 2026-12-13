@@ -1,5 +1,5 @@
 import type { KontaktRecord } from "./pb-types.ts";
-import { isValidHttpUrl } from "./utils.ts";
+import { isValidHttpUrl } from "./url.ts";
 
 /**
  * Inhalte von Lagerhaus- und Kontaktseite, im Cockpit je unter eigenem Punkt bearbeitbar

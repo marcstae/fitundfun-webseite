@@ -45,7 +45,7 @@ export async function browser(basis, { dialog = () => true } = {}) {
   const dialoge = [];
   const send = (method, params = {}) => new Promise((r, f) => {
     const i = ++id;
-    const uhr = setTimeout(() => { warten.delete(i); f(new Error(`Zeitüberschreitung: ${method} ${JSON.stringify(params).slice(0, 120)}`)); }, 30000);
+    const uhr = setTimeout(() => { warten.delete(i); f(new Error(`Zeitüberschreitung: ${method}`)); }, 30000);
     warten.set(i, (m) => { clearTimeout(uhr); warten.delete(i); r(m); });
     ws.send(JSON.stringify({ id: i, method, params }));
   });
@@ -71,7 +71,11 @@ export async function browser(basis, { dialog = () => true } = {}) {
     await send("Page.navigate", { url: p.startsWith("http") ? p : basis + p, ...(referrer ? { referrer } : {}) });
     await bis(async () => (await js("document.readyState")) === "complete");
   };
-  const hydriert = (sel) => bis(() => js(`!!Object.keys(document.querySelector(${JSON.stringify(sel)}) || {}).find((k) => k.startsWith('__react'))`), 20000);
+  const hydriert = async (sel) => {
+    const bereit = await bis(() => js(`Object.keys(document.querySelector(${JSON.stringify(sel)}) || {}).some((k) => k.startsWith('__react'))`), 20000);
+    if (!bereit) throw new Error(`Element nicht bereit: ${sel} auf ${await js("location.pathname")}`);
+    return true;
+  };
   const tippen = async (sel, text) => {
     await js(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); i.focus(); i.select?.(); })()`);
     await send("Input.insertText", { text });

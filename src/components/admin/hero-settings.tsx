@@ -7,8 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dropzone, useDateiUrl } from "@/components/edit/dropzone";
 import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
-import { pbBrowser, publicFileUrl } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
+import { publicFileUrl } from "@/lib/url";
+import { speichern } from "@/lib/cockpit";
 import type { EinstellungenRecord } from "@/lib/pb-types";
 
 const HERO_TITEL = "fit&fun Lager Brigels";
@@ -47,16 +47,13 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
       if (removeVideo && record?.hero_video) form.append("hero_video-", record.hero_video);
       if (removePoster && record?.hero_poster) form.append("hero_poster-", record.hero_poster);
 
-      const saved = record
-        ? await pbBrowser().collection("einstellungen").update<EinstellungenRecord>(record.id, form)
-        : await pbBrowser().collection("einstellungen").create<EinstellungenRecord>(form);
+      const saved = await speichern<EinstellungenRecord>("einstellungen", record?.id, form);
       setRecord(saved);
       nachSpeichern(abgeschickt, saved.hero_titel || HERO_TITEL);
       setVideo(null);
       setPoster(null);
       setRemoveVideo(false);
       setRemovePoster(false);
-      await revalidieren();
     });
   };
 

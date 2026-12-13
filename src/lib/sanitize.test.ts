@@ -15,3 +15,12 @@ test("Rich-Text wird zu lesbarem, sicherem Klartext", () => {
     "fit&fun Brigels <3"
   );
 });
+
+test("Editor behält Formatierungen, entfernt aktive Inhalte und schützt externe Links", () => {
+  const text = sanitizeRichText(
+    '<div onclick="x()"><b>Text</b><img src=x onerror="x()"><script>x()</script>' +
+    '<a href="javascript:x()">ungültig</a><a href="https://example.org" rel="opener">Link</a></div>'
+  );
+  assert.equal(text, '<p><strong>Text</strong><a>ungültig</a><a href="https://example.org" rel="noopener noreferrer" target="_blank">Link</a></p>');
+  assert.equal(sanitizeRichText(text), text);
+});

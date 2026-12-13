@@ -94,7 +94,7 @@ function personen(von, bis, filter) {
      d AS (
        SELECT s.besucher, COUNT(DISTINCT s.dokument || '|' || s.tag) AS downloads, COUNT(DISTINCT s.dokument) AS dokumente,
               COALESCE(GROUP_CONCAT(DISTINCT l.jahr), '') AS jahre
-       FROM s LEFT JOIN dokumente_intern di ON di.id = s.dokument LEFT JOIN lager l ON l.id = di.lager
+       FROM s LEFT JOIN dokumente di ON di.id = s.dokument LEFT JOIN lager l ON l.id = di.lager
        WHERE s.typ = 'download' AND s.sammlung = 'dokumente_intern' GROUP BY s.besucher
      ),
      -- Takt: erster Abruf je Dokument (auch öffentliche), dann die meisten verschiedenen Dokumente in 60 Sekunden.
@@ -116,9 +116,8 @@ function personen(von, bis, filter) {
             COALESCE(MAX(d.downloads), 0) AS downloads, COALESCE(MAX(d.dokumente), 0) AS dokumente,
             COALESCE(MAX(d.jahre), '') AS jahre, COALESCE(MAX(takt.takt), 0) AS proMinute,
             -- Vier gleiche Unterabfragen statt einer ROW_NUMBER-CTE: Die CTE war im Lasttest langsamer (0,47 statt 0,31 s).
-            COALESCE((SELECT CASE WHEN e.typ = 'download' THEN COALESCE(od.name, id2.name, 'Gelöschtes Dokument') ELSE e.pfad END
-                      FROM s e LEFT JOIN dokumente od ON e.sammlung = 'dokumente' AND od.id = e.dokument
-                      LEFT JOIN dokumente_intern id2 ON e.sammlung = 'dokumente_intern' AND id2.id = e.dokument
+            COALESCE((SELECT CASE WHEN e.typ = 'download' THEN COALESCE(od.name, 'Gelöschtes Dokument') ELSE e.pfad END
+                      FROM s e LEFT JOIN dokumente od ON od.id = e.dokument
                       WHERE e.besucher = s.besucher AND e.typ IN ('seite', 'download') ORDER BY e.created LIMIT 1), '') AS einstieg,
             COALESCE((SELECT e.herkunft FROM s e WHERE e.besucher = s.besucher AND e.typ IN ('seite', 'download')
                       ORDER BY e.created LIMIT 1), '') AS einstiegHerkunft,
@@ -144,12 +143,11 @@ function besucher(id) {
   // Die neuesten 2000, aufsteigend sortiert in SQL: reverse() auf dem Ergebnis (Go-Array) vertauscht falsch.
   const ereignisse = abfrage(
     `SELECT * FROM (
-       SELECT s.id, s.created, s.typ, s.pfad, s.sammlung, s.dokument, COALESCE(d.name, di.name, '') AS name,
+       SELECT s.id, s.created, s.typ, s.pfad, s.sammlung, s.dokument, COALESCE(d.name, '') AS name,
               COALESCE(l.jahr, 0) AS jahr, s.herkunft, s.quelle, s.host
        FROM statistik s
-       LEFT JOIN dokumente d ON s.sammlung = 'dokumente' AND d.id = s.dokument
-       LEFT JOIN dokumente_intern di ON s.sammlung = 'dokumente_intern' AND di.id = s.dokument
-       LEFT JOIN lager l ON l.id = COALESCE(d.lager, di.lager)
+       LEFT JOIN dokumente d ON d.id = s.dokument
+       LEFT JOIN lager l ON l.id = d.lager
        WHERE s.besucher = {:id} ORDER BY s.created DESC LIMIT 2000
      ) ORDER BY created`,
     { id: "", created: "", typ: "", pfad: "", sammlung: "", dokument: "", name: "", jahr: 0, herkunft: "", quelle: "", host: "" },
@@ -174,12 +172,11 @@ function besucher(id) {
  */
 function besuche(tag) {
   const ereignisse = abfrage(
-    `SELECT s.id, s.created, s.besucher, s.typ, s.pfad, s.sammlung, s.dokument, COALESCE(d.name, di.name, '') AS name,
+    `SELECT s.id, s.created, s.besucher, s.typ, s.pfad, s.sammlung, s.dokument, COALESCE(d.name, '') AS name,
             COALESCE(l.jahr, 0) AS jahr, s.herkunft, s.quelle, s.host
      FROM statistik s
-     LEFT JOIN dokumente d ON s.sammlung = 'dokumente' AND d.id = s.dokument
-     LEFT JOIN dokumente_intern di ON s.sammlung = 'dokumente_intern' AND di.id = s.dokument
-     LEFT JOIN lager l ON l.id = COALESCE(d.lager, di.lager)
+     LEFT JOIN dokumente d ON d.id = s.dokument
+     LEFT JOIN lager l ON l.id = d.lager
      WHERE s.tag = {:tag} ORDER BY s.created LIMIT 5000`,
     { id: "", created: "", besucher: "", typ: "", pfad: "", sammlung: "", dokument: "", name: "", jahr: 0, herkunft: "", quelle: "", host: "" },
     { tag: tag }
@@ -201,7 +198,7 @@ function besuche(tag) {
 }
 
 /**
- * Grundlage der Hinweise (src/lib/statistik.ts, hinweisListe): alle Personen mit Lagerpasswort oder geschütztem
+ * Grundlage der Hinweise (src/features/statistik/hinweise.ts, hinweisListe): alle Personen mit Lagerpasswort oder geschütztem
  * Download, Seitenaufrufe je Woche; mit «dokument» dazu, wer dieses Dokument geladen hat.
  */
 function hinweisDaten(dokument) {
@@ -286,7 +283,7 @@ function auswerten(von, bis, kurz) {
       zeitraum
     ),
     // Webmail als eine Zeile «E-Mail» (eine Person über Gmail und Outlook zählt einmal), die Dienste
-    // daneben für die Favicons. Namen wie QUELLEN in src/lib/statistik.ts.
+    // daneben für die Favicons. Namen wie QUELLEN in src/features/statistik/herkunft.ts.
     herkunft: abfrage(
       `SELECT CASE WHEN herkunft IN (${MAIL}, 'E-Mail') THEN 'E-Mail' ELSE herkunft END AS name,
               COUNT(DISTINCT besucher) AS anzahl,
@@ -321,9 +318,8 @@ function auswerten(von, bis, kurz) {
     // Downloads je Dokument seit seiner letzten Änderung (neue Fassung, umbenannt …), unabhängig vom Zeitraum.
     dokumentSeit: abfrage(
       `SELECT s.dokument, COUNT(DISTINCT s.besucher || s.tag) AS downloads, COUNT(DISTINCT s.besucher) AS personen FROM statistik s
-       LEFT JOIN dokumente d ON s.sammlung = 'dokumente' AND d.id = s.dokument
-       LEFT JOIN dokumente_intern di ON s.sammlung = 'dokumente_intern' AND di.id = s.dokument
-       WHERE s.typ = 'download' AND s.created >= COALESCE(d.updated, di.updated, '') GROUP BY s.dokument`,
+       LEFT JOIN dokumente d ON d.id = s.dokument
+       WHERE s.typ = 'download' AND s.created >= COALESCE(d.updated, '') GROUP BY s.dokument`,
       { dokument: "", downloads: 0, personen: 0 },
       zeitraum
     ),
@@ -345,14 +341,15 @@ function auswerten(von, bis, kurz) {
       zeitraum
     ),
     dokumente: abfrage(
-      `SELECT s.sammlung, s.dokument, COALESCE(d.name, di.name, '') AS name, COALESCE(l.jahr, 0) AS jahr,
+      // Der Schutz kann wechseln. Pro ID einmal zählen, beim gelöschten Dokument das historische Schloss behalten.
+      `SELECT CASE d.sensibel WHEN 1 THEN 'dokumente_intern' WHEN 0 THEN 'dokumente' ELSE MAX(s.sammlung) END AS sammlung,
+              s.dokument, COALESCE(d.name, '') AS name, COALESCE(l.jahr, 0) AS jahr,
               COUNT(DISTINCT s.besucher || s.tag) AS downloads, COUNT(DISTINCT s.besucher) AS personen, MAX(s.created) AS zuletzt
        FROM statistik s
-       LEFT JOIN dokumente d ON s.sammlung = 'dokumente' AND d.id = s.dokument
-       LEFT JOIN dokumente_intern di ON s.sammlung = 'dokumente_intern' AND di.id = s.dokument
-       LEFT JOIN lager l ON l.id = COALESCE(d.lager, di.lager)
+       LEFT JOIN dokumente d ON d.id = s.dokument
+       LEFT JOIN lager l ON l.id = d.lager
        WHERE s.typ = 'download' AND s.tag BETWEEN {:von} AND {:bis}
-       GROUP BY s.sammlung, s.dokument
+       GROUP BY s.dokument
        ORDER BY jahr DESC, downloads DESC, name`,
       { sammlung: "", dokument: "", name: "", jahr: 0, downloads: 0, personen: 0, zuletzt: "" },
       zeitraum
@@ -371,13 +368,14 @@ function auswerten(von, bis, kurz) {
 
 /**
  * Ganze Saisons löschen, die älter sind als die Aufbewahrung im Cockpit: die laufende Saison und so viele
- * abgeschlossene davor ("1", "2", "5"; leer = 2). Gleiche Regel wie aeltesteSaison in src/lib/statistik.ts.
+ * abgeschlossene davor ("1", "2", "5"; leer = 2). Gleiche Regel wie aeltesteSaison in src/features/statistik/zeitraum.ts.
  */
 function aufraeumen() {
-  let wert = "";
-  try {
-    wert = $app.findRecordsByFilter("einstellungen", "id != ''", "", 1, 0)[0].getString("statistik_aufbewahrung");
-  } catch {}
+  // Nur ein erfolgreich gelesenes, leeres Feld bedeutet Standardaufbewahrung.
+  const settings = $app.findRecordsByFilter("einstellungen", "id != ''", "", 2, 0);
+  if (settings.length !== 1) throw new Error("Aufbewahrung unbekannt: Einstellungen fehlen oder sind nicht eindeutig");
+  const wert = settings[0].getString("statistik_aufbewahrung");
+  if (!["", "1", "2", "5", "unbegrenzt"].includes(wert)) throw new Error("Unbekannte Aufbewahrung");
   if (wert === "unbegrenzt") return;
   // Läuft um 03:30 Schweizer Zeit; das UTC-Datum ist dann dasselbe.
   const heute = new Date();

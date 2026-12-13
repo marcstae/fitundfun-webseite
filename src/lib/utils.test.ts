@@ -1,24 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  blattSchliessen,
-  getauscht,
-  blattVersatz,
-  frischeSchneehoehe,
-  letzteSchneemessung,
-  telefonAnzeige,
-  telefonLink,
-  contentDisposition,
-  documentHref,
-  formatDateRange,
-  formatDateRangeWithDays,
-  isoToDateInput,
-  isValidHttpUrl,
-  pickNeustesFotoalbum,
-  fokusLager,
-  tageBis,
-  youtubeId,
-} from "./utils.ts";
+import { contentDisposition, documentHref } from "../features/dokumente/links.ts";
+import { pickNeustesFotoalbum, fokusLager } from "../features/lager/auswahl.ts";
+import { frischeSchneehoehe, letzteSchneemessung } from "../features/lager/schnee.ts";
+import { formatDateRange, formatDateRangeWithDays, isoToDateInput, tageBis } from "./datum.ts";
+import { telefonAnzeige, telefonLink } from "./telefon.ts";
+import { isValidHttpUrl, youtubeId } from "./url.ts";
+import { blattSchliessen, getauscht, blattVersatz } from "./utils.ts";
 import type { FotoalbumRecord, LagerRecord } from "./pb-types.ts";
 
 test("isoToDateInput: gespeicherte UTC-Mitternacht bleibt derselbe Kalendertag", () => {
@@ -28,11 +16,11 @@ test("isoToDateInput: gespeicherte UTC-Mitternacht bleibt derselbe Kalendertag",
 
 test("documentHref: lesbarer, dauerhafter Link unabhängig vom PB-Dateinamen", () => {
   assert.equal(
-    documentHref({ collection: "dokumente_intern", id: "abc123", name: "Zimmerplan 2027 (R2) – Änderung", datei: "zimmer_x1y2.pdf" }),
+    documentHref({ sensibel: true, id: "abc123", name: "Zimmerplan 2027 (R2) – Änderung", datei: "zimmer_x1y2.pdf" }),
     "/api/download/dokumente_intern/abc123/Zimmerplan-2027-R2-Anderung.pdf"
   );
   assert.equal(
-    documentHref({ collection: "dokumente", id: "def456", name: "„“", datei: "anmeldung.DOCX" }),
+    documentHref({ sensibel: false, id: "def456", name: "„“", datei: "anmeldung.DOCX" }),
     "/api/download/dokumente/def456/dokument.docx"
   );
 });

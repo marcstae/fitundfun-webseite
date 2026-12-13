@@ -5,35 +5,19 @@ import { useRouter } from "next/navigation";
 import { KeyRound, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { lagerpasswortAendern } from "@/app/admin/konto/actions";
-import { useAuth } from "@/components/providers";
+import { adminPasswortAendern } from "@/features/auth/actions";
 import { useLeaveGuard } from "@/components/edit/save-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { pbBrowser } from "@/lib/pb";
-import type { LagerpasswortRecord } from "@/lib/pb-types";
-
-export function AccountSettings() {
-  const { logout } = useAuth();
-  const router = useRouter();
+export function AccountSettings({ initial }: { initial: { gesetzt: boolean; passwort: string } }) {
   const [lagerpasswort, setLagerpasswort] = React.useState("");
   const [lagerpasswortBestaetigung, setLagerpasswortBestaetigung] = React.useState("");
   const [speichertLagerpasswort, setSpeichertLagerpasswort] = React.useState(false);
-  const [lagerpasswortGesetzt, setLagerpasswortGesetzt] = React.useState<boolean | null>(null);
-  const [aktuellesLagerpasswort, setAktuellesLagerpasswort] = React.useState("");
+  const [lagerpasswortGesetzt, setLagerpasswortGesetzt] = React.useState(initial.gesetzt);
+  const [aktuellesLagerpasswort, setAktuellesLagerpasswort] = React.useState(initial.passwort);
   // Halb ausgefüllte Passwortfelder nicht still verlieren.
   useLeaveGuard(!!(lagerpasswort || lagerpasswortBestaetigung));
-
-  React.useEffect(() => {
-    pbBrowser()
-      .collection("lagerpasswort")
-      .getList<LagerpasswortRecord>(1, 1)
-      .then((result) => {
-        setLagerpasswortGesetzt(!!result.items[0]?.password_hash);
-        setAktuellesLagerpasswort(result.items[0]?.passwort || "");
-      })
-      .catch(() => setLagerpasswortGesetzt(null));
-  }, []);
 
   const lagerpasswortSpeichern = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -66,14 +50,7 @@ export function AccountSettings() {
         <p className="mt-2 text-sm font-semibold leading-relaxed text-muted">
           Passwort für die Anmeldung der Lagerleitung ändern.
         </p>
-        <AdminPasswortFormular
-          nachSpeichern={() => {
-            toast.success("Admin-Passwort geändert. Bitte neu anmelden.");
-            logout();
-            router.replace("/login?geaendert=1&redirect=/admin");
-            router.refresh();
-          }}
-        />
+        <AdminPasswortFormular />
       </section>
 
       <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-8">
@@ -93,8 +70,7 @@ export function AccountSettings() {
           </div>
         ) : lagerpasswortGesetzt ? (
           <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
-            Ein Lagerpasswort ist gesetzt. Es wurde vor dieser Anzeige gespeichert und ist deshalb hier nicht
-            lesbar. Gib es unten einmal neu ein, dann erscheint es hier. Bleibt es gleich, bleiben alle
+            Ein Lagerpasswort ist gesetzt, kann aber gerade nicht angezeigt werden. Gib es unten einmal neu ein, dann erscheint es hier. Bleibt es gleich, bleiben alle
             Familien angemeldet.
           </p>
         ) : null}
@@ -108,18 +84,8 @@ export function AccountSettings() {
   );
 }
 
-/**
- * Admin-Passwort ändern: auf der Konto-Seite und als erzwungene Änderung des Startpassworts
- * (startpasswort). Was nach dem Speichern geschieht (Meldung, Abmelden, Ziel), bestimmt die Seite.
- */
-export function AdminPasswortFormular({
-  startpasswort = false,
-  nachSpeichern,
-}: {
-  startpasswort?: boolean;
-  nachSpeichern: () => void;
-}) {
-  const { user } = useAuth();
+export function AdminPasswortFormular({ startpasswort = false }: { startpasswort?: boolean }) {
+  const router = useRouter();
   const [alt, setAlt] = React.useState("");
   const [neu, setNeu] = React.useState("");
   const [wiederholt, setWiederholt] = React.useState("");
@@ -129,7 +95,6 @@ export function AdminPasswortFormular({
 
   const speichern = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!user) return;
     if (neu.length < 8) {
       toast.error("Das neue Passwort braucht mindestens 8 Zeichen.");
       return;
@@ -140,19 +105,16 @@ export function AdminPasswortFormular({
     }
     setSpeichert(true);
     try {
-      await pbBrowser().collection("users").update(user.id, {
-        oldPassword: alt,
-        password: neu,
-        passwordConfirm: wiederholt,
-        ...(startpasswort ? { muss_passwort_aendern: false } : {}),
-      });
+      if (!(await adminPasswortAendern(alt, neu, wiederholt))) throw new Error("Passwortwechsel fehlgeschlagen");
     } catch {
       toast.error("Speichern fehlgeschlagen — ist das aktuelle Passwort korrekt?");
       return;
     } finally {
       setSpeichert(false);
     }
-    nachSpeichern();
+    toast.success("Passwort gespeichert. Bitte neu anmelden.");
+    router.replace("/login?geaendert=1&redirect=/admin");
+    router.refresh();
   };
 
   return (

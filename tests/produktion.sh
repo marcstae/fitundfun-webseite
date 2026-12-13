@@ -42,7 +42,7 @@ enthaelt "Sitemap mit neuer Domain" "<loc>$SITE/" "$(holen "$SITE/sitemap.xml")"
 seite=$(holen "$SITE/")
 enthaelt "Titel mit Brigels" "<title>fit&amp;fun Lager Brigels</title>" "$seite"
 enthaelt "Open-Graph-Bild auf neuer Domain" "og:image\" content=\"$SITE/" "$seite"
-enthaelt "CSP erlaubt nur die neue API" "connect-src 'self' $API" "$(k -o /dev/null -D - -A "$UA" "$SITE/" | grep -i '^content-security-policy')"
+enthaelt "CSP begrenzt Browser-API-Aufrufe auf die Website" "connect-src 'self';" "$(k -o /dev/null -D - -A "$UA" "$SITE/" | grep -i '^content-security-policy')"
 
 echo "== Dokumente (HEAD, zählt nicht)"
 lager=$(echo "$dok" | grep -oE "/lager/[0-9]{4}")

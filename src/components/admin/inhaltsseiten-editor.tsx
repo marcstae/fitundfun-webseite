@@ -24,9 +24,9 @@ import {
   objekt,
   telefonGueltig,
 } from "@/lib/inhaltsseiten";
-import { pbBrowser, publicFileUrl } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
-import { getauscht, isValidHttpUrl } from "@/lib/utils";
+import { speichern } from "@/lib/cockpit";
+import { publicFileUrl, isValidHttpUrl } from "@/lib/url";
+import { getauscht } from "@/lib/utils";
 import type { SeiteRecord } from "@/lib/pb-types";
 
 const FELD =
@@ -36,15 +36,16 @@ const FELD =
 async function seiteSpeichern(
   id: string | undefined,
   slug: string,
-  // bilder: [Datei] ersetzt die Bilder der Seite, [] entfernt sie (SDK schickt Dateien als FormData).
+  // bilder: [Datei] ersetzt die Bilder der Seite, [] entfernt sie.
   data: Pick<SeiteRecord, "titel"> & Partial<Pick<SeiteRecord, "inhalt">> & { daten?: unknown; bilder?: File[] }
 ) {
-  const pb = pbBrowser();
-  const saved = id
-    ? await pb.collection("seiten").update<SeiteRecord>(id, data)
-    : await pb.collection("seiten").create<SeiteRecord>({ slug, ...data });
-  await revalidieren();
-  return saved;
+  const form = new FormData();
+  if (!id) form.set("slug", slug);
+  form.set("titel", data.titel);
+  if (data.inhalt !== undefined) form.set("inhalt", data.inhalt);
+  if (data.daten !== undefined) form.set("daten", JSON.stringify(data.daten));
+  if (data.bilder) form.set("bilder", data.bilder[0] ?? "");
+  return speichern<SeiteRecord>("seiten", id, form);
 }
 
 const ohneLeere = (eintraege: Eintrag[]) =>

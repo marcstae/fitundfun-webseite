@@ -1,6 +1,3 @@
-"use client";
-
-import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,40 +9,17 @@ import {
   Images,
   Video,
 } from "lucide-react";
-import { pbBrowser } from "@/lib/pb";
-import type { DokumentRecord, LagerpasswortRecord, FotoalbumRecord, LagerRecord } from "@/lib/pb-types";
-import { fokusLager, formatDateRange } from "@/lib/utils";
+import { uebersicht } from "@/features/lager/queries";
+import type { LagerRecord } from "@/lib/pb-types";
+import { fokusLager } from "@/features/lager/auswahl";
+import { formatDateRange } from "@/lib/datum";
 
-type Daten = {
-  lager: LagerRecord[];
-  dokumente: DokumentRecord[];
-  fotoalben: FotoalbumRecord[];
-  lagerpasswortGesetzt: boolean;
-};
+type Daten = Awaited<ReturnType<typeof uebersicht>>;
 
-export default function AdminDashboard() {
-  const [data, setData] = React.useState<Daten | null>(null);
-  const [error, setError] = React.useState(false);
-
-  React.useEffect(() => {
-    const pb = pbBrowser();
-    Promise.all([
-      pb.collection("lager").getFullList<LagerRecord>({ sort: "-jahr" }),
-      Promise.all([
-        pb.collection("dokumente").getFullList<DokumentRecord>(),
-        pb.collection("dokumente_intern").getFullList<DokumentRecord>(),
-      ]).then(([publicDocs, privateDocs]) => [...publicDocs, ...privateDocs]),
-      pb.collection("fotoalben").getFullList<FotoalbumRecord>(),
-      pb.collection("lagerpasswort").getList<LagerpasswortRecord>(1, 1),
-    ])
-      .then(([lager, dokumente, fotoalben, lagerpasswort]) =>
-        setData({ lager, dokumente, fotoalben, lagerpasswortGesetzt: !!lagerpasswort.items[0]?.password_hash })
-      )
-      .catch(() => setError(true));
-  }, []);
-
-  const anzahl = (status: LagerRecord["status"]) => data?.lager.filter((l) => l.status === status).length ?? 0;
-  const fokus = data ? fokusLager(data.lager, new Date().getFullYear()) : null;
+export default async function AdminDashboard() {
+  const data = await uebersicht();
+  const anzahl = (status: LagerRecord["status"]) => data.lager.filter((l) => l.status === status).length;
+  const fokus = fokusLager(data.lager, new Date().getFullYear());
 
   return (
     <div>
@@ -55,56 +29,46 @@ export default function AdminDashboard() {
         Welches Lager in Vorbereitung ist, welches auf der Website aktiv ist und was noch fehlt.
       </p>
 
-      {error ? (
-        <div role="alert" className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm font-semibold text-red-800">
-          Die Übersicht konnte nicht geladen werden. Bitte die Seite neu laden.
-        </div>
-      ) : !data || !fokus ? (
-        <div className="mt-8 h-64 animate-pulse rounded-[1.75rem] bg-white/70" />
-      ) : (
-        <>
-          {!data.lagerpasswortGesetzt ? (
-            <Link
-              href="/admin/konto"
-              className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900"
-            >
-              <span>Noch kein Lagerpasswort gesetzt – geschützte Dokumente sind für Teilnehmende noch nicht erreichbar.</span>
-              <ArrowRight className="size-4 shrink-0" />
-            </Link>
-          ) : null}
+      {!data.lagerpasswortGesetzt ? (
+        <Link
+          href="/admin/konto"
+          className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900"
+        >
+          <span>Noch kein Lagerpasswort gesetzt – geschützte Dokumente sind für Teilnehmende noch nicht erreichbar.</span>
+          <ArrowRight className="size-4 shrink-0" />
+        </Link>
+      ) : null}
 
-          <div className="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4">
-            <Stat label="Lager im Entwurf" value={anzahl("entwurf")} />
-            <Stat label="Aktuelle aktive Lager" value={anzahl("veroeffentlicht")} />
-            <Stat label="Vergangene archivierte Lager" value={anzahl("archiviert")} />
-          </div>
+      <div className="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4">
+        <Stat label="Lager im Entwurf" value={anzahl("entwurf")} />
+        <Stat label="Aktuelle aktive Lager" value={anzahl("veroeffentlicht")} />
+        <Stat label="Vergangene archivierte Lager" value={anzahl("archiviert")} />
+      </div>
 
-          <h2 className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-muted">Im Fokus</h2>
-          <div className="mt-3 grid gap-4 lg:grid-cols-2">
-            <FokusKarte
-              art="Im Entwurf"
-              farbe="bg-amber-100 text-amber-900"
-              lager={fokus.entwurf}
-              weitere={fokus.weitereEntwuerfe}
-              data={data}
-              leer={
-                <>
-                  Zurzeit ist kein Lager in Vorbereitung. Neue Lager legst du im Tab{" "}
-                  <Link href="/admin/lager" className="font-bold text-accent hover:underline">Lager</Link> an.
-                </>
-              }
-            />
-            <FokusKarte
-              art="Aktiv auf der Website"
-              farbe="bg-emerald-100 text-emerald-800"
-              lager={fokus.aktiv}
-              data={data}
-              hinweis="Es ist immer nur ein Lager aktiv. Wird ein Entwurf veröffentlicht, wird dieses Lager automatisch archiviert."
-              leer="Kein Lager veröffentlicht. Startseite und Menü zeigen deshalb kein aktuelles Lager."
-            />
-          </div>
-        </>
-      )}
+      <h2 className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-muted">Im Fokus</h2>
+      <div className="mt-3 grid gap-4 lg:grid-cols-2">
+        <FokusKarte
+          art="Im Entwurf"
+          farbe="bg-amber-100 text-amber-900"
+          lager={fokus.entwurf}
+          weitere={fokus.weitereEntwuerfe}
+          data={data}
+          leer={
+            <>
+              Zurzeit ist kein Lager in Vorbereitung. Neue Lager legst du im Tab{" "}
+              <Link href="/admin/lager" className="font-bold text-accent hover:underline">Lager</Link> an.
+            </>
+          }
+        />
+        <FokusKarte
+          art="Aktiv auf der Website"
+          farbe="bg-emerald-100 text-emerald-800"
+          lager={fokus.aktiv}
+          data={data}
+          hinweis="Es ist immer nur ein Lager aktiv. Wird ein Entwurf veröffentlicht, wird dieses Lager automatisch archiviert."
+          leer="Kein Lager veröffentlicht. Startseite und Menü zeigen deshalb kein aktuelles Lager."
+        />
+      </div>
     </div>
   );
 }

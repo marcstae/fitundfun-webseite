@@ -13,7 +13,7 @@ import {
   unlockAttemptAllowed,
   unlockIpBlocked,
 } from "@/lib/family-access";
-import { erfassen } from "@/lib/statistik";
+import { erfassen } from "@/features/statistik/erfassung";
 
 /**
  * Lagerpasswort prüfen und den Zugang per Cookie auf dem Gerät speichern

@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArchiveRestore, CalendarClock, DatabaseBackup, Download, HardDrive, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/components/providers";
+import { abmelden, sitzungErneuern } from "@/features/auth/actions";
 import { useFormular } from "@/components/edit/save-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,9 +27,8 @@ import {
   type BackupStand,
   type Rhythmus,
   type Zeitplan,
-} from "@/lib/backup";
-import { pbBrowser } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
+} from "./zeitplan";
+import { cockpit } from "@/lib/cockpit";
 
 const SELECT =
   "flex h-12 w-full rounded-xl border border-ink/15 bg-white px-4 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30";
@@ -47,7 +46,7 @@ function fehlerText(error: unknown, ersatz: string): string {
 }
 
 const api = <T,>(pfad: string, optionen: { method?: string; body?: unknown } = {}) =>
-  pbBrowser().send<T>(`/api/backup${pfad}`, optionen);
+  cockpit<T>(`backup${pfad}`, optionen.method ?? "GET", optionen.body);
 
 /** Nach dem Auslösen: warten, bis PocketBase mit den wiederhergestellten Daten neu gestartet ist. */
 async function warteAufNeustart(vorher: string): Promise<"ok" | "abgemeldet" | "fehler"> {
@@ -69,7 +68,6 @@ async function warteAufNeustart(vorher: string): Promise<"ok" | "abgemeldet" | "
 
 export function BackupVerwaltung() {
   const router = useRouter();
-  const { logout } = useAuth();
   const [stand, setStand] = React.useState<BackupStand | null>(null);
   const [ladeFehler, setLadeFehler] = React.useState(false);
   const [beschaeftigt, setBeschaeftigt] = React.useState<"" | "sichern" | "hochladen" | "zeitplan" | "wiederherstellen">("");
@@ -167,10 +165,10 @@ export function BackupVerwaltung() {
         await laden();
         return;
       }
-      const pb = pbBrowser();
-      const token = await pb.files.getToken();
-      // Fremder Host (PocketBase): Der Browser lädt die Datei, die Seite bleibt offen.
-      window.open(`${pb.buildURL(`/api/backup/${encodeURIComponent(datei.name)}`)}?token=${encodeURIComponent(token)}`, "_self");
+      const link = document.createElement("a");
+      link.href = `/api/cockpit/backup/${encodeURIComponent(datei.name)}`;
+      link.download = datei.name;
+      link.click();
     } catch {
       toast.error("Download fehlgeschlagen. Bitte neu anmelden und nochmals versuchen.");
     }
@@ -201,7 +199,7 @@ export function BackupVerwaltung() {
     let ergebnis = await warteAufNeustart(stand.gestartet);
     if (ergebnis === "ok") {
       // Gilt das Konto im wiederhergestellten Stand noch? Sonst neu anmelden.
-      ergebnis = await pbBrowser().collection("users").authRefresh().then(() => "ok" as const, () => "abgemeldet" as const);
+      ergebnis = (await sitzungErneuern()) ? "ok" : "abgemeldet";
     }
     if (ergebnis === "fehler") {
       toast.error("Wiederherstellen fehlgeschlagen. Die Daten sind unverändert. Ist die Datei ein Backup dieser Website?");
@@ -212,12 +210,11 @@ export function BackupVerwaltung() {
     if (ergebnis === "abgemeldet") {
       // Ohne gültige Sitzung kein sofortiges Neuladen der Seiten; sie aktualisieren sich nach spätestens 5 Minuten.
       toast.success("Wiederhergestellt. Bitte mit dem Passwort anmelden, das zum Zeitpunkt des Backups galt.", { duration: 10000 });
-      logout();
+      await abmelden();
       router.replace("/login?redirect=/admin/backups");
       router.refresh();
       return;
     }
-    await revalidieren();
     toast.success("Wiederhergestellt. Die Website zeigt jetzt diesen Stand.");
     setBeschaeftigt("");
     await laden(true);

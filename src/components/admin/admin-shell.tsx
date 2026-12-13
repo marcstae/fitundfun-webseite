@@ -1,4 +1,5 @@
 "use client";
+import * as React from "react";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -16,7 +17,7 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react";
-import { useAuth } from "@/components/providers";
+import { abmelden, sitzungErneuern } from "@/features/auth/actions";
 import { INHALTSSEITEN_BEREICHE } from "@/lib/inhaltsseiten";
 import { cn } from "@/lib/utils";
 
@@ -54,17 +55,22 @@ const gruppen: { titel: string; punkte: Punkt[] }[] = [
 
 export function AdminShell({
   email,
+  erneuern,
   children,
 }: {
   email: string;
+  erneuern: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { logout } = useAuth();
+  React.useEffect(() => {
+    try { localStorage.removeItem("pocketbase_auth"); } catch {}
+    if (erneuern) void sitzungErneuern();
+  }, [erneuern]);
 
-  const signOut = () => {
-    logout();
+  const signOut = async () => {
+    await abmelden();
     router.replace("/login");
     router.refresh();
   };

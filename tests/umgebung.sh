@@ -12,25 +12,44 @@ S=${TEST_DIR:-$R/.test}
 DATEN=${TEST_DATEN:-.pb-local/pb_data}
 PB=${PB_BIN:-.pb-local/pocketbase}
 cd "$R"
-[ -f "$DATEN/data.db" ] || { echo "Keine Datenkopie in $DATEN (TEST_DATEN setzen)." >&2; exit 1; }
+[ "$DATEN" = synthetisch ] || [ -f "$DATEN/data.db" ] || { echo "Keine Datenkopie in $DATEN (TEST_DATEN setzen)." >&2; exit 1; }
 [ -x "$PB" ] || { echo "PocketBase fehlt: $PB (PB_BIN setzen)." >&2; exit 1; }
-mkdir -p "$S"
-kill $(lsof -tiTCP:3100 -sTCP:LISTEN) $(lsof -tiTCP:8091 -sTCP:LISTEN) 2>/dev/null || true
-sleep 1
-# -p: Dateizeiten bleiben (Migration 39 liest daraus created/updated der Dokumente).
-rm -rf "$S/pb_data" && cp -Rp "$DATEN" "$S/pb_data"
 umask 077
+mkdir -p "$S"
+[ ! -e "$S/pb_data" ] || { echo "Daten existieren schon. Leeres TEST_DIR wählen." >&2; exit 1; }
+if lsof -nP -iTCP:3100 -iTCP:8091 -sTCP:LISTEN >/dev/null; then
+  echo "Testport belegt. Server zuerst beenden." >&2; exit 1
+fi
 for f in su-pw ed-pw lager-pw; do openssl rand -hex 12 > "$S/$f"; done
 openssl rand -base64 48 | tr -d '\n' > "$S/fam-secret"
 openssl rand -hex 24 > "$S/rev-secret"
-"$PB" superuser upsert test-su@example.invalid "$(cat $S/su-pw)" --dir "$S/pb_data" > /dev/null
+export TZ=Europe/Zurich FAMILY_ACCESS_SECRET="$(cat "$S/fam-secret")" REVALIDATE_SECRET="$(cat "$S/rev-secret")" WEB_INTERNAL_URL=http://localhost:3100
+if [ "$DATEN" = synthetisch ]; then
+  # Nur in der Testkopie den historischen Jimdo-Download durch eine lokale PDF ersetzen.
+  export ADMIN_EMAIL=bootstrap@example.invalid ADMIN_PASSWORD="$(openssl rand -hex 16)" TEST_PDF="$S/test.pdf"
+  printf '%%PDF-1.4\n%%Test\n' > "$TEST_PDF"
+  # Erst bis 44. Beim Start migriert PocketBase die Beispiel-Dokumente wie beim Deploy.
+  mkdir "$S/migrations"
+  cp pb/pb_migrations/17000000{[0-3]?,4[0-4]}_*.js "$S/migrations/"
+  sed 's/fileFromURL(DOWNLOAD + pfad, 120)/fileFromPath($os.getenv("TEST_PDF"))/' pb/pb_migrations/1700000017_import_jimdo.js > "$S/migrations/1700000017_import_jimdo.js"
+  ! grep -q fileFromURL "$S/migrations/1700000017_import_jimdo.js" || exit 1
+  "$PB" migrate up --dir "$S/pb_data" --hooksDir pb/pb_hooks --migrationsDir "$S/migrations" > "$S/migration.log"
+  cp -Rp "$S/pb_data" "$S/vor-migration"
+else
+  # Dateizeiten für Migration 39 erhalten.
+  cp -Rp "$DATEN" "$S/pb_data"
+fi
+"$PB" superuser upsert test-su@example.invalid "$(cat "$S/su-pw")" --dir "$S/pb_data" > /dev/null
 
-export TZ=Europe/Zurich FAMILY_ACCESS_SECRET="$(cat $S/fam-secret)" REVALIDATE_SECRET="$(cat $S/rev-secret)" WEB_INTERNAL_URL=http://localhost:3100
-# Daten-Cache von Next aus früheren Läufen gehört zu einer anderen Datenkopie.
-rm -rf .next/cache/fetch-cache
-nohup "$PB" serve --http 127.0.0.1:8091 --dir "$S/pb_data" --automigrate=false \
-  --hooksDir pb/pb_hooks --migrationsDir pb/pb_migrations > "$S/pb.log" 2>&1 &
+# Der laufende Test braucht einen stabilen Server, auch wenn der Editor die Hooks berührt.
+nohup "$PB" serve --hooksWatch=false --http 127.0.0.1:8091 --dir "$S/pb_data" --automigrate=false \
+  --hooksDir pb/pb_hooks --migrationsDir pb/pb_migrations > "$S/pb.log" 2>&1 < /dev/null &
+echo $! > "$S/pb.pid"
 for i in $(seq 1 40); do curl -sf http://127.0.0.1:8091/api/health > /dev/null && break; sleep 0.5; done
+curl -sf http://127.0.0.1:8091/api/health > /dev/null
+if [ "$DATEN" = synthetisch ]; then
+  python3 scripts/dokumente_pruefen.py "$S/vor-migration" "$S/pb_data"
+fi
 # Die Tests zählen ab null; ein echtes Backup bringt Besuche und das echte Saison-Salz mit.
 sqlite3 "$S/pb_data/data.db" "delete from statistik; delete from statistik_salz"
 
@@ -59,10 +78,12 @@ echo "PocketBase bereit, letzte Migration: $(sqlite3 "$S/pb_data/data.db" "selec
 
 export NEXT_PUBLIC_PB_URL=$P PB_INTERNAL_URL=$P
 if [ "${1:-}" != "--ohne-build" ]; then
-  rm -rf .next/cache/fetch-cache .next/dev
-  npm run build > "$S/build.log" 2>&1 || { tail -30 "$S/build.log"; exit 1; }
+  npm run build -- ${NEXT_BUILD_FLAGS:-} > "$S/build.log" 2>&1 || { tail -30 "$S/build.log"; exit 1; }
   echo "Build ok"
 fi
-nohup npx next start -p 3100 > "$S/next.log" 2>&1 &
-for i in $(seq 1 40); do curl -sf -o /dev/null http://localhost:3100/login && break; sleep 0.5; done
+source "$R/tests/prozesse.sh"
+starte_next
+# Wie beim Deploy den Build-Cache verwerfen, auch wenn der Build ohne Datenbank entstand.
+printf '{"secret":"%s"}' "$REVALIDATE_SECRET" |
+  curl -fsS -o /dev/null -X POST http://localhost:3100/api/revalidate -H 'content-type: application/json' --data @-
 echo "Next bereit"

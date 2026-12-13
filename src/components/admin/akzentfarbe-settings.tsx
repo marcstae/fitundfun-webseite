@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -8,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
-import { pbBrowser } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
-import { AKZENT_DUNKEL_STANDARD, AKZENT_STANDARD, akzentfarbe, DUNKLER_GRUND, kontrast } from "@/lib/utils";
+import { speichern as eintragSpeichern } from "@/lib/cockpit";
+import { AKZENT_DUNKEL_STANDARD, AKZENT_STANDARD, akzentfarbe, DUNKLER_GRUND, kontrast } from "@/lib/farben";
 import type { EinstellungenRecord } from "@/lib/pb-types";
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -52,16 +50,12 @@ export function AkzentfarbeSettings({ initial }: { initial: EinstellungenRecord 
       return;
     }
     await run(async () => {
-      const pb = pbBrowser();
       // Standardfarben als leeres Feld speichern, damit künftige Anpassungen der Vorgabe greifen.
       const data = Object.fromEntries(
         WAHLEN.map((w) => [w.feld, farben[w.feld].toLowerCase() === w.standard ? "" : farben[w.feld].toLowerCase()])
       );
-      const record = initial ?? (await pb.collection("einstellungen").getList<EinstellungenRecord>(1, 1)).items[0];
-      if (record) await pb.collection("einstellungen").update(record.id, data);
-      else await pb.collection("einstellungen").create(data);
+      await eintragSpeichern("einstellungen", initial?.id, data);
       alsGespeichert(farben);
-      await revalidieren();
       router.refresh();
     });
   };

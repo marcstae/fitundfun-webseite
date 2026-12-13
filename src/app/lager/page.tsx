@@ -6,7 +6,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { getLager } from "@/lib/data";
-import { formatDateRange } from "@/lib/utils";
+import { formatDateRange } from "@/lib/datum";
 import { richTextToPlainText } from "@/lib/sanitize";
 import type { LagerRecord } from "@/lib/pb-types";
 

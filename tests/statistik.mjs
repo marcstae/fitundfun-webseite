@@ -43,7 +43,7 @@ try {
   // Je ein öffentliches und ein geschütztes Dokument dieses Lagers aus der Datenkopie.
   const jahr = /\/lager\/(\d{4})/.exec(lagerPfad)[1];
   const dokument = (sammlung) =>
-    sql(`select d.id || '|' || d.name from ${sammlung} d join lager l on l.id = d.lager where l.jahr = ${jahr} and d.datei != '' order by d.sort, d.id limit 1`).split("|");
+    sql(`select d.id || '|' || d.name from dokumente d join lager l on l.id = d.lager where d.sensibel = ${sammlung === "dokumente_intern" ? 1 : 0} and l.jahr = ${jahr} and d.datei != '' order by d.sort, d.id limit 1`).split("|");
   const [PUB, PUB_NAME] = dokument("dokumente");
   const [INTERN, INTERN_NAME] = dokument("dokumente_intern");
   assert.ok(PUB && INTERN, `Die Datenkopie braucht im Lager ${jahr} ein öffentliches und ein geschütztes Dokument`);
@@ -66,7 +66,7 @@ try {
   assert.ok(await js(`!!${knopf}`), `Knopf zum geschützten Dokument «${INTERN_NAME}»`);
   await js(`${knopf}.click()`);
   assert.ok(await bis(() => js("!!document.querySelector('input[name=password]')")), "Passwortfeld");
-  // Dreimal falsch: ab 3 Fehlversuchen gibt es im Cockpit einen Hinweis (GRENZEN in src/lib/statistik.ts).
+  // Dreimal falsch: ab 3 Fehlversuchen gibt es im Cockpit einen Hinweis (GRENZEN in src/features/statistik/hinweise.ts).
   const leeren = () => js("(() => { const i = document.querySelector('input[name=password]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); })()");
   for (let i = 1; i <= 3; i++) {
     await tippen("input[name=password]", `falsch-${i}`);

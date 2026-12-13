@@ -1,5 +1,5 @@
 import { after, type NextRequest } from "next/server";
-import { erfassen } from "@/lib/statistik";
+import { erfassen } from "@/features/statistik/erfassung";
 
 const leer = (status = 204) => new Response(null, { status });
 

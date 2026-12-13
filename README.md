@@ -1,37 +1,38 @@
 # fit&fun Familienlager Brigels
 
-[**Website öffnen**](https://fitund.fun) · [Cockpit](https://fitund.fun/admin) · [Betriebshandbuch](docs/betrieb.md) · [Architekturentscheidungen](docs/entscheidungen.md) · [Backlog](https://github.com/marcstae/fitundfun-webseite/issues?q=is%3Aissue+is%3Aopen+label%3Abacklog)
+[**fitund.fun**](https://fitund.fun) · [Cockpit](https://fitund.fun/admin) · [Betriebshandbuch](docs/betrieb.md) · [Architekturentscheidungen](docs/entscheidungen.md) · [Backlog](https://github.com/marcstae/fitundfun-webseite/issues?q=is%3Aissue+is%3Aopen+label%3Abacklog)
 
-[![CI auf main](https://github.com/marcstae/fitundfun-webseite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/marcstae/fitundfun-webseite/actions/workflows/ci.yml)
+Vom Anmeldeformular bis zur Packliste finden Familien hier alles für ihre Skiwoche in Brigels. Für Zimmerpläne, Kontaktangaben und Fotos genügt ein gemeinsames Lagerpasswort. Ersetzt die Lagerleitung eine Datei, führt der Link aus der ersten Mail direkt zur neuen Version.
 
-Familien finden auf [fitund.fun](https://fitund.fun) das Programm, die Anmeldung, die Anreise und die Fotos ihres Skilagers. Die Lagerleitung pflegt jedes Lager im Cockpit. Ersetzt sie etwa den Zimmerplan, führt der Link aus der ursprünglichen Mail direkt zur neuen Fassung.
+[![Startseite mit dem Panorama von Brigels und Dokumente auf dem Handy, mit Beispieldaten](docs/screenshot-website.webp)](docs/screenshot-website.webp)
 
-![Startseite, Navigation und Dokumente des aktuellen Lagers auf dem Handy](docs/screenshots-handy.webp)
+**Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · PocketBase · SQLite**
 
-[Ein Lager veröffentlichen](#ein-lager-veröffentlichen) · [Lokal entwickeln](#lokal-entwickeln) · [Tests](#tests) · [Architektur](#architektur) · [Betrieb](#betrieb)
+<details>
+<summary><strong>Cockpit und Statistik ansehen</strong></summary>
 
-## Ein Lager veröffentlichen
+Die Übersicht zeigt, welches Lager online ist und was im nächsten Entwurf noch fehlt. In der Statistik sieht die Lagerleitung unter anderem, wie oft Familien ein Dokument heruntergeladen haben. Alle Screenshots zeigen Beispieldaten.
 
-1. Unter **Lager** einen Entwurf mit Jahr und Reisedaten anlegen. Die Vorschau ist nur für die angemeldete Lagerleitung sichtbar.
-2. Programm, Dokumente und Fotoalbum ergänzen. Neue Dokumente sind standardmässig geschützt. Teilnehmerlisten und Zimmerpläne auf **Nur mit Lagerpasswort** belassen.
-3. Unter **Konto** prüfen, ob ein Lagerpasswort gesetzt ist. Es schaltet auch das Fotoalbum und geschützte Kontaktangaben frei.
-4. Den Entwurf veröffentlichen. PocketBase archiviert das bisher aktive Lager und speichert das neue Lager samt Fotoalbum in einer Transaktion. Scheitert ein Schritt, bleibt der bisherige Stand erhalten.
-5. Beim Dokument **Link kopieren** wählen. Für spätere Korrekturen das bestehende Dokument bearbeiten und die Datei ersetzen. Löschen und neu anlegen erzeugt eine neue ID und bricht den verschickten Link.
+[![Cockpit mit aktivem Lager und Entwurf für das Folgejahr](docs/screenshot-cockpit.webp)](docs/screenshot-cockpit.webp)
 
-Wer einen geschützten Link öffnet, gelangt nach der Passworteingabe direkt zur Datei. Die Freischaltung gilt pro Browser bis zu 400 Tage und verlängert sich bei geschützten Downloads. Ein neues Lagerpasswort beendet bestehende Freischaltungen. Wer dasselbe Passwort erneut speichert, erhält die bisherigen Freischaltungen.
+[![Statistik mit Besucherzahlen, Downloads und Freischaltungen über 30 Tage](docs/screenshot-statistik.webp)](docs/screenshot-statistik.webp)
 
-<p>
-  <img src="docs/screenshot-cockpit.webp" width="49%" alt="Cockpit mit Entwurf und aktivem Lager">
-  <img src="docs/screenshot-statistik.webp" width="49%" alt="Besuche und Downloads in der Statistik mit Beispieldaten">
-</p>
+</details>
 
-## Lokal entwickeln
+<details>
+<summary><strong>Ein Lager veröffentlichen und Dokumente teilen</strong></summary>
 
-Die Website verwendet Next.js 16, React 19, TypeScript und Tailwind CSS 4. PocketBase verwaltet Konten, SQLite und Dateien. Für die folgenden Befehle brauchst du Node.js 26, npm und OpenSSL. Lege die ausführbare PocketBase-Datei für dein System unter `.pb-local/pocketbase` ab. Die verwendete Version steht im [PocketBase-Dockerfile](pb/Dockerfile).
+1. Im Cockpit unter **Lager** einen Entwurf anlegen, Reisedaten eintragen und Dokumente hinzufügen. Neue Dokumente sind standardmässig geschützt. Zimmerpläne und Teilnehmerlisten auf **Nur mit Lagerpasswort** belassen.
+2. Unter **Konto** das Lagerpasswort prüfen. Ein neues Passwort beendet bestehende Freischaltungen.
+3. Die Vorschau öffnen und das Lager veröffentlichen. PocketBase archiviert dabei das bisherige Lager und speichert das neue samt Fotoalbum in einer Transaktion.
+4. Am Dokument **Link kopieren** wählen. Für Korrekturen die Datei im selben Eintrag ersetzen. Löschen und Neuanlegen macht den verschickten Link ungültig.
 
-### Erster Start
+</details>
 
-Im Projektverzeichnis einer frischen Arbeitskopie ausführen. Falls bereits eine `.env.local` existiert, die Werte dort ergänzen und vorhandene Schlüssel beibehalten.
+<details>
+<summary><strong>Lokal entwickeln</strong></summary>
+
+Du brauchst Node.js 26, npm, OpenSSL und die ausführbare Datei `.pb-local/pocketbase` in der [Version aus dem Dockerfile](pb/Dockerfile). In einer frischen Arbeitskopie die lokale Konfiguration erzeugen. Eine vorhandene `.env.local` von Hand ergänzen und die Schlüssel behalten.
 
 ```sh
 npm ci
@@ -50,7 +51,7 @@ ENV
 )
 ```
 
-**Terminal 1** startet PocketBase mit einer eigenen Entwicklungsdatenbank. Beim ersten Start laufen die Migrationen. Der historische Jimdo-Import versucht dabei, Dokumente aus dem Netz zu laden. Für Tests mit lokalen Beispieldateien genügt der [Integrationstest](#tests).
+**Terminal 1** startet PocketBase. Die erste Migration des Jimdo-Archivs lädt Dateien aus dem Netz. Der Integrationstest unten verwendet lokale Beispiel-PDFs.
 
 ```sh
 set -a
@@ -61,111 +62,72 @@ set +a
   --hooksDir=pb/pb_hooks --automigrate=false
 ```
 
-**Terminal 2** startet Next.js. Es liest dieselbe `.env.local` automatisch.
+**Terminal 2** startet die Website mit `npm run dev`. Öffne [localhost:3000](http://localhost:3000) oder das [lokale Cockpit](http://localhost:3000/admin). Verwende beim ersten Login `ADMIN_EMAIL` und `ADMIN_PASSWORD` aus `.env.local` und ändere das Passwort im Cockpit.
 
-```sh
-npm run dev
-```
+</details>
 
-Öffne [localhost:3000](http://localhost:3000) oder [das lokale Cockpit](http://localhost:3000/admin). Melde dich mit `ADMIN_EMAIL` und `ADMIN_PASSWORD` aus der lokalen Datei an. Beim ersten Login verlangt das Cockpit ein eigenes Passwort. Spätere Änderungen der Startwerte setzen das Konto nicht zurück.
+<details>
+<summary><strong>Tests und Build</strong></summary>
 
-## Tests
-
-| Was du prüfen willst | Befehl |
+| Prüfung | Befehl |
 | --- | --- |
 | Typen, Lint und Unit-Tests | `npm run typecheck && npm run lint && npm test` |
-| Produktionsbuild | `npm run build` |
-| Laufzeitpakete auf bekannte Schwachstellen | `npm audit --omit=dev` |
-| Aufbewahrung von Deploy-Kopien und Fehler beim Datenvergleich | `bash tests/deploy-aufraeumen.sh` |
-| Neuinstallation, Migrationen, Zugriffsrechte, Website und Speicherschutz | `E2E=1 bash tests/integration.sh` |
-| Gesamtlauf mit Datenkopie, Statistik, Grafiken und Backup-Restore | `bash tests/alle.sh` |
+| Produktionsbuild und Laufzeitpakete | `npm run build && npm audit --omit=dev` |
+| Aufbewahrung der Deploy-Kopien | `bash tests/deploy-aufraeumen.sh` |
+| Migration, Zugriffsrechte, Website und Speicherschutz mit Beispieldaten | `E2E=1 bash tests/integration.sh` |
+| Gesamtlauf inklusive Statistik und Wiederherstellung auf einer Datenkopie | `bash tests/alle.sh` |
 
-Die [CI](.github/workflows/ci.yml) verwendet lokale Beispiel-PDFs und temporäre Konten. Der Integrationstest baut zuerst Schema 44 auf und vergleicht nach der Migration Metadaten und SHA-256-Prüfsummen der Dokumente. `E2E=1` nimmt die speziellen Seiten für den Speicherschutz in den Testbuild auf. Für den Produktivbuild muss die Variable fehlen.
+Die [CI](.github/workflows/ci.yml) vergleicht bei der Migration ab Schema 44 Metadaten und SHA-256-Prüfsummen. `E2E=1` aktiviert zusätzliche Testseiten und muss beim Produktionsbuild fehlen.
 
-Für die Browserläufe brauchst du Chrome, Bash, Python 3.12 oder neuer, SQLite CLI, curl, OpenSSL und lsof. Über `CHROME` und `PB_BIN` kannst du andere Programmpfade angeben. Die Testserver belegen lokal die Ports 3100 und 8091 und stoppen am Ende des Laufs. Mit `--ohne-build` lässt sich ein passender, aktueller Build wiederverwenden.
+Für Browserläufe brauchst du Chrome, Bash, Python ab 3.12, SQLite CLI, curl, OpenSSL, lsof und die freien Ports 3100 und 8091. Andere Programmpfade lassen sich über `CHROME` und `PB_BIN` setzen.
 
-> [!WARNING]
-> Die Tests verändern Inhalte und stellen Backups wieder her. Verwende für `tests/alle.sh` eine entpackte **Datenkopie** unter `.pb-local/pb_data` oder setze `TEST_DATEN` auf deren Verzeichnis. Die [Testumgebung](tests/umgebung.sh) legt unter `.test/` für jeden Lauf eine Arbeitskopie mit Zugangsdaten, Logs und Screenshots an. Lösche sie nach der Auswertung.
+**Nur mit Datenkopie ausführen.** `tests/alle.sh` testet auch Schreibzugriffe und das Einspielen von Backups. Lege eine entpackte Kopie unter `.pb-local/pb_data` ab oder setze `TEST_DATEN` auf den Kopiepfad. Lösche das jeweilige [Testverzeichnis](tests/umgebung.sh) unter `.test/` nach der Auswertung. Es enthält Zugangsdaten, Logs und Screenshots.
 
-## Architektur
+</details>
 
-```mermaid
-flowchart LR
-  Browser["Familien und Lagerleitung"] -->|HTTPS| Tunnel["Cloudflare Tunnel"]
-  Tunnel -->|fitund.fun| Web["Next.js"]
-  Tunnel -->|api.fitund.fun| PB["PocketBase"]
-  Web -->|intern| PB
-  PB --> Daten[("SQLite und Dateien")]
-  PB --> Backups[("Backup-Zips")]
-  Web -->|Schneehöhe| SLF["SLF-Messnetz"]
-```
+<details>
+<summary><strong>Architektur und Datenschutz</strong></summary>
 
-| Bereich | Einstieg in den Code |
-| --- | --- |
-| Öffentliche Seiten und Cockpit | [Routen](src/app), [Komponenten](src/components) und [öffentliche Abfragen](src/lib/data.ts) |
-| Anmeldung und Berechtigungen | [Server Actions](src/features/auth/actions.ts), [Sitzungsprüfung](src/lib/admin-auth.ts) und [Cockpit-API](src/app/api/cockpit) |
-| Lager, Dokumente und Kontakte | [Lager](src/features/lager), [Dokumentlinks](src/features/dokumente), [Inhalte](src/features/inhalte) und [Transaktionen](pb/pb_hooks/cockpit.pb.js) |
-| Familienzugang | [Passwortprüfung und Freischaltung](src/lib/family-access.ts) und [Download-Route](src/app/api/download) |
-| Statistik | [Erfassung und Auswertung](src/features/statistik) und [SQL-Abfragen](pb/pb_hooks/statistik.js) |
-| Sicherung und Wiederherstellung | [Backup-Verwaltung](src/features/backups) und [PocketBase-Hooks](pb/pb_hooks/backup.pb.js) |
+- **Website und Cockpit** teilen sich die [Next.js-Routen](src/app) und [Komponenten](src/components). Die [Fachlogik](src/features) ist nach Aufgaben gegliedert. [PocketBase](pb/pb_hooks/cockpit.pb.js) bündelt zusammengehörige Schreibvorgänge in Transaktionen.
+- **Zugriff** erfolgt für die Lagerleitung über ein [HttpOnly-Sitzungscookie](src/lib/admin-auth.ts). Für Familien prüft der Server das [Lagerpasswort](src/lib/family-access.ts) gegen einen scrypt-Hash. Bei jedem [Download](src/app/api/download) entscheidet der aktuelle Schutzstatus, auch bei alten Links über `dokumente_intern`.
+- **Statistik** erfasst [Aufrufe und Downloads](src/features/statistik) ohne eigene Cookies. Sie speichert unter anderem IP-Adresse, Besucher-Hash, Browserkennung, Ort und Netz. Beim Saisonwechsel am 1. Oktober löscht PocketBase das alte Saison-Salz und die bisherigen IP-Adressen. Die weitere Aufbewahrung steuert die Lagerleitung im Cockpit.
 
-### Wer darf was lesen?
+</details>
 
-**Familien** brauchen kein eigenes Konto. Next.js prüft das Lagerpasswort gegen einen scrypt-Hash und setzt ein signiertes Cookie. Bei jedem Download entscheidet der aktuelle Datensatz über den Zugriff. Die URL-Präfixe `dokumente` und `dokumente_intern` bleiben für alte Links gültig. Beide führen zur Sammlung `dokumente` mit dem Schutzfeld `sensibel`.
-
-**Die Lagerleitung** meldet sich über den Webserver an. Das Sitzungstoken liegt in einem HttpOnly-Cookie. Next.js lässt PocketBase die Sitzung bestätigen und begrenzt die erlaubten Schreibvorgänge. Nach dem Speichern verwirft Next.js den Seitencache. Für die Anzeige im Cockpit gibt es zusätzlich zum Hash eine verschlüsselte Kopie des Lagerpassworts.
-
-**Die Statistik** erfasst Seitenaufrufe und Downloads auch aus direkt geöffneten Mail-Links. Sie verwendet keine eigenen Cookies. Gespeichert werden unter anderem Besucher-Hash, IP-Adresse, Browserkennung, Ort und Netz. Die Saison läuft vom 1. Oktober bis zum 30. September. Beim Wechsel löscht PocketBase das alte Saison-Salz und die IP-Adressen vergangener Saisons. Die übrige Aufbewahrung steuert die Lagerleitung im Cockpit. Hintergründe stehen in [E-17 bis E-19](docs/entscheidungen.md).
-
-## Betrieb
+<details>
+<summary><strong>Betrieb, Installation und Wiederherstellung</strong></summary>
 
 ### Installation
 
-Die [Compose-Konfiguration](docker-compose.yml) ist für einen Linux-Server mit Docker-Bridge und Cloudflare Tunnel ausgelegt. Prüfe die Portbindungen in der Compose-Datei und die Cloudflare-Einstellungen im [Betriebshandbuch](docs/betrieb.md).
-
-1. [`.env.example`](.env.example) als `.env` mit Dateirechten `600` anlegen. Für `FAMILY_ACCESS_SECRET` und `REVALIDATE_SECRET` jeweils separat `openssl rand -hex 32` ausführen. Den Familienschlüssel getrennt vom Datenbackup sichern.
-2. `ADMIN_EMAIL` und `ADMIN_PASSWORD` für das erste Konto setzen. `SITE_URL`, `NEXT_PUBLIC_PB_URL` und `PB_ORIGINS` auf die öffentlichen HTTPS-Adressen abstimmen. Änderungen der Build-Variablen erfordern einen neuen Web-Build.
-3. Für `PB_DATA_DIR`, `BACKUP_DIR` und `DEPLOY_BACKUP_DIR` getrennte Verzeichnisse wählen. Die täglichen Backups möglichst auf einem anderen Datenträger speichern.
-4. `docker compose up -d --build --wait` ausführen. Im Cockpit das Startpasswort ändern und unter **Konto** das Lagerpasswort setzen.
+1. Auf dem Linux-Server [Compose](docker-compose.yml) und [Cloudflare Tunnel](docs/betrieb.md) prüfen. [`.env.example`](.env.example) als `.env` mit Dateirechten `600` anlegen. Adressen und erstes Administratorkonto eintragen.
+2. Für `FAMILY_ACCESS_SECRET` und `REVALIDATE_SECRET` jeweils separat `openssl rand -hex 32` ausführen. Den Familienschlüssel getrennt vom Datenbackup sichern. Für `PB_DATA_DIR`, `BACKUP_DIR` und `DEPLOY_BACKUP_DIR` getrennte Verzeichnisse verwenden.
+3. `docker compose up -d --build --wait` ausführen, das Startpasswort ändern und unter **Konto** das Lagerpasswort setzen.
 
 ### Deploy
 
-Der Inhaber führt den Pull Request nach erfolgreicher CI zusammen. Vor dem ersten Einsatz von [`scripts/deploy.sh`](scripts/deploy.sh) auf dem Server den laufenden Commit mit `git tag deployed <commit>` markieren. Prüfe vor jedem Deploy, dass gerade niemand im Cockpit speichert.
+Vor dem ersten Einsatz von [deploy.sh](scripts/deploy.sh) den laufenden Commit mit `git tag deployed <commit>` markieren. Nach erfolgreicher CI und Merge sicherstellen, dass niemand im Cockpit speichert. Auf dem Server `bash scripts/deploy.sh` ausführen.
 
-```sh
-bash scripts/deploy.sh
-```
-
-Das Skript baut die Images, stoppt PocketBase für die Datenkopie und startet die Container. Anschliessend vergleicht es den [Datenstand](scripts/datenstand.py) und erneuert den Cache. Nach erfolgreicher Prüfung bleiben standardmässig die fünf neuesten Deploy-Kopien sowie alle mit einer Datei `BEHALTEN` markierten Kopien erhalten.
-
-> [!IMPORTANT]
-> **Beim Wechsel von Schema 44 auf 46 meldet der Datenvergleich erwartete Unterschiede.** Migration 45 führt die Dokumente zusammen, Migration 46 verschlüsselt den Anzeigewert des Lagerpassworts. Bei einem abweichenden Vergleich läuft die neue Version bereits. Das Skript endet mit Fehlerstatus und behält alle Kopien. Prüfe die Änderungen vor weiteren Schreibzugriffen gemäss [Betriebshandbuch](docs/betrieb.md#deploy-und-wiederherstellung-ab-migration-45).
-
-Setze `KOPIE_VORHER` auf den im Deploy-Log genannten Backup-Pfad und `PB_DATA_DIR` auf das aktuelle Datenverzeichnis.
+**Wechsel von Schema 44 auf 46** – Vorher `FAMILY_ACCESS_SECRET` separat sichern. Migration 45 führt Dokumente zusammen, Migration 46 verschlüsselt den Anzeigewert des Lagerpassworts. Der Datenvergleich meldet Abweichungen und das Skript endet mit Fehlerstatus, obwohl die neue Version bereits läuft. Vor weiteren Schreibzugriffen [die Änderungen prüfen](docs/betrieb.md#deploy-und-wiederherstellung-ab-migration-45).
 
 ```sh
 python3 scripts/dokumente_pruefen.py "$KOPIE_VORHER" "$PB_DATA_DIR"
 ```
 
-Nach der Datenprüfung kontrolliert `bash tests/produktion.sh` die öffentliche Website, DNS, Weiterleitungen, Sicherheitsheader und Dokumentlinks. Das Skript verwendet für Downloads nur HEAD-Anfragen.
+`KOPIE_VORHER` bezeichnet den Kopiepfad im Deploy-Log, `PB_DATA_DIR` das aktuelle Datenverzeichnis. Nach erfolgreicher Prüfung die öffentliche Website mit `bash tests/produktion.sh` testen.
 
 ### Wiederherstellung
 
-- **Inhalte zurückholen** – Unter **Backups** ein Zip auswählen oder hochladen. Vor der Wiederherstellung legt PocketBase ein Sicherheitsbackup an. Den Zeitplan der täglichen Sicherung kann die Lagerleitung dort ändern.
-- **Deployment zurücknehmen** – Schreibzugriffe stoppen und den aktuellen Stand sichern. PocketBase anhalten, die passende Deploy-Kopie und den dazugehörigen früheren Code gemeinsam wiederherstellen. Nach dem Neustart den Tag `deployed` auf den tatsächlich laufenden Commit setzen.
-- **Server neu aufsetzen** – Das Backup-Zip vor dem ersten Start in ein leeres `PB_DATA_DIR` entpacken. Mit dem bisherigen `FAMILY_ACCESS_SECRET` bleibt der Anzeigewert des Lagerpassworts lesbar. Bei einem Schlüsselwechsel funktioniert die Prüfung über den Hash weiterhin. Für die Anzeige das bekannte Passwort erneut speichern.
-
-<details>
-<summary>Wenn die Lagerleitung den Zugang verliert</summary>
-
-Über die Serverkonsole ein temporäres PocketBase-Superuser-Konto anlegen. Das PocketBase-Dashboard unter `/_/` über einen SSH-Tunnel öffnen. In `users` für die betroffene Person ein temporäres Passwort setzen und `muss_passwort_aendern` aktivieren. Anschliessend das temporäre Superuser-Konto löschen. Für den normalen Betrieb genügt die Rolle `editor`.
+- **Inhalte** im Cockpit unter **Backups** aus einem Zip wiederherstellen. PocketBase sichert vorher den aktuellen Stand.
+- **Deployment zurücknehmen** – Schreibzugriffe stoppen, aktuellen Stand sichern und PocketBase anhalten. Die Deploy-Kopie und den dazugehörigen Code gemeinsam wiederherstellen. Nach dem Neustart den Tag `deployed` auf den laufenden Commit setzen.
+- **Zugang verloren** – Über die Serverkonsole ein temporäres PocketBase-Superuser-Konto anlegen. Das Dashboard über einen SSH-Tunnel öffnen, in `users` ein temporäres Passwort setzen und `muss_passwort_aendern` aktivieren. Das Superuser-Konto anschliessend löschen.
 
 </details>
 
-### Wartung
+<details>
+<summary><strong>Wartung</strong></summary>
 
-- Schemaänderungen als neue [Migration](pb/pb_migrations) anhängen. Bereits ausgeführte Migrationen bleiben unverändert.
-- Vor Next.js-Änderungen die mitgelieferte Dokumentation unter `node_modules/next/dist/docs/` lesen.
-- [Dependabot](.github/dependabot.yml) betreut npm und GitHub Actions. PocketBase separat prüfen und bei einem Update Version und beide SHA-256-Prüfsummen im [Dockerfile](pb/Dockerfile) aktualisieren.
-- Die Übergangslösungen für [TypeScript](https://github.com/marcstae/fitundfun-webseite/issues/21) und [ESLint](https://github.com/marcstae/fitundfun-webseite/issues/22) sind im Backlog dokumentiert.
-- Für die App-Icons [`docs/favicon.svg`](docs/favicon.svg) bearbeiten und `node scripts/favicon.mjs` ausführen.
+- Schemaänderungen als neue [Migration](pb/pb_migrations) anhängen. Vor Next.js-Änderungen die mitgelieferten Anleitungen unter `node_modules/next/dist/docs/` lesen.
+- [Dependabot](.github/dependabot.yml) betreut npm und GitHub Actions. Für [TypeScript](https://github.com/marcstae/fitundfun-webseite/issues/21) und [ESLint](https://github.com/marcstae/fitundfun-webseite/issues/22) gelten vorübergehend Ausnahmen. Bei PocketBase-Updates Version und beide SHA-256-Prüfsummen im [Dockerfile](pb/Dockerfile) aktualisieren.
+- Für die App-Icons [favicon.svg](docs/favicon.svg) bearbeiten und `node scripts/favicon.mjs` ausführen.
+
+</details>

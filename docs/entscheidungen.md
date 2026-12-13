@@ -257,3 +257,11 @@ Am 14. Dezember 2026 haben wir die Website und das Cockpit in sechs [Fachbereich
 Die Routen unter `src/app` lesen Parameter, steuern Navigation und setzen Seiten zusammen. Die Fachbereiche kapseln die Datenabfragen für diese Seiten. Nur gemeinsam verwendete Komponenten gehören nach `src/components`, technische Hilfsfunktionen nach `src/lib`. ESLint verhindert Importe aus den Fachbereichen und Routen in den gemeinsamen Code, aus den Routen in die Fachbereiche und direkte PocketBase-Importe in TSX-Dateien.
 
 `npm test` findet alle `*.test.ts` unter `src`. Die Tests mit PocketBase und Browser bleiben unter `tests/`, weil sie mehrere Bereiche zusammen prüfen.
+
+### E-22 Nach einem Webserver-Neustart den aktuellen Stand lesen
+
+Ergänzung zu E-20 vom 14. Dezember 2026. Next.js konnte eine bereits verworfene Lagerliste und die alte Startseite von der Festplatte laden. Nach einem Neustart passte der Link zu den Dokumenten dadurch nicht mehr zum veröffentlichten Lager.
+
+Der [öffentliche Cache](../src/lib/cache.ts) gilt pro Webserver-Prozess. Die Seiten entstehen bei der Anfrage aus den gemeinsam gespeicherten Listen. Damit kann keine ältere HTML-Kopie die erneuerten Daten verdecken. Beim ersten Abruf nach einem Neustart muss PocketBase erreichbar sein. Bereits geladene Listen überbrücken anschliessend kurze Ausfälle. Dokumente, Freischaltungen und Albumlinks bleiben vom Cache ausgenommen.
+
+`tests/integration.sh` speichert eine Änderung, startet den Webserver vor dem nächsten Lesen neu, lädt die Startseite und stoppt die Testdatenbank. Die Lagerseite muss dann die neue Beschreibung zeigen und den geschützten Albumlink zurückhalten.

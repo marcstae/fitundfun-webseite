@@ -114,3 +114,7 @@ assert.equal(album(), daten.fotoUrl);
 const redirect = await fetch(W + "/dokumente", { redirect: "manual" });
 assert.ok(redirect.headers.get("location")?.includes("/lager/" + daten.jahr));
 console.log("✔ Archivierung, Album und Veröffentlichung sind atomar und erneuern den Cache");
+
+// Vor dem nächsten Lesen startet der Webserver neu (integration.sh).
+const aktualisiert = { ...daten, beschreibung: "Aktualisierte Lagerbeschreibung" };
+assert.equal((await senden("lager/" + entwurf, aktualisiert)).status, 200);

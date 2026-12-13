@@ -5,8 +5,6 @@ import { formatDateRange } from "@/lib/datum";
 import { richTextToPlainText } from "@/lib/sanitize";
 import type { LagerRecord } from "@/lib/pb-types";
 
-export const revalidate = 300;
-
 export const metadata = {
   title: "Lager-Archiv",
   description: "Alle fit&fun Familienlager in Brigels seit 2007.",

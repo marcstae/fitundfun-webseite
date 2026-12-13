@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { formatDateRange } from "@/lib/datum";
 import { HeroVideo } from "@/features/inhalte/hero-video";
 
-export const revalidate = 300;
 // Für Browser, die nicht hinter die Statusleiste zeichnen: Leiste dunkel wie das Startbild.
 export const viewport: Viewport = { themeColor: "#0f1e33" };
 

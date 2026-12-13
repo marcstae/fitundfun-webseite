@@ -5,7 +5,6 @@ import { type Eintrag, LAGERHAUS_EINLEITUNG, LAGERHAUS_TITEL, lagerhausInhalt, m
 import { publicFileUrl } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
 
-export const revalidate = 300;
 export const metadata = {
   title: "Lagerhaus",
   description: "Unser Lagerhaus in Brigels: Bettzeug, Verpflegung, Anreise und praktische Infos für unser Familienlager.",

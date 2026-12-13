@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { pbRequest } from "@/lib/pb";
+import { loginHeader, pbRequest } from "@/lib/pb";
 import { sitzungskonto } from "@/lib/admin-auth";
 
 async function sitzungSetzen(token: string) {
@@ -19,7 +19,9 @@ async function sitzungSetzen(token: string) {
 export async function anmelden(email: string, passwort: string) {
   if (typeof email !== "string" || typeof passwort !== "string" || !email || !passwort) return null;
   try {
-    const { token, record } = await pbRequest().collection("users").authWithPassword(email, passwort);
+    const { token, record } = await pbRequest().collection("users").authWithPassword(email, passwort, {
+      headers: loginHeader(await headers()),
+    });
     if (record.rolle !== "editor") return null;
     await sitzungSetzen(token);
     return { einrichtung: !!record.muss_passwort_aendern };

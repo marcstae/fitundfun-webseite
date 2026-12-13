@@ -16,7 +16,7 @@ Porkbun (Registrar) → Cloudflare (DNS, DNSSEC, Firewall, Tunnel) → Heimserve
 | Adresse | Zweck |
 |---|---|
 | `https://fitund.fun` | Website (Next.js, Container `web`) |
-| `https://api.fitund.fun` | PocketBase-API für den Browser, also fürs Cockpit (Container `pb`) |
+| `https://api.fitund.fun` | PocketBase und öffentliche Medien (Container `pb`). Das Cockpit schreibt über den Webserver. |
 | `https://www.fitund.fun` | leitet auf `fitund.fun` |
 | `https://fitundfun.marcstaeuble.ch/…` | alte Domain, leitet dauerhaft (301) mit Pfad auf `fitund.fun/…` |
 
@@ -91,7 +91,9 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 |---|---|
 | `curl` bekommt 403 | Bot-Regel: Browser-Kennung setzen (`-A "Mozilla/5.0 … Chrome/…"`). `/login` und `/admin` stellen auch Browsern eine kurze, unsichtbare Prüfung. |
 | Browser: «DNS-Adresse nicht gefunden», `dig` liefert SERVFAIL | Ein Resolver hält nach einem Nameserver-Wechsel noch alte Daten. Mit DNS-over-HTTPS prüfen (`tests/produktion.sh` macht das). Öffentliche Resolver heilen nach Ablauf der TTL. |
-| Cockpit: «Übersicht konnte nicht geladen werden» | Der Browser erreicht `api.fitund.fun` nicht (DNS) oder CORS passt nicht: `PB_ORIGINS` prüfen. |
+| Cockpit meldet 403 beim Speichern | `SITE_URL` muss der öffentlichen Browser-Adresse inklusive Protokoll und ggf. Port entsprechen. Die alte Domain leitet auf diese Adresse weiter. |
+| Anmeldungen teilen sich ein Limit | Prüfen, ob der Tunnel `CF-Connecting-IP` setzt und der Proxy diesen Wert bis zum Webserver erhält. Direkte Zugriffe am Tunnel vorbei gesperrt lassen. |
+| Mehrere Einträge in `einstellungen` | Vor einer Bereinigung Backup erstellen und die Felder, Dateien und Aufbewahrungsfrist abgleichen. Bei uneindeutiger Frist bleibt das Löschen alter Statistikereignisse ausgesetzt. |
 | Google: «Zugriffsverbot (403)» | Cloudflare-Sicherheitsereignisse für Googlebot ansehen. «Block AI training crawlers» → «Training» muss auf «Allow» stehen; «Nur Schweiz…» → verifizierte Bots müssen ausgenommen sein (E-14). |
 | Plötzlich Besuche aus fernen Ländern | Scanner. Neue Zertifikate erscheinen in den Certificate-Transparency-Logs, Scanner kommen innerhalb von Minuten. Die Länderregel hält sie fern; einzelne Einträge nach E-12 entfernen. |
 | Test-Downloads verfälschen die Statistik | Nur `GET` ab Byte 0 zählt. Für Tests `HEAD` nehmen (`curl -I`). |

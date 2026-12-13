@@ -15,11 +15,12 @@ export default async function KontaktPage() {
   // Cookies zuerst: macht die Seite dynamisch, bevor Kontakte gelesen werden (sonst liefe die
   // Abfrage beim Build an, wo es weder PocketBase noch das Familien-Secret gibt).
   const cookieStore = await cookies();
-  const [sichtbar, gruppen, seite] = await Promise.all([
-    hasFamilyAccess(cookieStore.get(FAMILY_ACCESS_COOKIE)?.value).then(getKontakte),
-    getKontaktgruppen(),
+  const [kontakte, gruppen, seite] = await Promise.all([
+    hasFamilyAccess(cookieStore.get(FAMILY_ACCESS_COOKIE)?.value).then(getKontakte).catch(() => null),
+    getKontaktgruppen().catch(() => []),
     getSeite("kontakt").catch(() => null),
   ]);
+  const sichtbar = kontakte ?? [];
   const gesperrt = sichtbar.some((k) => k.emailGesperrt || k.telefonGesperrt);
   const ohneGruppe = sichtbar.filter((k) => !gruppen.some((g) => g.id === k.gruppe));
   // Notfall: im Cockpit änderbar, nie hinter dem Lagerpasswort; ohne Daten die bisherige Pistenrettung.
@@ -36,6 +37,7 @@ export default async function KontaktPage() {
         {seite?.titel || KONTAKT_TITEL}
       </h1>
 
+      {!kontakte && <p className="mt-8">Die Kontaktliste ist vorübergehend nicht erreichbar. Bitte versuche es in Kürze erneut.</p>}
       {gesperrt ? (
         <div className="mt-8 flex flex-col gap-3 rounded-[1.5rem] bg-ink p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <p className="flex items-start gap-3 text-sm font-semibold leading-relaxed text-white/85">

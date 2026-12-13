@@ -16,10 +16,31 @@ const senden = (ziel, daten, extra = {}) => fetch(W + "/api/cockpit/" + ziel, {
 
 assert.equal((await senden("sortieren", {}, { Cookie: "" })).status, 401);
 assert.equal((await senden("sortieren", {}, { Origin: "https://example.invalid" })).status, 403);
+assert.equal((await senden("sortieren", {}, { Origin: "https://example.invalid", "X-Forwarded-Host": "example.invalid" })).status, 403);
+assert.equal((await senden("sortieren", {}, { Origin: "https://localhost:3100" })).status, 403);
 assert.equal((await senden("sortieren", {}, { "X-Cockpit": "" })).status, 403);
 assert.equal((await senden("users", {})).status, 404);
 assert.equal((await fetch(W + "/api/cockpit/backup", { headers })).status, 200);
 console.log("✔ Cockpit prüft Sitzung, Herkunft und erlaubte Aktion");
+
+if (process.env.TEST_DATEN === "synthetisch") {
+  execFileSync("sqlite3", [join(S, "pb_data/data.db"), "delete from einstellungen"]);
+  assert.equal((await senden("einstellungen", { akzentfarbe: "ungültig" })).status, 400);
+  assert.equal(sql("select count(*) from einstellungen"), "0");
+  const [farbe, statistik] = await Promise.all([
+    senden("einstellungen", { akzentfarbe: "#225599" }),
+    senden("einstellungen", { statistik_aufbewahrung: "5" }),
+  ]);
+  assert.ok(farbe.ok && statistik.ok, [farbe.status, statistik.status].join(", "));
+  assert.equal((await farbe.json()).id, (await statistik.json()).id);
+  const titel = execFileSync("curl", ["-fsS", W + "/api/cockpit/einstellungen", "-H", "Host: web:3000",
+    "-H", "Origin: " + W, "-H", "X-Cockpit: 1", "-H", "Cookie: " + headers.Cookie, "-F", "hero_titel=Winterlager",
+    "-F", "hero_poster=@public/hero-poster.jpg"]);
+  assert.ok(JSON.parse(titel).hero_poster);
+  assert.equal(JSON.parse(titel).hero_titel, "Winterlager");
+  assert.equal(sql("select hero_titel,akzentfarbe,statistik_aufbewahrung from einstellungen"), "Winterlager|#225599|5");
+  console.log("✔ Gemeinsame Einstellungen bei gleichzeitiger Erstanlage, veralteten Formularen und internem Host");
+}
 
 const passwort = P + "/api/cockpit/lagerpasswort";
 assert.equal((await fetch(passwort)).status, 401);

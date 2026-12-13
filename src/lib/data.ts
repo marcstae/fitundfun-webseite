@@ -1,7 +1,7 @@
 import { sichtbarerKontakt } from "./inhaltsseiten";
 import type PocketBase from "pocketbase";
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { mitFamilienkonto } from "./family-access";
 import { pickNeustesFotoalbum } from "../features/lager/auswahl.ts";
 import { letzteSchneemessung } from "../features/lager/schnee.ts";
@@ -22,19 +22,23 @@ export async function getAktuellesLager(): Promise<LagerRecord | null> {
   return all.find((lager) => lager.status === "veroeffentlicht") ?? null;
 }
 
-// Öffentliche Seiten nutzen ISR. Innerhalb eines Renderdurchlaufs teilen Layout und Seite
-// die Abfragen. Kein zweiter persistenter Cache mit eigenen Ablaufzeiten und alten Datensatz-IDs.
-async function listAll<T>(collection: string, sort = "") {
-  try {
-    return await pbRequest().collection(collection).getFullList<T>({ sort });
-  } catch (error) {
-    // Der Docker-Build läuft ohne PocketBase. Laufzeitfehler dürfen keine leere Seite festschreiben.
-    if (process.env.NEXT_PHASE === "phase-production-build") return [];
-    throw error;
-  }
+// Auch dynamische Seiten brauchen bei kurzen Ausfällen den letzten öffentlichen Stand.
+// Keine Sitzung, Freischaltung oder geschützten Felder in diesen Cache aufnehmen.
+const tag = "oeffentliche-listen";
+
+function publicList<T>(collection: string, sort = "") {
+  const laden = () => pbRequest().collection(collection).getFullList<T>({ sort });
+  const lesen = unstable_cache(laden, [tag, collection, sort], { tags: [tag], revalidate: 300 });
+  // Beim Docker-Build ohne PocketBase keine leeren Listen in den Datencache schreiben.
+  return cache(() => process.env.NEXT_PHASE === "phase-production-build" ? laden().catch(() => []) : lesen());
 }
 
-export const getLager = cache(() => listAll<LagerRecord>("lager", "-jahr"));
+export function websiteErneuern() {
+  revalidateTag(tag, { expire: 0 });
+  revalidatePath("/", "layout");
+}
+
+export const getLager = publicList<LagerRecord>("lager", "-jahr");
 
 export async function getNeustesFotoalbum(
   authCookie = "",
@@ -76,7 +80,7 @@ export async function getNeustesFotoalbum(
   }
 }
 
-export const getLinks = cache(() => listAll<LinkRecord>("links", "sort"));
+export const getLinks = publicList<LinkRecord>("links", "sort");
 
 export function getKontaktgruppen() {
   return mitFamilienkonto((pb) => pb.collection("kontaktgruppen").getFullList<KontaktgruppeRecord>({ sort: "sort,name" }));
@@ -88,12 +92,13 @@ export async function getKontakte(zugang: boolean) {
   return kontakte.map((k) => sichtbarerKontakt(k, zugang));
 }
 
-const getSeiten = cache(() => listAll<SeiteRecord>("seiten", "slug"));
+const getSeiten = publicList<SeiteRecord>("seiten", "slug");
 
-export const getEinstellungen = cache(async () => {
-  const [einstellungen] = await listAll<EinstellungenRecord>("einstellungen");
-  return einstellungen ?? null;
-});
+const getAlleEinstellungen = publicList<EinstellungenRecord>("einstellungen");
+
+export async function getEinstellungen() {
+  return (await getAlleEinstellungen())[0] ?? null;
+}
 
 export async function getLagerByJahr(
   jahr: number,
@@ -142,7 +147,7 @@ export async function getDokumenteForLager(lagerId: string, authCookie = "", fam
     return await mitFamilienkonto((pb) => laden(pb, familyAccess));
   } catch (e) {
     console.error("Familienkonto nicht erreichbar, nur öffentliche Dokumente anzeigen", e);
-    return laden(pbRequest(), false);
+    return laden(pbRequest(), false).catch(() => null);
   }
 }
 

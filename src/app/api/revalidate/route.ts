@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { websiteErneuern } from "@/lib/data";
 import { NextResponse } from "next/server";
 import { salzVergessen } from "@/features/statistik/erfassung";
 import { safeEqual } from "@/lib/family-access";
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (!server) return NextResponse.json({ error: "nicht autorisiert" }, { status: 401 });
 
   salzVergessen();
-  revalidatePath("/", "layout");
+  websiteErneuern();
 
   return NextResponse.json({ ok: true });
 }

@@ -24,6 +24,29 @@ routerAdd("GET", "/api/cockpit/lagerpasswort", (e) => {
   return e.json(200, { gesetzt: !!record?.getString("password_hash"), passwort });
 }, $apis.requireAuth("users"));
 
+// Mehrere Formulare können ohne ID geöffnet sein. Nur die jeweils gesendeten Felder übernehmen.
+onRecordCreateRequest((e) => {
+  if (!e.hasSuperuserAuth()) require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  const body = e.requestInfo().body;
+  let record;
+  $app.runInTransaction((tx) => {
+    const rows = tx.findRecordsByFilter("einstellungen", "id != ''", "", 2, 0);
+    if (rows.length > 1) throw new BadRequestError("Mehrere Einstellungen vorhanden");
+    record = rows[0] || e.record;
+    if (rows.length) {
+      for (const key of ["hero_titel", "hero_willkommen", "akzentfarbe", "akzentfarbe_dunkel", "statistik_aufbewahrung"]) {
+        if (key in body) record.set(key, e.record.get(key));
+      }
+      for (const key of ["hero_video", "hero_poster"]) {
+        const [file] = e.record.getUnsavedFiles(key);
+        if (file) record.set(key, file);
+      }
+    }
+    tx.save(record);
+  });
+  return e.json(200, record);
+}, "einstellungen");
+
 routerAdd("POST", "/api/cockpit/sortieren", (e) => {
   require(`${__hooks}/backup.js`).nurCockpit(e.auth);
   const { sammlung, ids } = e.requestInfo().body;

@@ -88,13 +88,13 @@ export default async function LagerPage({
   );
   const [documentResult, links, einstellungen, lagerhaus, schneeMessung] = await Promise.all([
     getDokumenteForLager(lager.id, authCookie, familyAccess),
-    getLinks(),
+    getLinks().catch(() => []),
     getEinstellungen().catch(() => null),
     getSeite("lagerhaus").catch(() => null),
     // Schnee nur beim aktuellen Lager, nicht im Archiv.
     lager.status === "archiviert" ? null : getSchneehoehe().catch(() => null),
   ]);
-  const dokumente = documentResult.items;
+  const dokumente = documentResult?.items ?? [];
   const schnee = frischeSchneehoehe(schneeMessung);
   const haus = lagerhausInhalt(lagerhaus?.daten);
 
@@ -104,7 +104,7 @@ export default async function LagerPage({
       : "";
   const beschreibung = sanitizeRichText(lager.beschreibung || "");
   const aktivitaeten = lager.aktivitaeten || [];
-  const fotosUrl = documentResult.fotoalbum?.url || "";
+  const fotosUrl = documentResult?.fotoalbum?.url || "";
   const validFotosUrl = !!fotosUrl && isValidHttpUrl(fotosUrl);
   const validVideoUrl = !!lager.youtube_url && isValidHttpUrl(lager.youtube_url);
   const ytId = youtubeId(lager.youtube_url);
@@ -113,11 +113,11 @@ export default async function LagerPage({
     ? publicFileUrl("einstellungen", einstellungen.id, einstellungen.hero_poster)
     : "/hero-poster.jpg";
 
-  const locked = !documentResult.accessGranted;
+  const locked = !documentResult?.accessGranted;
   const weiter = search?.weiter && WEITER.test(search.weiter) ? search.weiter : "";
   const weiterId = weiter.split("/")[4] || "";
   const vonFotos = search?.fotos === "1";
-  const zeigeFotos = (validFotosUrl && !locked) || (documentResult.hasProtectedPhoto && locked);
+  const zeigeFotos = (validFotosUrl && !locked) || (documentResult?.hasProtectedPhoto && locked);
 
   const hatGeschuetzte = dokumente.some((d) => d.sensibel);
   const hinweis = countdown(lager);
@@ -187,7 +187,9 @@ export default async function LagerPage({
           <h2 id="dokumente-titel" className={H2}>Dokumente</h2>
           {dokumente.length === 0 ? (
             <p className="rounded-2xl bg-white p-5 text-sm text-muted">
-              Noch keine Dokumente – sie erscheinen hier, sobald die Lagerleitung sie hochlädt.
+              {documentResult
+                ? "Noch keine Dokumente – sie erscheinen hier, sobald die Lagerleitung sie hochlädt."
+                : "Dokumente sind vorübergehend nicht erreichbar. Bitte lade die Seite in Kürze neu."}
             </p>
           ) : (
             <>

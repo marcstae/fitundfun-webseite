@@ -5,6 +5,19 @@ import assert from "node:assert/strict";
 process.env.FAMILY_ACCESS_SECRET = "test-geheimnis-nur-fuer-den-server";
 
 const familyAccess = await import("./family-access.ts");
+const { loginHeader } = await import("./pb.ts");
+
+test("Cockpit-Login gibt nur eine gültige Cloudflare-IP an PocketBase weiter", () => {
+  const h = new Headers({ "x-real-ip": "192.0.2.1", "x-forwarded-for": "192.0.2.2" });
+  assert.deepEqual(loginHeader(h), {});
+  for (const ip of ["198.51.100.3", "2001:db8::1"]) {
+    h.set("cf-connecting-ip", ip);
+    assert.deepEqual(loginHeader(h), { "CF-Connecting-IP": ip });
+  }
+  h.set("cf-connecting-ip", "192.0.2.1, 192.0.2.2");
+  assert.deepEqual(loginHeader(h), {});
+});
+
 test("Passwort-Hash: richtig/falsch", async () => {
   const hash = await familyAccess.hashLagerpasswort("TestPasswort123");
   assert.equal(await familyAccess.pruefeLagerpasswortHash("TestPasswort123", hash), true);

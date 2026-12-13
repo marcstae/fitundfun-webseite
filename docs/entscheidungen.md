@@ -241,3 +241,11 @@ Die Lagerleitung meldet sich am Webserver an. Nur dieser spricht aus dem Cockpit
 Der Webserver erneuert betroffene Seiten nach erfolgreichem Speichern. Abfragen zu Cockpit-Inhalten werden nur innerhalb eines Renderdurchlaufs geteilt. So kann nach einer Wiederherstellung kein zweiter dauerhafter Abfragecache veraltete IDs liefern.
 
 Bei unklarer Aufbewahrung bleiben die Statistikereignisse erhalten. Die planmässige Löschung von IP-Adressen und Saison-Salz bleibt unabhängig davon. Bei einem fehlgeschlagenen oder abweichenden Deploy-Vergleich bleiben alle Kopien zur Prüfung erhalten. Automatisch aufgeräumt werden nur eindeutig benannte Deploy-Kopien.
+
+### E-20 Öffentliche Daten bei kurzen Ausfällen und Cockpit hinter dem Tunnel
+
+Ergänzung zu E-19. Next.js speichert die anonym gelesenen Listen für Lager, Links, Seiten und Einstellungen über einzelne Anfragen hinweg. Nach fünf Minuten kann es sie erneuern. Speichern, Deploy und Wiederherstellung verwerfen Daten und Seiten gemeinsam. Der Build ohne PocketBase schreibt keine leeren Listen in diesen Datencache. Das Cockpit liest weiterhin direkt. Kontakte, Dokumente, Albumlinks und Freischaltungen brauchen eine aktuelle Zugriffsprüfung.
+
+Bei der Anmeldung reicht der Webserver nur eine gültige IP aus `CF-Connecting-IP` an PocketBase weiter (Migration 32). Schreibanfragen an die Cockpit-API werden gegen die öffentliche Adresse aus `SITE_URL` geprüft. Der interne Hostname kann sich auf dem Weg durch den Proxy ändern.
+
+Wenn mehrere Formulare beim Öffnen noch keine Einstellungs-ID hatten, sucht PocketBase die Einstellungen beim Speichern erneut. Suche und Speichern laufen in einer Transaktion. Bereits vorhandene Duplikate werden nicht automatisch zusammengeführt, weil Dateien und Aufbewahrungsfristen voneinander abweichen können.

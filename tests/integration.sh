@@ -15,3 +15,21 @@ E2E_EDITOR_EMAIL=test-cockpit@example.invalid E2E_EDITOR_PASSWORT="$(cat "$S/ed-
   node tests/website.mjs http://localhost:3100
 node tests/cockpit.mjs
 if [ "${E2E:-}" = 1 ]; then node tests/schutz.mjs http://localhost:3100; fi
+
+# Wie beim Deploy bleibt Next während der Datenkopie online. Nur die eigene Testinstanz stoppen.
+W=http://localhost:3100
+# Nur die Startseite vorladen. Links und Lagerhaus dürfen noch keinen Cache-Eintrag haben.
+curl -fsS "$W/" > "$S/start.html"
+grep -q "/lager/2027" "$S/start.html"
+stoppe_server pb 8091
+for i in {1..30}; do
+  curl -sf -o /dev/null http://127.0.0.1:8091/api/health || break
+  sleep 0.1
+done
+curl -fsS "$W/lager/2027" > "$S/ausfall.html"
+grep -q "Lager 2027" "$S/ausfall.html"
+grep -q "Dokumente sind vorübergehend nicht erreichbar" "$S/ausfall.html"
+if grep -q "https://example.invalid/test" "$S/ausfall.html"; then exit 1; fi
+curl -fsS "$W/kontakt" > "$S/kontakt.html"
+grep -q "Kontaktliste ist vorübergehend nicht erreichbar" "$S/kontakt.html"
+echo "✔ Öffentliche Lagerseite bleibt ohne PocketBase verfügbar, geschütztes Album bleibt gesperrt"

@@ -1,6 +1,7 @@
-import { revalidatePath } from "next/cache";
+import { websiteErneuern } from "@/lib/data";
 import { istEditor, sitzungskonto } from "@/lib/admin-auth";
 import { pbRequest, PB_INTERNAL_URL } from "@/lib/pb";
+import { siteUrl } from "@/lib/site";
 
 type Kontext = { params: Promise<{ pfad: string[] }> };
 
@@ -10,9 +11,9 @@ async function cockpit(req: Request, { params }: Kontext) {
   const [art, id, aktion] = pfad;
   const methode = req.method;
   if (methode !== "GET") {
-    const origin = req.headers.get("origin");
-    if (!origin || !URL.canParse(origin) || new URL(origin).host !== req.headers.get("host") ||
-        req.headers.get("x-cockpit") !== "1") return new Response(null, { status: 403 });
+    if (req.headers.get("origin") !== siteUrl() || req.headers.get("x-cockpit") !== "1") {
+      return new Response(null, { status: 403 });
+    }
   }
   const pb = pbRequest(req.headers.get("cookie") || "");
   try {
@@ -50,7 +51,7 @@ async function cockpit(req: Request, { params }: Kontext) {
     method: methode, body: req.body, duplex: "half", headers, redirect: "error", cache: "no-store",
   };
   const antwort = await fetch(PB_INTERNAL_URL + ziel, init);
-  if (antwort.ok && art !== "backup") revalidatePath("/", "layout");
+  if (antwort.ok && art !== "backup") websiteErneuern();
   const ausgabe = new Headers({ "Cache-Control": "private, no-store" });
   for (const key of ["content-type", "content-disposition", "content-length"]) {
     const wert = antwort.headers.get(key);

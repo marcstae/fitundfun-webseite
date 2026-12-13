@@ -1,13 +1,13 @@
 import type { Viewport } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Images } from "lucide-react";
-import { getAktuellesLager, getEinstellungen } from "@/lib/data";
+import { getAktuellesLager } from "@/features/lager/oeffentlich";
+import { getEinstellungen } from "@/features/inhalte/oeffentlich";
 import { publicFileUrl } from "@/lib/url";
 import { Button } from "@/components/ui/button";
 import { formatDateRange } from "@/lib/datum";
-import { HeroVideo } from "@/components/hero-video";
+import { HeroVideo } from "@/features/inhalte/hero-video";
 
-export const revalidate = 300;
 // Für Browser, die nicht hinter die Statusleiste zeichnen: Leiste dunkel wie das Startbild.
 export const viewport: Viewport = { themeColor: "#0f1e33" };
 

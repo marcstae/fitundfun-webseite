@@ -1,10 +1,10 @@
 import type PocketBase from "pocketbase";
-import { editorPB } from "@/lib/admin-auth";
+import { editorPB } from "@/features/auth/admin-auth";
 import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
 import { einstellungenBearbeiten } from "@/features/inhalte/queries";
 import { hinweisListe, type Hinweis } from "./hinweise";
 import type { Auswertung, BesucherDetail, BesuchTag, KurzAuswertung, PasswortTag, Person, Woche } from "./typen";
-import { tagPlus, type Zeitraum } from "./zeitraum";
+import { tagPlus, vergleichsZeitraum, zeitraum, zuerichTag, type Zeitraum } from "./zeitraum";
 
 type GesehenRecord = { id: string; schluessel: string; stand: string; updated: string; expand?: { von?: { name?: string; email?: string } } };
 /** gekuerzt, dokumentGekuerzt: Die Liste hat die Obergrenze des Hooks erreicht (MAX_PERSONEN in statistik.js). */
@@ -35,7 +35,10 @@ async function ladeHinweise(pb: PocketBase, dokument = "") {
 
 export type Dokument = Pick<DokumentRecord, "id" | "name" | "lager" | "created" | "updated" | "sort" | "sensibel">;
 
-export async function statistikUebersicht(anfrage: Zeitraum, vergleich: Zeitraum) {
+export async function statistikUebersicht(param?: string) {
+  const heute = zuerichTag();
+  const anfrage = zeitraum(param, heute);
+  const vergleich = vergleichsZeitraum(anfrage);
   const pb = await editorPB();
   const auswerten = <T extends KurzAuswertung = Auswertung>(z: Zeitraum, kurz = false) =>
     pb.send<T>("/api/statistik", { query: { von: z.von, bis: z.bis, ...(kurz ? { teil: "kurz" } : {}) } }).catch((e) => {
@@ -52,7 +55,14 @@ export async function statistikUebersicht(anfrage: Zeitraum, vergleich: Zeitraum
     einstellungenBearbeiten().catch(() => null),
     ladeHinweise(pb),
   ]);
-  return { daten, vorher, dokumente, alleLager, einstellungen, hinweise };
+  const aeltester = daten?.aeltester ?? "";
+  // «Alle» beginnt beim ältesten gespeicherten Tag.
+  const gewaehlt = anfrage.key === "alle" ? { ...anfrage, von: aeltester || heute } : anfrage;
+  return {
+    daten, dokumente, alleLager, einstellungen, hinweise, aeltester, gewaehlt, heute, vergleich,
+    // Ein unvollständiger Vergleichszeitraum überzeichnet das Wachstum.
+    vorher: aeltester && aeltester <= vergleich.von ? vorher : null,
+  };
 }
 
 export async function besucherUebersicht(tag: string, dokument: string) {
@@ -67,7 +77,9 @@ export async function besucherUebersicht(tag: string, dokument: string) {
     ladeHinweise(pb, dokument),
     dokument ? dokumentName(pb, dokument) : "",
   ]);
-  return { daten, hinweise, name };
+  const alle = [...(hinweise?.offen ?? []), ...(hinweise?.gesehen ?? [])];
+  const mitHinweis = new Set(alle.flatMap((h) => h.art === "person" ? [h.person.besucher] : []));
+  return { daten, hinweise, name, mitHinweis };
 }
 
 async function dokumentName(pb: PocketBase, id: string) {

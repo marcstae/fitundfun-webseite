@@ -1,0 +1,57 @@
+"use client";
+
+import * as React from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { speichern } from "@/lib/cockpit";
+import type { SeiteRecord } from "@/lib/pb-types";
+
+/** Seite speichern (beim ersten Mal anlegen) und die Website neu aufbauen. */
+export async function seiteSpeichern(
+  id: string | undefined,
+  slug: string,
+  // bilder: [Datei] ersetzt die Bilder der Seite, [] entfernt sie.
+  data: Pick<SeiteRecord, "titel"> & Partial<Pick<SeiteRecord, "inhalt">> & { daten?: unknown; bilder?: File[] }
+) {
+  const form = new FormData();
+  if (!id) form.set("slug", slug);
+  form.set("titel", data.titel);
+  if (data.inhalt !== undefined) form.set("inhalt", data.inhalt);
+  if (data.daten !== undefined) form.set("daten", JSON.stringify(data.daten));
+  if (data.bilder) form.set("bilder", data.bilder[0] ?? "");
+  return speichern<SeiteRecord>("seiten", id, form);
+}
+
+export function Block({ titel, text, children }: { titel: string; text: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-6">
+      <h2 className="font-display text-xl text-ink">{titel}</h2>
+      <p className="mt-1 text-sm font-semibold leading-relaxed text-muted">{text}</p>
+      <div className="mt-5 space-y-4">{children}</div>
+    </section>
+  );
+}
+
+export function Feld({
+  id,
+  label,
+  hinweis,
+  type = "text",
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hinweis?: string;
+  type?: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type={type} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hinweis ? `${id}-hinweis` : undefined} />
+      {hinweis ? <p id={`${id}-hinweis`} className="text-xs text-muted">{hinweis}</p> : null}
+    </div>
+  );
+}

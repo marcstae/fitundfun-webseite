@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, Eye } from "lucide-react";
 import { lagerListe } from "@/features/lager/queries";
 import { formatDateRange } from "@/lib/datum";
-import { NeuesLagerButton } from "@/components/edit/neues-lager-wizard";
+import { NeuesLagerButton } from "@/features/lager/neues-lager-wizard";
 
 export default async function AdminLagerPage() {
   const lager = await lagerListe();

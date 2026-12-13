@@ -1,5 +1,5 @@
 import { lagerBearbeiten } from "@/features/lager/queries";
-import { LagerEditor } from "@/components/admin/lager-editor";
+import { LagerEditor } from "@/features/lager/lager-editor";
 
 export default async function AdminLagerDetailPage({
   params,

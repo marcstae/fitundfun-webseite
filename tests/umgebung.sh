@@ -65,7 +65,7 @@ EP=$(cat $S/ed-pw)
 curl -sf -X POST "$P/api/collections/users/records" -H "Authorization: $T" -H 'content-type: application/json' \
   -d "{\"email\":\"test-cockpit@example.invalid\",\"password\":\"$EP\",\"passwordConfirm\":\"$EP\",\"rolle\":\"editor\",\"verified\":true,\"muss_passwort_aendern\":false}" > /dev/null
 token users test-cockpit@example.invalid "$EP" > "$S/ed-token"
-H=$(node --input-type=module -e "import { hashLagerpasswort } from './src/lib/family-access.ts'; console.log(await hashLagerpasswort(process.argv[1]))" "$(cat $S/lager-pw)" 2>/dev/null)
+H=$(node --input-type=module -e "import { hashLagerpasswort } from './src/features/auth/family-access.ts'; console.log(await hashLagerpasswort(process.argv[1]))" "$(cat $S/lager-pw)" 2>/dev/null)
 LID=$(sqlite3 "$S/pb_data/data.db" "select id from lagerpasswort limit 1")
 curl -sf -X PATCH "$P/api/collections/lagerpasswort/records/$LID" -H "Authorization: $T" -H 'content-type: application/json' \
   -d "{\"password_hash\":\"$H\",\"passwort\":\"$(cat $S/lager-pw)\"}" > /dev/null

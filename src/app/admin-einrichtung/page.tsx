@@ -1,13 +1,8 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { sitzungskonto } from "@/lib/admin-auth";
-import { pbRequest } from "@/lib/pb";
-import { AdminPasswortFormular } from "@/components/admin/account-settings";
+import { pruefeEinrichtung } from "@/features/auth/admin-auth";
+import { AdminPasswortFormular } from "@/features/auth/account-settings";
 
 export default async function AdminEinrichtungPage() {
-  const konto = await sitzungskonto(pbRequest((await cookies()).toString()));
-  if (konto?.rolle !== "editor") redirect("/login");
-  if (!konto.muss_passwort_aendern) redirect("/admin");
+  await pruefeEinrichtung();
   return (
     <div className="mx-auto w-full max-w-md px-4 py-12 sm:px-6 sm:py-16">
       <div className="rounded-[1.75rem] border border-ink/10 bg-white p-6 sm:p-8">

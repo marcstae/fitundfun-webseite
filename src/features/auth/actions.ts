@@ -1,8 +1,9 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { loginHeader, pbRequest } from "@/lib/pb";
-import { sitzungskonto } from "@/lib/admin-auth";
+import { loginHeader } from "@/lib/ip";
+import { pbRequest } from "@/lib/pb";
+import { sitzungskonto } from "./admin-auth";
 
 async function sitzungSetzen(token: string) {
   const h = await headers();

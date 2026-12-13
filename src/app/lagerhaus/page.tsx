@@ -1,11 +1,10 @@
 import { ArrowUpRight, Globe, MapPin } from "lucide-react";
-import { INHALT_ICONS } from "@/components/inhalt-icons";
-import { getEinstellungen, getSeite } from "@/lib/data";
-import { type Eintrag, LAGERHAUS_EINLEITUNG, LAGERHAUS_TITEL, lagerhausInhalt, mapsUrl } from "@/lib/inhaltsseiten";
+import { INHALT_ICONS } from "@/features/inhalte/inhalt-icons";
+import { getEinstellungen, getSeite } from "@/features/inhalte/oeffentlich";
+import { type Eintrag, LAGERHAUS_EINLEITUNG, LAGERHAUS_TITEL, lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
 import { publicFileUrl } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
 
-export const revalidate = 300;
 export const metadata = {
   title: "Lagerhaus",
   description: "Unser Lagerhaus in Brigels: Bettzeug, Verpflegung, Anreise und praktische Infos für unser Familienlager.",

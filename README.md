@@ -88,8 +88,8 @@ Für Browserläufe brauchst du Chrome, Bash, Python ab 3.12, SQLite CLI, curl, O
 <details>
 <summary><strong>Architektur und Datenschutz</strong></summary>
 
-- **Website und Cockpit** teilen sich die [Next.js-Routen](src/app) und [Komponenten](src/components). Die [Fachlogik](src/features) ist nach Aufgaben gegliedert. [PocketBase](pb/pb_hooks/cockpit.pb.js) bündelt zusammengehörige Schreibvorgänge in Transaktionen.
-- **Zugriff** erfolgt für die Lagerleitung über ein [HttpOnly-Sitzungscookie](src/lib/admin-auth.ts). Für Familien prüft der Server das [Lagerpasswort](src/lib/family-access.ts) gegen einen scrypt-Hash. Bei jedem [Download](src/app/api/download) entscheidet der aktuelle Schutzstatus, auch bei alten Links über `dokumente_intern`.
+- **Aufbau** der Website und des Cockpits nach [Fachbereichen](src/features). Dort liegen Abfragen, Aktionen, Oberfläche und Tests beieinander. Die [Next.js-Routen](src/app) setzen die Seiten zusammen. [Gemeinsame Komponenten](src/components) und [Hilfsfunktionen](src/lib) bleiben unabhängig. [PocketBase](pb/pb_hooks/cockpit.pb.js) bündelt zusammengehörige Schreibvorgänge in Transaktionen.
+- **Zugriff** erfolgt für die Lagerleitung über ein [HttpOnly-Sitzungscookie](src/features/auth/admin-auth.ts). Für Familien prüft der Server das [Lagerpasswort](src/features/auth/family-access.ts) gegen einen scrypt-Hash. Bei jedem [Download](src/app/api/download) entscheidet der aktuelle Schutzstatus, auch bei alten Links über `dokumente_intern`.
 - **Statistik** erfasst [Aufrufe und Downloads](src/features/statistik) ohne eigene Cookies. Sie speichert unter anderem IP-Adresse, Besucher-Hash, Browserkennung, Ort und Netz. Beim Saisonwechsel am 1. Oktober löscht PocketBase das alte Saison-Salz und die bisherigen IP-Adressen. Die weitere Aufbewahrung steuert die Lagerleitung im Cockpit.
 
 </details>

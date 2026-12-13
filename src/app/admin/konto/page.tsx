@@ -1,10 +1,8 @@
-import { AccountSettings } from "@/components/admin/account-settings";
-
-import { editorPB } from "@/lib/admin-auth";
+import { AccountSettings } from "@/features/auth/account-settings";
+import { lagerpasswortStatus } from "@/features/auth/admin-auth";
 
 export default async function AdminKontoPage() {
-  const pb = await editorPB();
-  const initial = await pb.send<{ gesetzt: boolean; passwort: string }>("/api/cockpit/lagerpasswort", { cache: "no-store" });
+  const initial = await lagerpasswortStatus();
   return (
     <div>
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Sicherheit</p>

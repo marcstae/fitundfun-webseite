@@ -2,12 +2,12 @@ import { ALTE_ADRESSE, herkunft } from "./herkunft.ts";
 import { zuerichTag, saisonJahr } from "./zeitraum.ts";
 
 import { createHash } from "node:crypto";
-import { clientIp } from "../../lib/family-access.ts";
+import { clientIp } from "../../lib/ip.ts";
 import { PB_INTERNAL_URL, pbRequest } from "../../lib/pb.ts";
 
 /**
  * Eigene Besucherstatistik ohne Cookies (Cockpit «Statistik», PocketBase-Hooks in statistik.pb.js).
- * Seitenaufrufe kommen per Beacon (components/statistik-beacon), Downloads und Freischaltungen
+ * Seitenaufrufe kommen per Beacon (statistik-beacon.tsx), Downloads und Freischaltungen
  * zählt der Server selbst: Wer einen PDF-Link aus einer Mail öffnet, lädt nie eine Seite.
  * Je Ereignis: Besucher-Hash mit Salz je Saison (siehe besucherHash), seit E-17 auch IP, Browserkennung,
  * Ort und Netz (anschluss), damit sich im Cockpit nachvollziehen lässt, wer was geöffnet hat.
@@ -98,7 +98,7 @@ function utf8(wert: string): string {
  * headers») und Netz (x-client-asn, Transform Rule in Cloudflare, siehe docs/betrieb.md). Ohne Header leer.
  */
 export function anschluss(headers: Pick<Headers, "get">): { ip: string; ort: string; asn: string } {
-  const ip = clientIp(headers as Headers);
+  const ip = clientIp(headers);
   const asn = headers.get("x-client-asn")?.trim() ?? "";
   return {
     ip: /^[0-9a-fA-F:.]{3,45}$/.test(ip) ? ip : "",
@@ -141,7 +141,7 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
     ...standort(headers),
     ...anschluss(headers),
     ua: ua.slice(0, 400),
-    besucher: besucherHash(salz, clientIp(headers as Headers), ua),
+    besucher: besucherHash(salz, clientIp(headers), ua),
   };
   try {
     const antwort = await fetch(`${PB_INTERNAL_URL}/api/statistik`, {

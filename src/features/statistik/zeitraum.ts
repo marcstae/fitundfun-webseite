@@ -36,7 +36,7 @@ export type Zeitraum = { key: string; von: string; bis: string };
 /**
  * Gewählter Zeitraum aus ?zeitraum=: 7, 30, 12m, alle oder saison-2025 (saison = die laufende).
  * Saisons enden am 30. September, die laufende heute. Unbekanntes: 30 Tage. «Alle» fragt ab 2000 ab;
- * die Seite setzt den Beginn danach auf den ältesten Eintrag (erst mit der Antwort bekannt).
+ * die Abfrage setzt den Beginn danach auf den ältesten Eintrag (erst mit der Antwort bekannt).
  */
 export function zeitraum(param: string | undefined, heute = zuerichTag()): Zeitraum {
   if (param === "alle") return { key: "alle", von: "2000-01-01", bis: heute };
@@ -64,6 +64,14 @@ export function saisons(aeltesterTag: string, heute = zuerichTag()): number[] {
 export function aeltesteSaison(wert: string | undefined, heute = zuerichTag()): number | null {
   if (wert === "unbegrenzt") return null;
   return saisonJahr(heute) - (Number(wert) || 2);
+}
+
+/** Nur warnen, wenn bei dieser Wahl bereits erfasste Tage wegfallen. */
+export function aufbewahrungsWarnung(wert: string, aeltester: string, heute: string): string {
+  const bleibt = aeltesteSaison(wert, heute);
+  return aeltester && bleibt !== null && saisonJahr(aeltester) < bleibt
+    ? `Saisons vor ${saisonName(bleibt)} werden heute Nacht endgültig gelöscht.`
+    : "";
 }
 
 /**

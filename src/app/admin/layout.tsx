@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { AdminShell } from "@/components/admin/admin-shell";
-import { requireEditor } from "@/lib/admin-auth";
+import { AdminShell } from "./admin-shell";
+import { requireEditor } from "@/features/auth/admin-auth";
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s · Admin" },

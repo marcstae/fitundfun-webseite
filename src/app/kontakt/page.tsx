@@ -1,10 +1,9 @@
 import { cookies } from "next/headers";
 import { Lock, Mail, Phone } from "lucide-react";
-import { FamilyUnlock } from "@/components/family-unlock";
-import { getKontaktgruppen, getKontakte, getSeite } from "@/lib/data";
-import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/lib/family-access";
-import { unlockFamilyAccess } from "@/lib/familien-freischalten";
-import { KONTAKT_TITEL, notfallKontakt, sichtbarerKontakt } from "@/lib/inhaltsseiten";
+import { FamilyUnlock } from "@/features/auth/family-unlock";
+import { getKontaktgruppen, getKontakte, getSeite } from "@/features/inhalte/oeffentlich";
+import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/features/auth/family-access";
+import { KONTAKT_TITEL, notfallKontakt, sichtbarerKontakt } from "@/features/inhalte/inhaltsseiten";
 import { telefonAnzeige, telefonLink } from "@/lib/telefon";
 
 export const metadata = { title: "Kontakt" };
@@ -45,7 +44,6 @@ export default async function KontaktPage() {
             Einige Telefonnummern und E-Mail-Adressen sind nur mit dem Lagerpasswort sichtbar.
           </p>
           <FamilyUnlock
-            action={unlockFamilyAccess}
             href={null}
             locked
             nurFreischalten

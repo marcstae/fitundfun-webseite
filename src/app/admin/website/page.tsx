@@ -1,5 +1,5 @@
-import { AkzentfarbeSettings } from "@/components/admin/akzentfarbe-settings";
-import { HeroSettings } from "@/components/admin/hero-settings";
+import { AkzentfarbeSettings } from "@/features/inhalte/akzentfarbe-settings";
+import { HeroSettings } from "@/features/inhalte/hero-settings";
 import { einstellungenBearbeiten } from "@/features/inhalte/queries";
 
 export default async function AdminWebsitePage() {

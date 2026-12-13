@@ -35,8 +35,8 @@ const zeile = (b, typ, t, x = {}) => {
 const h = (n) => n.toString(16).padStart(16, "0");
 
 sql("delete from statistik; delete from statistik_gesehen");
-// Zwei Stunden vor jetzt, damit alles am selben Schweizer Tag liegt (ausser kurz nach Mitternacht).
-const t0 = Math.max(Date.now() - 2 * 3600e3, Date.parse(`${tag(Date.now())}T00:30:00+01:00`));
+// Auch kurz nach Mitternacht und bei der Zeitumstellung liegen die 2100 Aufrufe zwei Stunden davor noch am selben Schweizer Tag.
+const t0 = Date.parse(`${tag(Date.now())}T12:00:00Z`);
 const z = [];
 const intern = (d) => ({ sammlung: "dokumente_intern", dokument: d });
 // Safari: 3 Dokumente, jedes doppelt abgerufen (0,4 s), dazu zwei erneut geöffnet, alles in 40 s.

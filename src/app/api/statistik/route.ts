@@ -3,7 +3,7 @@ import { erfassen } from "@/features/statistik/erfassung";
 
 const leer = (status = 204) => new Response(null, { status });
 
-/** Seitenaufrufe vom Beacon (components/statistik-beacon). Antwortet immer sofort, gezählt wird danach. */
+/** Seitenaufrufe vom Beacon (features/statistik/statistik-beacon). Antwortet immer sofort, gezählt wird danach. */
 export async function POST(req: NextRequest) {
   if (Number(req.headers.get("content-length") || 0) > 2048) return leer(413);
   let daten: unknown;

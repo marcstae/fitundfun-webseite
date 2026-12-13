@@ -1,5 +1,5 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Eigene Besucherstatistik fürs Cockpit (/admin/statistik). Die Website (src/lib/statistik.ts)
+// Eigene Besucherstatistik fürs Cockpit (/admin/statistik). Die Website (src/features/statistik/erfassung.ts)
 // filtert Bots und Cockpit-Besuche, bildet den Besucher-Hash und schickt die Ereignisse hierher.
 
 routerAdd("POST", "/api/statistik", (e) => {

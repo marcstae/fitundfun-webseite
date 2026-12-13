@@ -1,9 +1,9 @@
 import { AkzentfarbeSettings } from "@/components/admin/akzentfarbe-settings";
 import { HeroSettings } from "@/components/admin/hero-settings";
-import { getEinstellungen } from "@/lib/data";
+import { einstellungenBearbeiten } from "@/features/inhalte/queries";
 
 export default async function AdminWebsitePage() {
-  const settings = await getEinstellungen();
+  const settings = await einstellungenBearbeiten();
 
   return (
     <div>

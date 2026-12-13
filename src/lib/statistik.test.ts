@@ -1,58 +1,45 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { langzeit, letzte48, tagesnamen, anteile, heatmap, saisonKurven, verlauf } from "../features/statistik/auswertung.ts";
+import { besucheGruppieren, ereignisZeilen, haushalte } from "../features/statistik/besucher.ts";
+import { anschluss, besucherHash, geraet, istBot, standort, system, zaehltDownload } from "../features/statistik/erfassung.ts";
+import {
+  geraetText,
+  geraetName,
+  herkunftOrt,
+  personTitel,
+  jahreText,
+  ortText,
+  passwortText,
+  zeitspanne,
+  regionName,
+  seitenName,
+} from "../features/statistik/formatierung.ts";
+import { browser, DIREKT, herkunft, herkunftIcon } from "../features/statistik/herkunft.ts";
 import {
   anbieter,
-  anschluss,
-  browser,
-  besucheGruppieren,
-  ereignisZeilen,
-  haushalte,
   hinweise,
   hinweisListe,
   hinweisStand,
   ratenHinweise,
   wochenHinweise,
-  geraetText,
   gruende,
   dafuer,
   einschaetzung,
-  geraetName,
-  herkunftOrt,
-  personTitel,
   wochenText,
-  jahreText,
-  ortText,
-  passwortText,
-  zeitspanne,
-  besucherHash,
-  DIREKT,
-  geraet,
-  herkunft,
-  herkunftIcon,
-  istBot,
-  regionName,
+} from "../features/statistik/hinweise.ts";
+import {
   aeltesteSaison,
-  langzeit,
-  letzte48,
-  tagesnamen,
   montag,
-  anteile,
-  heatmap,
-  saisonKurven,
   vergleichsZeitraum,
   vergleichbarkeit,
   veraenderung,
   saisonJahr,
   saisonName,
   saisons,
-  seitenName,
-  standort,
-  system,
-  verlauf,
   zeitraum,
-  zaehltDownload,
   zuerichTag,
-} from "./statistik.ts";
+} from "../features/statistik/zeitraum.ts";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
@@ -469,7 +456,9 @@ test("Befunde 1, 6, 7, 11, 13, 14: Texte ohne Reihenfolge, Ausland allein, Wiede
   const ferien = person({ land: "IT", region: "IT-25", asn: "3269", freischaltungen: 1, dokumente: 1, jahre: "2026" });
   assert.equal(hinweisListe([ferien], [], [], "2026-12-10").offen.length, 0);
   const mitJahren = { ...ferien, jahre: "2024,2025,2026" };
-  assert.deepEqual((hinweisListe([mitJahren], [], [], "2026-12-10").offen[0] as { gruende: string[] }).gruende, ["Dokumente aus 3 Lagerjahren", "aus Italien"]);
+  const hinweis = hinweisListe([mitJahren], [], [], "2026-12-10").offen[0];
+  assert.ok(hinweis.art === "person");
+  assert.deepEqual(hinweis.gruende.map((g) => g.kurz), ["Dokumente aus 3 Lagerjahren", "aus Italien"]);
   // 7: Gesehen bleibt gesehen, bis ein Grund dazukommt oder grösser wird.
   const vorher = person({ jahre: "2015,2016,2017", dokumente: 3, freischaltungen: 1 });
   const gesehen = [{ id: "g", schluessel: "person-a", stand: hinweisStand(vorher), updated: "", wer: "" }];

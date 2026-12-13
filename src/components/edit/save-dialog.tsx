@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Save } from "lucide-react";
-import { ClientResponseError } from "pocketbase";
+import { ArrowDown, ArrowUp, Save } from "lucide-react";
+import { cockpit, CockpitFehler } from "@/lib/cockpit";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ICON_BUTTON } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -14,23 +14,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formularOffen, VERWERFEN } from "@/lib/leave-guard";
-import { revalidieren } from "@/lib/revalidate";
 import { getauscht } from "@/lib/utils";
 
 /** Verständlicher Grund aus einer PocketBase-Validierung, sonst null. */
 function fieldProblem(error: unknown): string | null {
-  if (!(error instanceof ClientResponseError)) return null;
+  if (!(error instanceof CockpitFehler)) return null;
   const fields = Object.values((error.response?.data || {}) as Record<string, { code?: string }>);
   const codes = fields.map((field) => field?.code || "");
   if (codes.some((code) => code.includes("file_size"))) return "Datei zu gross – bitte eine kleinere Datei wählen.";
   if (codes.some((code) => code.includes("mime_type"))) return "Dieses Dateiformat ist hier nicht erlaubt.";
-  if (codes.some((code) => code === "validation_not_unique")) return "Dieser Eintrag existiert bereits (z. B. das gleiche Lagerjahr).";
+  if (codes.includes("validation_not_unique")) return "Dieser Eintrag existiert bereits (z. B. das gleiche Lagerjahr).";
   if (error.status === 401 || error.status === 403) return "Die Anmeldung ist abgelaufen – bitte neu anmelden.";
   return null;
 }
-
-/** Fehler mit einer Meldung für die Lagerleitung; hat Vorrang vor der allgemeinen Fehlermeldung. */
-export class Hinweis extends Error {}
 
 /** Gemeinsames Speichern-Gerüst: saving-State + Fehler-Toast. */
 export function useSaveAction() {
@@ -44,8 +40,7 @@ export function useSaveAction() {
         toast.success("Gespeichert ✓");
         return true;
       } catch (e) {
-        // Konkreter Grund (z. B. Anmeldung abgelaufen) zuerst, auch wenn er in einem Hinweis steckt.
-        toast.error(fieldProblem(e instanceof Hinweis ? e.cause : e) || (e instanceof Hinweis ? e.message : errorMessage));
+        toast.error(fieldProblem(e) || errorMessage);
         console.error(e);
         return false;
       } finally {
@@ -175,6 +170,24 @@ export function SaveDialog({
   );
 }
 
+export function SortierPfeile({ name, index, anzahl, move }: {
+  name: string;
+  index: number;
+  anzahl: number;
+  move: (index: number, delta: -1 | 1) => void;
+}) {
+  return (
+    <>
+      <button type="button" onClick={() => move(index, -1)} disabled={index === 0} className={ICON_BUTTON} aria-label={`${name} nach oben verschieben`}>
+        <ArrowUp className="size-4" />
+      </button>
+      <button type="button" onClick={() => move(index, 1)} disabled={index === anzahl - 1} className={ICON_BUTTON} aria-label={`${name} nach unten verschieben`}>
+        <ArrowDown className="size-4" />
+      </button>
+    </>
+  );
+}
+
 /**
  * Nach oben/unten in einer sofort gespeicherten Liste: gleich anzeigen, alle Positionen neu
  * durchnummeriert speichern, bei einem Fehler die alte Reihenfolge zurück.
@@ -184,15 +197,14 @@ export async function reihenfolgeAendern<T extends { id: string; sort: number }>
   setItems: (items: T[]) => void,
   index: number,
   delta: -1 | 1,
-  speichern: (item: T) => Promise<unknown>
+  sammlung: "dokumente" | "kontakte" | "kontaktgruppen" | "links"
 ) {
   const getauschteListe = getauscht(items, index, delta);
   if (getauschteListe === items) return;
   const next = getauschteListe.map((item, sort) => ({ ...item, sort: sort + 1 }));
   setItems(next);
   try {
-    await Promise.all(next.map(speichern));
-    await revalidieren();
+    await cockpit("sortieren", "POST", { sammlung, ids: next.map((item) => item.id) });
     toast.success("Reihenfolge gespeichert");
   } catch {
     setItems(items);

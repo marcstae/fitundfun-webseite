@@ -25,16 +25,11 @@ import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/lib/family-access";
 // Passwortabfrage erst beim ersten geschützten Download (oder Fotoalbum); danach bleibt der
 // Zugang per Cookie auf dem Gerät gespeichert.
 import { unlockFamilyAccess } from "@/lib/familien-freischalten";
-import { publicFileUrl } from "@/lib/pb";
 import { lagerhausInhalt, mapsUrl } from "@/lib/inhaltsseiten";
-import {
-  documentHref,
-  formatDateRangeWithDays,
-  isValidHttpUrl,
-  tageBis,
-  youtubeId,
-  frischeSchneehoehe,
-} from "@/lib/utils";
+import { documentHref } from "@/features/dokumente/links";
+import { frischeSchneehoehe } from "@/features/lager/schnee";
+import { formatDateRangeWithDays, tageBis } from "@/lib/datum";
+import { publicFileUrl, isValidHttpUrl, youtubeId } from "@/lib/url";
 import { richTextToPlainText, sanitizeRichText } from "@/lib/sanitize";
 import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
 import { YoutubeClickToPlay } from "@/components/youtube-click-to-play";
@@ -43,7 +38,7 @@ import { FamilyUnlock, type UnlockAction } from "@/components/family-unlock";
 export const dynamic = "force-dynamic";
 
 // Links auf geschützte Dokumente (aus Mails), die nach dem Freischalten geöffnet werden.
-const WEITER = /^\/api\/download\/dokumente_intern\/[a-z0-9]+\/[^/?#]+$/;
+const WEITER = /^\/api\/download\/dokumente(?:_intern)?\/[a-z0-9]+\/[^/?#]+$/;
 
 export async function generateMetadata({
   params,

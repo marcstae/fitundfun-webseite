@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type PocketBase from "pocketbase";
 import { ChevronRight, Info } from "lucide-react";
-import { gruende, hinweisListe, personTitel, ratenText, wochenText, type Hinweis, type PasswortTag, type Person, type Woche } from "@/lib/statistik";
+import { personTitel } from "@/features/statistik/formatierung";
+import { ratenText, wochenText, type Hinweis } from "@/features/statistik/hinweise";
 import { cn } from "@/lib/utils";
 
 /** Kopf der Statistik: Titel und die Unterseiten «Übersicht», «Besucher» und «Hinweise» (mit der Zahl der offenen). */
@@ -40,13 +40,16 @@ export function StatistikKopf({ aktiv, offen }: { aktiv: "uebersicht" | "besuche
   );
 }
 
-/** Kurz, was ein Hinweis meldet (Zeile oben in der Übersicht). */
-export const hinweisKurz = (h: Hinweis) =>
-  h.art === "person" ? `${gruende(h.person)[0]?.titel ?? h.gruende[0]} (${personTitel(h.person)})` : h.art === "woche" ? wochenText(h.woche, h.ueblich).titel : ratenText(h.tag).titel;
+export function hinweisTitel(h: Hinweis) {
+  if (h.art === "person") return h.gruende[0].titel;
+  if (h.art === "woche") return wochenText(h.woche, h.ueblich).titel;
+  return ratenText(h.tag).titel;
+}
 
 /** Eine Zeile oben in der Übersicht, nur wenn es neue Hinweise gibt; führt zur Unterseite. */
 export function HinweisZeile({ offen }: { offen: Hinweis[] }) {
-  if (!offen.length) return null;
+  const erster = offen[0];
+  if (!erster) return null;
   return (
     <Link
       href="/admin/statistik/hinweise"
@@ -57,38 +60,11 @@ export function HinweisZeile({ offen }: { offen: Hinweis[] }) {
         <strong className="text-ink">{offen.length === 1 ? "1 neuer Hinweis" : `${offen.length} neue Hinweise`}</strong>
         <span className="text-muted">
           {" · "}
-          {hinweisKurz(offen[0])}
+          {hinweisTitel(erster)}{erster.art === "person" ? ` (${personTitel(erster.person)})` : ""}
           {offen.length > 1 ? " und weitere" : ""}
         </span>
       </span>
       <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
     </Link>
   );
-}
-
-type GesehenRecord = { id: string; schluessel: string; stand: string; updated: string; expand?: { von?: { name?: string; email?: string } } };
-/** gekuerzt, dokumentGekuerzt: Die Liste hat die Obergrenze des Hooks erreicht (MAX_PERSONEN in statistik.js). */
-export type HinweisDaten = {
-  personen: Person[];
-  gekuerzt: boolean;
-  wochen: Woche[];
-  dokument: Person[] | null;
-  dokumentGekuerzt: boolean;
-  passwortTage: PasswortTag[];
-  tage30: { tag: string; besucher: number; alt: number }[];
-};
-
-/** Hinweise aus PocketBase (statistik.js, hinweisDaten) und was davon schon gesehen ist; null, wenn nicht lesbar. */
-export async function ladeHinweise(pb: PocketBase, dokument = "") {
-  const [daten, gesehen] = await Promise.all([
-    pb.send<HinweisDaten>("/api/statistik/hinweise", { query: dokument ? { dokument } : {} }).catch((e) => {
-      console.error("fitundfun: Hinweise nicht lesbar", e);
-      return null;
-    }),
-    pb.collection("statistik_gesehen").getFullList<GesehenRecord>({ expand: "von" }).catch(() => [] as GesehenRecord[]),
-  ]);
-  if (!daten) return null;
-  const wer = (g: GesehenRecord) => g.expand?.von?.name || g.expand?.von?.email || "";
-  const liste = gesehen.map((g) => ({ id: g.id, schluessel: g.schluessel, stand: g.stand, updated: g.updated, wer: wer(g) }));
-  return { ...daten, ...hinweisListe(daten.personen, daten.wochen, liste, undefined, daten.passwortTage) };
 }

@@ -28,7 +28,6 @@ export interface DokumentRecord {
   lager: string;
   sensibel: boolean;
   sort: number;
-  collection: "dokumente" | "dokumente_intern";
   created: string;
   updated: string;
 }
@@ -104,8 +103,6 @@ export interface EinstellungenRecord {
 export interface LagerpasswortRecord {
   id: string;
   password_hash: string;
-  /** Lesbar für eingeloggte Admins; leer, wenn vor Migration 24 gesetzt. */
-  passwort?: string;
   cookie_version: number;
   created: string;
   updated: string;

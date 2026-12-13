@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { KontaktEditor, LagerhausEditor } from "@/components/admin/inhaltsseiten-editor";
 import { EditableLinks } from "@/components/edit/editable-links";
 import { GruppenManager, KontakteManager } from "@/components/edit/kontakte-manager";
-import { getKontaktgruppen, getKontakte, getSeite } from "@/lib/data";
+import { kontakteBearbeiten, inhaltsseite, linksBearbeiten } from "@/features/inhalte/queries";
 import { INHALTSSEITEN_BEREICHE } from "@/lib/inhaltsseiten";
 
 type Props = { params: Promise<{ bereich: string }> };
@@ -40,10 +40,10 @@ export default async function AdminInhaltsseitenPage(props: Props) {
         {bereich.key === "kontakt" ? (
           <KontaktBereich />
         ) : bereich.key === "lagerhaus" ? (
-          <LagerhausEditor seite={await getSeite("lagerhaus")} />
+          <LagerhausEditor seite={await inhaltsseite("lagerhaus")} />
         ) : (
           <Kasten titel="Links" text="Änderungen hier werden sofort gespeichert.">
-            <EditableLinks />
+            <EditableLinks existing={await linksBearbeiten()} />
           </Kasten>
         )}
       </div>
@@ -52,7 +52,7 @@ export default async function AdminInhaltsseitenPage(props: Props) {
 }
 
 async function KontaktBereich() {
-  const [seite, kontakte, gruppen] = await Promise.all([getSeite("kontakt"), getKontakte(), getKontaktgruppen()]);
+  const [seite, kontakte, gruppen] = await kontakteBearbeiten();
   return (
     <div className="space-y-5">
       <KontaktEditor seite={seite} />

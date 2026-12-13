@@ -1,8 +1,11 @@
+import { sichtbarerKontakt } from "./inhaltsseiten";
 import type PocketBase from "pocketbase";
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { mitFamilienkonto } from "./family-access";
-import { letzteSchneemessung, pickNeustesFotoalbum } from "./utils";
-import { pbRequest, pbServer } from "./pb";
+import { pickNeustesFotoalbum } from "../features/lager/auswahl.ts";
+import { letzteSchneemessung } from "../features/lager/schnee.ts";
+import { pbRequest } from "./pb";
 import type {
   DokumentRecord,
   FotoalbumRecord,
@@ -14,43 +17,24 @@ import type {
   SeiteRecord,
 } from "./pb-types";
 
-const REVALIDATE = 300; // 5 Minuten
-
 export async function getAktuellesLager(): Promise<LagerRecord | null> {
   const all = await getLager();
   return all.find((lager) => lager.status === "veroeffentlicht") ?? null;
 }
 
-async function listAll<T>(collection: string, sort = ""): Promise<T[]> {
-  const pb = pbServer();
-  const perPage = 500;
-  let page = 1;
-  const out: T[] = [];
-  for (;;) {
-    let res;
-    try {
-      res = await pb.collection(collection).getList<T>(page, perPage, {
-        sort,
-      });
-    } catch (e) {
-      console.error(`fitundfun: PB-Abfrage ${collection} fehlgeschlagen`, e);
-      // Nur beim Build leer liefern (PB läuft dann nicht). Zur Laufzeit werfen, damit
-      // unstable_cache den letzten guten Stand behält statt «leer» für 5 Minuten zu cachen.
-      if (process.env.NEXT_PHASE === "phase-production-build") return out;
-      throw e;
-    }
-    out.push(...res.items);
-    if (res.items.length < perPage || page >= 1000) break;
-    page++;
+// Öffentliche Seiten nutzen ISR. Innerhalb eines Renderdurchlaufs teilen Layout und Seite
+// die Abfragen. Kein zweiter persistenter Cache mit eigenen Ablaufzeiten und alten Datensatz-IDs.
+async function listAll<T>(collection: string, sort = "") {
+  try {
+    return await pbRequest().collection(collection).getFullList<T>({ sort });
+  } catch (error) {
+    // Der Docker-Build läuft ohne PocketBase. Laufzeitfehler dürfen keine leere Seite festschreiben.
+    if (process.env.NEXT_PHASE === "phase-production-build") return [];
+    throw error;
   }
-  return out;
 }
 
-export const getLager = unstable_cache(
-  async () => listAll<LagerRecord>("lager", "-jahr"),
-  ["lager"],
-  { revalidate: REVALIDATE }
-);
+export const getLager = cache(() => listAll<LagerRecord>("lager", "-jahr"));
 
 export async function getNeustesFotoalbum(
   authCookie = "",
@@ -92,51 +76,24 @@ export async function getNeustesFotoalbum(
   }
 }
 
-export const getLinks = unstable_cache(
-  async () => listAll<LinkRecord>("links", "sort"),
-  ["links"],
-  { revalidate: REVALIDATE }
-);
+export const getLinks = cache(() => listAll<LinkRecord>("links", "sort"));
 
-export const getKontaktgruppen = unstable_cache(
-  async () =>
-    mitFamilienkonto((pb) => pb.collection("kontaktgruppen").getFullList<KontaktgruppeRecord>({ sort: "sort,name" })),
-  ["kontaktgruppen"],
-  { revalidate: REVALIDATE }
-);
+export function getKontaktgruppen() {
+  return mitFamilienkonto((pb) => pb.collection("kontaktgruppen").getFullList<KontaktgruppeRecord>({ sort: "sort,name" }));
+}
 
-// Kontakte sind nicht öffentlich lesbar (geschützte E-Mail/Telefon, Migration 26): lesen über das
-// Familienkonto des Servers; was Besucher sehen, entscheidet lib/inhaltsseiten sichtbarerKontakt.
-export const getKontakte = unstable_cache(
-  async () => mitFamilienkonto((pb) => pb.collection("kontakte").getFullList<KontaktRecord>({ sort: "sort" })),
-  ["kontakte"],
-  { revalidate: REVALIDATE }
-);
+// Schutzkennzeichen können jederzeit wechseln. Nur die für diesen Aufruf sichtbaren Felder herausgeben.
+export async function getKontakte(zugang: boolean) {
+  const kontakte = await mitFamilienkonto((pb) => pb.collection("kontakte").getFullList<KontaktRecord>({ sort: "sort" }));
+  return kontakte.map((k) => sichtbarerKontakt(k, zugang));
+}
 
-export const getSeiten = unstable_cache(
-  async () => listAll<SeiteRecord>("seiten", "slug"),
-  ["seiten"],
-  { revalidate: REVALIDATE }
-);
+const getSeiten = cache(() => listAll<SeiteRecord>("seiten", "slug"));
 
-export const getEinstellungen = unstable_cache(
-  async (): Promise<EinstellungenRecord | null> => {
-    const pb = pbServer();
-    try {
-      const res = await pb
-        .collection("einstellungen")
-        .getList<EinstellungenRecord>(1, 1);
-      return res.items[0] ?? null;
-    } catch (e) {
-      console.error("fitundfun: einstellungen-Abfrage fehlgeschlagen", e);
-      if (process.env.NEXT_PHASE === "phase-production-build") return null;
-      throw e;
-    }
-  },
-  ["einstellungen"],
-  { revalidate: REVALIDATE }
-);
-
+export const getEinstellungen = cache(async () => {
+  const [einstellungen] = await listAll<EinstellungenRecord>("einstellungen");
+  return einstellungen ?? null;
+});
 
 export async function getLagerByJahr(
   jahr: number,
@@ -159,112 +116,34 @@ export async function getLagerByJahr(
   return all.find((l) => l.jahr === jahr) ?? null;
 }
 
-interface ProtectedContent {
-  documents: DokumentRecord[];
-  fotoalbum: FotoalbumRecord | null;
-}
-
-interface LagerInhaltResult {
-  items: DokumentRecord[];
-  hasProtected: boolean;
-  fotoalbum: FotoalbumRecord | null;
-  hasProtectedPhoto: boolean;
-  accessGranted: boolean;
-}
-
-async function loadProtectedContent(
-  pb: PocketBase,
-  recordId: string
-): Promise<ProtectedContent> {
-  const [documents, albums] = await Promise.all([
-    pb.collection("dokumente_intern").getList<DokumentRecord>(1, 500, {
-      filter: `lager = "${recordId}"`,
-      sort: "sort,name",
-    }),
-    pb.collection("fotoalben").getList<FotoalbumRecord>(1, 1, {
-      filter: `lager = "${recordId}"`,
-    }),
-  ]);
-  return {
-    documents: documents.items,
-    fotoalbum: albums.items[0] ?? null,
+export async function getDokumenteForLager(lagerId: string, authCookie = "", familyAccess = false) {
+  const laden = async (pb: PocketBase, accessGranted: boolean) => {
+    const filter = pb.filter("lager = {:id}", { id: lagerId });
+    const [items, albums] = await Promise.all([
+      pb.collection("dokumente").getFullList<DokumentRecord>({ filter, sort: "sort,name" }),
+      pb.collection("fotoalben").getList<FotoalbumRecord>(1, 1, { filter, fields: accessGranted ? "id,url,lager" : "id" }),
+    ]);
+    return {
+      items: items.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)),
+      fotoalbum: accessGranted ? albums.items[0] ?? null : null,
+      hasProtectedPhoto: !!albums.items[0],
+      accessGranted,
+    };
   };
-}
-
-export async function getDokumenteForLager(
-  lagerId: string,
-  authCookie = "",
-  familyAccess = false
-): Promise<LagerInhaltResult> {
-  const out: DokumentRecord[] = [];
-  // Mit Editor-Sitzung lesen, damit die Entwurfsvorschau auch öffentliche Dokumente zeigt.
   const session = authCookie ? pbRequest(authCookie) : null;
-  try {
-    const liste = (pb: PocketBase) =>
-      pb.collection("dokumente").getList<DokumentRecord>(1, 500, {
-        filter: `lager = "${lagerId}"`,
-        sort: "sort,name",
-      });
-    // Seit PocketBase 0.42 wird ein ungültig gewordenes Admin-Token (z. B. Passwort anderswo
-    // geändert) mit 401 abgewiesen statt als Gast behandelt: dann öffentlich lesen.
-    const pub = session?.authStore.isValid
-      ? await liste(session).catch(() => liste(pbServer()))
-      : await liste(pbServer());
-    out.push(
-      ...pub.items.map((document) => ({
-        ...document,
-        sensibel: false,
-        collection: "dokumente" as const,
-      }))
-    );
-  } catch (e) {
-    console.error("fitundfun: öffentliche Dokumente nicht ladbar", e);
-  }
-
-  let protectedContent: ProtectedContent = {
-    documents: [],
-    fotoalbum: null,
-  };
-  let protectedLoaded = false;
-  let revealProtected = false;
-
   if (session?.authStore.isValid) {
     try {
-      protectedContent = await loadProtectedContent(session, lagerId);
-      protectedLoaded = true;
-      revealProtected = true;
+      return await laden(session, true);
     } catch (e) {
-      console.error("fitundfun: geschützte Inhalte mit Admin-Cookie fehlgeschlagen", e);
+      if ((e as { status?: number })?.status !== 401) console.error("Lager-Vorschau nicht verfügbar", e);
     }
   }
-
-  if (!protectedLoaded) {
-    try {
-      protectedContent = await mitFamilienkonto((pb) => loadProtectedContent(pb, lagerId));
-      protectedLoaded = true;
-      revealProtected = familyAccess;
-    } catch (e) {
-      console.error("fitundfun: Anmeldung des internen Familienkontos fehlgeschlagen — FAMILY_ACCESS_SECRET prüfen", e);
-    }
+  try {
+    return await mitFamilienkonto((pb) => laden(pb, familyAccess));
+  } catch (e) {
+    console.error("Familienkonto nicht erreichbar, nur öffentliche Dokumente anzeigen", e);
+    return laden(pbRequest(), false);
   }
-
-  // Namen geschützter Dokumente sind sichtbar (mit Schloss); die Datei selbst gibt es
-  // nur mit Lagerpasswort, sonst führt der Link zur Passwortabfrage.
-  out.push(
-    ...protectedContent.documents.map((document) => ({
-      ...document,
-      sensibel: true,
-      collection: "dokumente_intern" as const,
-    }))
-  );
-
-  return {
-    items: out.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)),
-    hasProtected: protectedContent.documents.length > 0,
-    fotoalbum: revealProtected ? protectedContent.fotoalbum : null,
-    hasProtectedPhoto: !!protectedContent.fotoalbum,
-    accessGranted: revealProtected,
-  };
 }
 
 export async function getSeite(slug: string): Promise<SeiteRecord | null> {

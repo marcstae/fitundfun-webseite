@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getNeustesFotoalbum } from "@/lib/data";
 import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/lib/family-access";
-import { isValidHttpUrl } from "@/lib/utils";
+import { isValidHttpUrl } from "@/lib/url";
 
 export const dynamic = "force-dynamic";
 

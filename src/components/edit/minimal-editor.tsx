@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { Bold, Italic, List, ListOrdered, Link as LinkIcon } from "lucide-react";
+import { sanitizeRichText } from "@/lib/sanitize";
+import { isValidHttpUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
 interface MinimalEditorProps {
@@ -28,7 +30,7 @@ export function MinimalEditor({
 
   React.useEffect(() => {
     if (ref.current && ref.current.innerHTML !== value) {
-      ref.current.innerHTML = value || "";
+      ref.current.innerHTML = sanitizeRichText(value);
     }
   }, [value]);
 
@@ -40,7 +42,7 @@ export function MinimalEditor({
 
   const addLink = () => {
     const url = window.prompt("Link-URL (https://…)");
-    if (url) exec("createLink", url);
+    if (url && (isValidHttpUrl(url) || /^mailto:[^\s]+$/i.test(url))) exec("createLink", url);
   };
 
   const tools = [
@@ -83,6 +85,13 @@ export function MinimalEditor({
         aria-label={label}
         suppressContentEditableWarning
         data-placeholder={placeholder}
+        onPaste={(event) => {
+          event.preventDefault();
+          const html = event.clipboardData.getData("text/html");
+          if (html) exec("insertHTML", sanitizeRichText(html));
+          else exec("insertText", event.clipboardData.getData("text/plain"));
+        }}
+        onDrop={(event) => event.preventDefault()}
         onInput={() => onChange(ref.current?.innerHTML || "")}
         className="richtext min-h-[120px] px-4 py-3 text-base text-ink focus:outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted"
       />

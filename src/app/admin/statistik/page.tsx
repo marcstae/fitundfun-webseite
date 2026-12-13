@@ -1,40 +1,27 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { statistikUebersicht, type Dokument } from "@/features/statistik/queries";
 import { ArrowDown, ArrowUp, CircleAlert, Lock, Mail, MousePointerClick } from "lucide-react";
 import { AufbewahrungWahl, Favicon, Heatmap, LangzeitDiagramm, SaisonVergleich, StundenDiagramm, type LangzeitPunkt } from "@/components/admin/statistik";
-import { HinweisZeile, ladeHinweise, StatistikKopf } from "@/components/admin/statistik-kopf";
-import { getEinstellungen } from "@/lib/data";
-import { pbRequest } from "@/lib/pb";
-import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
+import { HinweisZeile, StatistikKopf } from "@/components/admin/statistik-kopf";
+import type { LagerRecord } from "@/lib/pb-types";
+import { anteile, heatmap, langzeit, letzte48, saisonKurven, tagesnamen, verlauf, type Balken } from "@/features/statistik/auswertung";
+import { regionName, seitenName, zeitraumText } from "@/features/statistik/formatierung";
+import { DIREKT, herkunftIcon } from "@/features/statistik/herkunft";
+import { type Auswertung, type KurzAuswertung } from "@/features/statistik/typen";
 import {
-  aeltesteSaison,
-  anteile,
-  DIREKT,
-  heatmap,
-  herkunftIcon,
   kurzDatum,
-  langzeit,
-  letzte48,
-  regionName,
+  aeltesteSaison,
   saisonJahr,
-  saisonKurven,
   saisonName,
   saisons,
-  seitenName,
-  tagesnamen,
   vergleichsZeitraum,
   veraenderung,
   vergleichbarkeit,
-  verlauf,
   ZEITRAEUME,
   zeitraum,
-  zeitraumText,
   zuerichTag,
-  type Auswertung,
-  type KurzAuswertung,
-  type Balken,
   type Zeitraum,
-} from "@/lib/statistik";
+} from "@/features/statistik/zeitraum";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Statistik" };
@@ -46,8 +33,6 @@ const ZULETZT = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short
 /** PocketBase-Zeitstempel («2026-11-20 10:00:00.000Z») als Schweizer Tag; leer bleibt leer. */
 const pbTag = (zeit: string | undefined) => (zeit ? zuerichTag(new Date(zeit.replace(" ", "T"))) : "");
 
-type Dokument = Pick<DokumentRecord, "id" | "name" | "lager" | "created" | "updated" | "sort"> & { collectionName: string };
-
 export default async function AdminStatistikPage({
   searchParams,
 }: {
@@ -58,31 +43,7 @@ export default async function AdminStatistikPage({
   const anfrage = zeitraum(param, heute);
   const vergleich = vergleichsZeitraum(anfrage);
 
-  // Layout und Seite rendern parallel: Ohne Anmeldung leitet das Layout um, hier nicht abfragen.
-  const pb = pbRequest((await cookies()).toString());
-  const auswerten = <T extends KurzAuswertung = Auswertung>(z: Zeitraum, kurz = false) =>
-    pb.send<T>("/api/statistik", { query: { von: z.von, bis: z.bis, ...(kurz ? { teil: "kurz" } : {}) } }).catch((e) => {
-      console.error("fitundfun: Statistik nicht lesbar", e);
-      return null;
-    });
-  const dokumente = (sammlung: "dokumente" | "dokumente_intern") =>
-    pb
-      .collection(sammlung)
-      .getFullList<Dokument>({ fields: "id,name,lager,created,updated,sort,collectionName", sort: "sort" })
-      .catch(() => [] as Dokument[]);
-  const [daten, vorher, oeffentlich, intern, alleLager, einstellungen, hinweise] = pb.authStore.isValid
-    ? await Promise.all([
-        auswerten(anfrage),
-        // «Alle» hat keine Vorperiode.
-        anfrage.key === "alle" ? null : auswerten<KurzAuswertung>(vergleich, true),
-        dokumente("dokumente"),
-        dokumente("dokumente_intern"),
-        // Mit der Anmeldung lesen: Entwürfe (Lager in Vorbereitung) sind öffentlich nicht sichtbar.
-        pb.collection("lager").getFullList<LagerRecord>({ sort: "-jahr" }).catch(() => [] as LagerRecord[]),
-        getEinstellungen().catch(() => null),
-        ladeHinweise(pb),
-      ])
-    : [null, null, [], [], [], null, null];
+  const { daten, vorher, dokumente, alleLager, einstellungen, hinweise } = await statistikUebersicht(anfrage, vergleich);
 
   const aeltester = daten?.aeltester ?? "";
   // «Alle» beginnt beim ältesten gespeicherten Tag.
@@ -121,7 +82,7 @@ export default async function AdminStatistikPage({
           vergleich={vergleich}
           gewaehlt={gewaehlt}
           heute={heute}
-          dokumente={[...oeffentlich, ...intern]}
+          dokumente={dokumente}
           alleLager={alleLager}
         />
       )}
@@ -288,7 +249,7 @@ function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung
                   <p className="break-words font-semibold text-ink">{d.name}</p>
                 )}
                 <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                  {d.collectionName === "dokumente_intern" ? (
+                  {d.sensibel ? (
                     <span className="inline-flex items-center gap-1">
                       <Lock className="size-3" aria-hidden /> geschützt
                     </span>

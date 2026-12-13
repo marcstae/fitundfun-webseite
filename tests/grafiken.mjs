@@ -20,7 +20,7 @@ const hash = () => randomBytes(8).toString("hex");
 // ---- Testdaten (wie saison-test): 2023/24 bis 2026/27, 12:00 UTC = 13 Uhr Schweizer Winterzeit ----
 sql("delete from statistik");
 sql("update einstellungen set statistik_aufbewahrung = ''");
-const dok = sql("select d.id from dokumente d join lager l on l.id = d.lager order by l.jahr desc limit 1");
+const dok = sql("select d.id from dokumente d join lager l on l.id = d.lager where d.sensibel=0 order by l.jahr desc limit 1");
 const herkuenfte = ["Direkt", "Direkt", "Direkt", "Gmail", "Outlook", "Google", "WhatsApp", "github.com", "Microsoft Teams", "E-Mail"];
 const zeilen = [];
 const soll = {};

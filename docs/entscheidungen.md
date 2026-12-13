@@ -163,7 +163,7 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
   - **«Gesehen»** je Hinweis, mit Konto und Zeit (`statistik_gesehen`). Tut eine Person danach Neues, ist ihr Hinweis wieder neu.
   - **eine Detailseite je Person** mit Einschätzung, Gerät und Anschluss, Dokumenten, Zusammenhängen (gleiche IP, dieselben Dokumente innert einer Stunde) und dem vollständigen Verlauf
   - **Darstellung als Dashboard** (Nachtrag vom gleichen Tag, Wunsch: «zeigen, was die Daten meinen»). Personen heissen nach Gerät und Ort, etwa «Windows-Computer aus Frauenfeld TG», nicht nach dem Kanton. Jede Karte hat:
-    - eine Einschätzung: «Wahrscheinlich eine Lagerfamilie», «Genauer anschauen» oder «Nicht eindeutig» (`einschaetzung` in `src/lib/statistik.ts`)
+    - eine Einschätzung: «Wahrscheinlich eine Lagerfamilie», «Genauer anschauen» oder «Nicht eindeutig» (`einschaetzung` in `src/features/statistik/hinweise.ts`)
     - einen Titel als verständlichen Satz
     - Belege als Grafik: Lagerjahr-Streifen, Besuchsverlauf, Wochensäulen mit der Linie für das Übliche
     - die Einordnung «Was auffällt» und «Was für eine Lagerfamilie spricht»
@@ -194,7 +194,7 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Folgen:**
   - **IP-Adressen** löscht der Server am Saisonende zusammen mit dem Salz (`salzAufraeumen`). Ort, Netz und Browser bleiben für die Statistik.
   - **Ohne die Cloudflare-Regeln** bleibt das jeweilige Feld leer: Das Netz braucht die Transform Rule «Netz an die Website» (siehe `docs/betrieb.md`), der Ort den Managed Transform «Add visitor location headers».
-  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/lib/statistik.ts`, `MAX_PERSONEN` (höchstens 500 Personen für Hinweise, die Seite meldet es) in `pb/pb_hooks/statistik.js`.
+  - **Grenzen ändern:** `GRENZEN` und `WOCHE` in `src/features/statistik/hinweise.ts`, `MAX_PERSONEN` (höchstens 500 Personen für Hinweise, die Seite meldet es) in `pb/pb_hooks/statistik.js`.
   - **Tests:** `tests/hinweise.mjs` (Teil von `tests/alle.sh`) prüft die Grenzfälle mit erfundenen Daten.
   - **Nachgetragen** wurden die Daten vor dem 10.12.2026 aus den Cloudflare-Logs: IP, Browser und Netz, Ort nur vereinzelt. Das Vorgehen steht im privaten Betriebsdokument.
   - **Was fehlt:** Anmeldeversuche im Cockpit und von Cloudflare blockierte Anfragen stehen weiter nur in den Logs von PocketBase und Cloudflare.
@@ -230,3 +230,14 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
   - **Ohne `?alt=1`** in der Cloudflare-Regel erscheinen alle Besuche als `fitund.fun`.
   - **Aus PR #29 übernommen:** Falsche Lagerpasswörter zählen in der Übersicht nicht als Besuch. Der Raten-Hinweis nennt nur, wer an diesem Tag falsch eingab (`falschVon`). Eine IP aus einer früheren Saison heisst «am Saisonende gelöscht». Prozente ergeben zusammen genau 100.
 
+### E-19 Cockpit über den Webserver, Dokumente in einer Sammlung
+
+Am 13.12.2026 ergänzen wir E-02, E-11 und E-16.
+
+Die Lagerleitung meldet sich am Webserver an. Nur dieser spricht aus dem Cockpit mit PocketBase. Ein HttpOnly-Cookie ersetzt die im Browser gespeicherte SDK-Sitzung. Die Anzeige des Lagerpassworts bleibt für die Lagerleitung verfügbar. Für die Anzeige wird es verschlüsselt, für die Prüfung bleibt der scrypt-Hash massgebend.
+
+Änderungen, die zusammengehören, führt PocketBase in einer Transaktion aus. Dazu gehören Lager, bisheriges aktives Lager und Fotoalbum sowie die Sortierung einer Liste. Die Dokument-ID bleibt auch bei einem Wechsel der Sichtbarkeit gleich. Die Zugriffsregel prüft den aktuellen Datensatz. Der alte Sammlungsname in einem Link oder einem Statistikereignis bleibt lesbar.
+
+Der Webserver erneuert betroffene Seiten nach erfolgreichem Speichern. Abfragen zu Cockpit-Inhalten werden nur innerhalb eines Renderdurchlaufs geteilt. So kann nach einer Wiederherstellung kein zweiter dauerhafter Abfragecache veraltete IDs liefern.
+
+Bei unklarer Aufbewahrung bleiben die Statistikereignisse erhalten. Die planmässige Löschung von IP-Adressen und Saison-Salz bleibt unabhängig davon. Bei einem fehlgeschlagenen oder abweichenden Deploy-Vergleich bleiben alle Kopien zur Prüfung erhalten. Automatisch aufgeräumt werden nur eindeutig benannte Deploy-Kopien.

@@ -10,7 +10,10 @@ set -euo pipefail
 # mit einer Datei BEHALTEN darin (z. B. Stand vor einem grossen Umbau; zählt nicht mit). Nur Ordner pre-…-<UTC>.
 aufraeumen() {
   local ordner=$1 behalten=${2:-5} n=0 d
+  [[ "$behalten" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "Ungültige Anzahl Deploy-Kopien" >&2; return 1; }
   while IFS= read -r d; do
+    [[ "${d##*/}" =~ ^pre-[0-9a-f]+-von-[0-9a-f]+-[0-9]{8}T[0-9]{6}Z$ ]] || continue
+    [ ! -L "$d" ] || continue
     [ -e "$d/BEHALTEN" ] && continue
     n=$((n + 1))
     [ "$n" -le "$behalten" ] && continue
@@ -36,6 +39,8 @@ main() {
 
   # Im Namen auch der bisherige Commit: Zum Zurückgehen braucht es Daten und Code von vorher.
   ziel="$DEPLOY_BACKUP_DIR/pre-$neu-von-$alt-$(date -u +%Y%m%dT%H%M%SZ)"
+  [ -f "$daten/data.db" ] && [ ! -e "$ziel" ] && [ ! -L "$ziel" ] ||
+    { echo "Datenbank fehlt oder Backup-Ziel existiert bereits." >&2; exit 1; }
   # Ausdrückliche Prüfungen statt eines ERR-Traps: Der feuert unter set -e nicht in jeder Bash-Version.
   # Solange pb steht, startet jeder Abbruch (Ctrl-C, SSH-Verbindung weg) es wieder: zuerst halbe Kopie
   # weg und pb starten, erst dann melden (ein echo ins geschlossene Terminal scheitert).
@@ -56,22 +61,28 @@ main() {
     exit 1
   fi
   git tag -f deployed >/dev/null
-  aufraeumen "$DEPLOY_BACKUP_DIR" "${DEPLOY_BACKUP_BEHALTEN:-5}"
 
   # Datenstand: die Kopie (pb stand still, also exakt vorher) gegen jetzt; Statistik ausgenommen. Erst nach dem
   # Start, damit pb nicht länger steht. Die Ausgabe zu vorher nennt auch die Schreibzugriffe der letzten Stunde.
   local vorher nachher
   vorher=$(mktemp) nachher=$(mktemp)
   trap "rm -f '$vorher' '$nachher'" EXIT # auch bei Abbruch (Bash führt EXIT auch bei INT/TERM aus)
+  local vergleich=0
   if python3 scripts/datenstand.py "$ziel" "$vorher" && python3 scripts/datenstand.py "$daten" "$nachher" >/dev/null; then
-    if diff "$vorher" "$nachher"; then echo "Datenstand: unverändert"; else echo "Datenstand: Unterschiede oben prüfen (neue Spalten einer Migration sind erwartet)"; fi
+    diff "$vorher" "$nachher" || vergleich=$?
   else
-    echo "Datenstand: Vergleich nicht möglich, von Hand prüfen (docs/betrieb.md)" >&2
+    vergleich=2
   fi
 
   # Secret über stdin, nicht in der Prozessliste.
   printf '{"secret":"%s"}' "$REVALIDATE_SECRET" |
     curl -fsS -o /dev/null -X POST http://127.0.0.1:3843/api/revalidate -H 'content-type: application/json' --data @-
+  if [ "$vergleich" != 0 ]; then
+    echo "$neu läuft, Datenvergleich fehlgeschlagen oder abweichend. Kopien behalten. Vor weiterem Deploy prüfen (docs/betrieb.md)." >&2
+    exit "$vergleich"
+  fi
+  echo "Datenstand unverändert"
+  aufraeumen "$DEPLOY_BACKUP_DIR" "${DEPLOY_BACKUP_BEHALTEN:-5}"
   echo "Fertig: $neu läuft, Cache neu aufgebaut."
 }
 

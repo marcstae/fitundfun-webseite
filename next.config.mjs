@@ -10,7 +10,7 @@ const csp = [
   // 'unsafe-eval' nur für die Entwicklung (Next.js-Doku «Content Security Policy»).
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "frame-src https://www.youtube-nocookie.com",
-  `connect-src 'self' ${pbUrl}`,
+  "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

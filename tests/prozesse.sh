@@ -1,0 +1,20 @@
+# Nur eigene Testserver beenden. Ein belegter Port ist kein Grund, fremde Prozesse zu stoppen.
+stoppe_server() {
+  local pid
+  [ -f "$S/$1.pid" ] || return 0
+  pid=$(cat "$S/$1.pid")
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  if lsof -nP -a -p "$pid" -iTCP:"$2" -sTCP:LISTEN >/dev/null; then kill "$pid"; fi
+}
+
+starte_next() {
+  export TZ=Europe/Zurich NEXT_PUBLIC_PB_URL=$P PB_INTERNAL_URL=$P WEB_INTERNAL_URL=http://localhost:3100
+  export FAMILY_ACCESS_SECRET="$(cat "$S/fam-secret")" REVALIDATE_SECRET="$(cat "$S/rev-secret")"
+  nohup node "$R/node_modules/next/dist/bin/next" start -H 127.0.0.1 -p 3100 >> "$S/next.log" 2>&1 < /dev/null &
+  echo $! > "$S/next.pid"
+  for i in $(seq 1 60); do
+    curl -sf -o /dev/null http://localhost:3100/login && return 0
+    sleep 0.5
+  done
+  return 1
+}

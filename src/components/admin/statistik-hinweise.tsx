@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { ChevronDown, CircleCheck, Download, Eye, Files, Globe, Info, KeyRound, Lock, Monitor, Server, ShieldX, Smartphone, Tablet, TrendingUp, Zap, type LucideIcon } from "lucide-react";
-import { adresse, ALTE_ADRESSE, anteile, DIREKT, ereignisZeilen, kurzDatum, pbZeit, seitenName, STUFE_TEXT, zuerichTag, type GrundArt, type PasswortTag, type Spur, type Stufe, type Woche, type Zeile } from "@/lib/statistik";
+import { anteile } from "@/features/statistik/auswertung";
+import { ereignisZeilen, type Zeile } from "@/features/statistik/besucher";
+import { pbZeit, seitenName } from "@/features/statistik/formatierung";
+import { adresse, ALTE_ADRESSE, DIREKT } from "@/features/statistik/herkunft";
+import { STUFE_TEXT, type GrundArt, type Stufe } from "@/features/statistik/hinweise";
+import { type PasswortTag, type Spur, type Woche } from "@/features/statistik/typen";
+import { kurzDatum, zuerichTag } from "@/features/statistik/zeitraum";
 import { cn } from "@/lib/utils";
 
 // Bausteine der Unterseite «Hinweise» und der Detailseite einer Person. Farben nach dataviz: Datenmarken in
@@ -270,13 +276,7 @@ const tagesMinute = (zeit: string) => {
  * Zeigt, wann und wie oft jemand wiederkam. Klick auf den Tag öffnet ihn im Reiter «Besucher».
  */
 export function TageZeilen({ ereignisse, besucher }: { ereignisse: Spur[]; besucher: string }) {
-  const je = new Map<string, Spur[]>();
-  for (const e of ereignisse) {
-    const tag = zuerichTag(pbZeit(e.created));
-    const liste = je.get(tag);
-    if (liste) liste.push(e);
-    else je.set(tag, [e]);
-  }
+  const je = Map.groupBy(ereignisse, (e) => zuerichTag(pbZeit(e.created)));
   const tage = [...je.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   return (
     <div>

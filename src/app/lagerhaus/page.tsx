@@ -2,7 +2,7 @@ import { ArrowUpRight, Globe, MapPin } from "lucide-react";
 import { INHALT_ICONS } from "@/components/inhalt-icons";
 import { getEinstellungen, getSeite } from "@/lib/data";
 import { type Eintrag, LAGERHAUS_EINLEITUNG, LAGERHAUS_TITEL, lagerhausInhalt, mapsUrl } from "@/lib/inhaltsseiten";
-import { publicFileUrl } from "@/lib/pb";
+import { publicFileUrl } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
 
 export const revalidate = 300;

@@ -222,6 +222,10 @@ try {
     await tippen("input[type=password]", PASSWORT);
     await js("document.querySelector('form button[type=submit]').click()");
     assert.ok(await bis(async () => (await pfad()) === "/admin", 20000));
+    assert.equal(await js("localStorage.getItem('pocketbase_auth')"), null);
+    assert.equal(await js("document.cookie.includes('pb_auth=')"), false);
+    const { cookies } = (await send("Network.getCookies", { urls: [BASIS] })).result;
+    assert.ok(cookies.some((c) => c.name === "pb_auth" && c.httpOnly && c.sameSite === "Lax"));
   });
 
   const cockpit = [
@@ -287,8 +291,13 @@ try {
     assert.ok(await bis(async () => (await js(`fetch(${JSON.stringify(aktuell)}, { cache: 'no-store' }).then((r) => r.text())`)).includes("E2E Testlink"), 10000), "auf Lagerseite");
     await geh("/admin/inhaltsseiten/links");
     await hydriert("main button");
-    // Die Liste lädt im Browser nach: klicken, sobald der Knopf da ist.
-    assert.ok(await bis(() => klick("E2E Testlink löschen").then(() => true)), "Löschen-Knopf");
+    // Die Liste lädt im Browser nach. Am Rand darf nur die jeweils mögliche Richtung aktiv sein.
+    assert.ok(await bis(() => js(`!!document.querySelector('[aria-label="E2E Testlink löschen"]')`)), "Löschen-Knopf");
+    for (const [richtung, rand] of [["oben", 0], ["unten", -1]]) {
+      const pfeile = await js(`[...document.querySelectorAll('main button[aria-label$="nach ${richtung} verschieben"]')].map(b => b.disabled)`);
+      assert.ok(pfeile.length && pfeile.at(rand) && pfeile.filter(Boolean).length === 1, richtung);
+    }
+    await klick("E2E Testlink löschen");
     await sleep(500);
     if (await js("!!document.querySelector('[role=alertdialog], [role=dialog]')")) await klick("Löschen", "[role=alertdialog] button, [role=dialog] button");
     assert.ok(await bis(async () => !(await js(`fetch(${JSON.stringify(aktuell)}, { cache: 'no-store' }).then((r) => r.text())`)).includes("E2E Testlink"), 10000), "gelöscht");
@@ -360,6 +369,7 @@ try {
 
   await pruefe("Statistik-Tab zeigt Zahlen und alle Ranglisten", async () => {
     await geh("/admin/statistik");
+    await hydriert("nav[aria-label=Zeitraum] a");
     const titel = await js("[...document.querySelectorAll('main h2')].map((h) => h.textContent)");
     for (const t of ["Letzte 48 Stunden", "Besucher pro Tag", "Saisonvergleich", "Wann und womit", "Seiten", "Herkunft", "Systeme", "Länder", "Aufbewahrung"]) {
       assert.ok(titel.includes(t), t);

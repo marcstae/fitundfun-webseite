@@ -18,10 +18,10 @@ const fehler = [];
 const pruefe = (name, ok, ist = "") => { log(ok ? "✔" : "✘", name, ok ? "" : `→ ist: ${ist}`); if (!ok) fehler.push(name); };
 
 // Dokumente aus der Datenkopie: zwei geschützte des neusten Lagers, ein geschütztes eines älteren, ein öffentliches.
-const neu = sql("select l.jahr from dokumente_intern d join lager l on l.id = d.lager where l.status != 'entwurf' and d.datei != '' group by l.jahr having count(*) >= 2 order by l.jahr desc limit 1");
-const [[A, A_NAME], [B2]] = sql(`select d.id || '|' || d.name from dokumente_intern d join lager l on l.id = d.lager where l.jahr = ${neu} and d.datei != '' order by d.sort, d.id limit 2`).split("\n").map((z) => z.split("|"));
-const ALT = sql(`select d.id from dokumente_intern d join lager l on l.id = d.lager where l.jahr < ${neu} order by l.jahr desc limit 1`);
-const OEFFENTLICH = sql("select id from dokumente order by sort, id limit 1");
+const neu = sql("select l.jahr from dokumente d join lager l on l.id = d.lager where d.sensibel=1 and l.status != 'entwurf' and d.datei != '' group by l.jahr having count(*) >= 2 order by l.jahr desc limit 1");
+const [[A, A_NAME], [B2]] = sql(`select d.id || '|' || d.name from dokumente d join lager l on l.id = d.lager where d.sensibel=1 and l.jahr = ${neu} and d.datei != '' order by d.sort, d.id limit 2`).split("\n").map((z) => z.split("|"));
+const ALT = sql(`select d.id from dokumente d join lager l on l.id = d.lager where d.sensibel=1 and l.jahr < ${neu} order by l.jahr desc limit 1`);
+const OEFFENTLICH = sql("select id from dokumente where sensibel=0 order by sort, id limit 1");
 if (!A || !B2 || !ALT || !OEFFENTLICH) throw new Error("Die Datenkopie braucht geschützte Dokumente aus zwei Lagern und ein öffentliches");
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";

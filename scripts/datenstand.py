@@ -4,11 +4,12 @@
 # ssh <server> "python3 - <pb_data> /tmp/vorher.txt" < scripts/datenstand.py, dann diff.
 # Auch für tests/backup.mjs (Backup = Stand vorher).
 import hashlib, json, os, shutil, signal, sqlite3, sys, tempfile, time
+from pathlib import Path
 
 # Abbruch (SSH-Verbindung weg, kill) wie ein normales Ende behandeln: finally löscht die Kopie der Datenbank.
 for sig in (signal.SIGHUP, signal.SIGTERM):
     signal.signal(sig, lambda *_: sys.exit(1))
-# Ganze Zeile statt je Spalte: lagerpasswort.passwort ist Klartext in einer einzigen Zeile, allein gehasht wäre es
+# Ganze Zeile statt je Spalte: vor Migration 46 lag lagerpasswort.passwort als Klartext in einer einzigen Zeile, allein gehasht wäre es
 # per Wörterbuch umkehrbar. Zusammen mit dem gesalzenen password_hash ist die Prüfsumme es nicht.
 GANZE_ZEILE = {"lagerpasswort"}
 
@@ -16,9 +17,18 @@ quelle, ausgabe = sys.argv[1], sys.argv[2]
 tmp = tempfile.mkdtemp(prefix="fitundfun-check-")
 os.chmod(tmp, 0o700)
 try:
-    for name in ("data.db", "data.db-wal", "auxiliary.db", "auxiliary.db-wal"):
-        if os.path.exists(os.path.join(quelle, name)):
-            shutil.copy2(os.path.join(quelle, name), tmp)
+    # SQLite liest auch WAL-Seiten konsistent, während die Website weiterläuft.
+    for name in ("data.db", "auxiliary.db"):
+        pfad = Path(quelle, name)
+        if name == "auxiliary.db" and not pfad.exists():
+            continue
+        quelle_db = sqlite3.connect(pfad.resolve().as_uri() + "?mode=ro", uri=True)
+        kopie = sqlite3.connect(os.path.join(tmp, name))
+        try:
+            quelle_db.backup(kopie)
+        finally:
+            kopie.close()
+            quelle_db.close()
     zeilen = []
     db = sqlite3.connect(os.path.join(tmp, "data.db"))
     # Statistik und «gesehen» (Migration 41) ändern sich laufend durch Besuche und Cockpit: nicht vergleichen.
@@ -51,7 +61,10 @@ try:
     # Storage: relative Pfade, Grösse und Prüfsumme.
     st = os.path.join(quelle, "storage")
     dateien = 0
-    for wurzel, _, files in os.walk(st):
+    def lesefehler(fehler):
+        raise fehler
+
+    for wurzel, _, files in os.walk(st, onerror=lesefehler):
         for f in sorted(files):
             p = os.path.join(wurzel, f)
             with open(p, "rb") as fh:
@@ -68,7 +81,7 @@ try:
     for created, data in aux.execute("select created, data from _logs where created > ? order by created", (grenze,)):
         d = json.loads(data or "{}")
         if d.get("method") in ("POST", "PATCH", "PUT", "DELETE"):
-            schreib.append(f"{created} {d.get('method')} {d.get('url', '')[:80]} {d.get('status')}")
+            schreib.append(f"{created} {d.get('method')} {d.get('url', '').split('?')[0][:80]} {d.get('status')}")
     letzte = aux.execute("select max(created) from _logs").fetchone()[0]
     aux.close()
     print(f"letzter Logeintrag: {letzte} UTC; schreibende Anfragen seit {grenze} UTC: {len(schreib)}")

@@ -1,31 +1,27 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, Lock, Plus, Pencil, Trash2 } from "lucide-react";
+import { Lock, Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { pbBrowser } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
-import { Button } from "@/components/ui/button";
+import { anzahlKontakte } from "@/features/inhalte/actions";
+import { cockpit, speichern } from "@/lib/cockpit";
+import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { reihenfolgeAendern, SaveDialog, useSaveAction } from "./save-dialog";
-import { telefonAnzeige } from "@/lib/utils";
+import { reihenfolgeAendern, SaveDialog, SortierPfeile, useSaveAction } from "./save-dialog";
+import { telefonAnzeige } from "@/lib/telefon";
 import type { KontaktgruppeRecord, KontaktRecord } from "@/lib/pb-types";
 
 export function KontakteManager({ existing, gruppen }: { existing: KontaktRecord[]; gruppen: KontaktgruppeRecord[] }) {
   const [items, setItems] = React.useState(existing);
-  const [open, setOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<KontaktRecord | null>(null);
+  const [dialog, setDialog] = React.useState<KontaktRecord | "neu" | null>(null);
 
   const move = (index: number, delta: -1 | 1) =>
-    reihenfolgeAendern(items, setItems, index, delta, (item) =>
-      pbBrowser().collection("kontakte").update(item.id, { sort: item.sort })
-    );
+    reihenfolgeAendern(items, setItems, index, delta, "kontakte");
   const del = async (it: KontaktRecord) => {
     if (!window.confirm(`«${it.name}» löschen?`)) return;
     try {
-      await pbBrowser().collection("kontakte").delete(it.id);
-      await revalidieren();
+      await cockpit(`kontakte/${it.id}`, "DELETE");
       toast.success("Gelöscht");
       setItems((s) => s.filter((x) => x.id !== it.id));
     } catch (e) {
@@ -40,7 +36,7 @@ export function KontakteManager({ existing, gruppen }: { existing: KontaktRecord
         <span className="text-xs font-bold uppercase tracking-wider text-muted">
           Kontakte verwalten
         </span>
-        <Button size="sm" onClick={() => { setEditing(null); setOpen(true); }}>
+        <Button size="sm" onClick={() => setDialog("neu")}>
           <Plus /> Hinzufügen
         </Button>
       </div>
@@ -63,9 +59,8 @@ export function KontakteManager({ existing, gruppen }: { existing: KontaktRecord
               )}
             </span>
             <span className="flex shrink-0 gap-1">
-              <button onClick={() => move(index, -1)} disabled={index === 0} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 disabled:opacity-25" aria-label={`${it.name} nach oben verschieben`}><ArrowUp className="size-4" /></button>
-              <button onClick={() => move(index, 1)} disabled={index === items.length - 1} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 disabled:opacity-25" aria-label={`${it.name} nach unten verschieben`}><ArrowDown className="size-4" /></button>
-              <button onClick={() => { setEditing(it); setOpen(true); }} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 hover:text-ink" aria-label={`${it.name} bearbeiten`}>
+              <SortierPfeile name={it.name} index={index} anzahl={items.length} move={move} />
+              <button onClick={() => setDialog(it)} className={ICON_BUTTON} aria-label={`${it.name} bearbeiten`}>
                 <Pencil className="size-4" />
               </button>
               <button onClick={() => del(it)} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-red-600/70 hover:bg-red-50 hover:text-red-600" aria-label={`${it.name} löschen`}>
@@ -75,13 +70,13 @@ export function KontakteManager({ existing, gruppen }: { existing: KontaktRecord
           </li>
         ))}
       </ul>
-      {open && (
+      {dialog && (
         <KontaktForm
-          item={editing}
+          item={dialog === "neu" ? null : dialog}
           gruppen={gruppen}
           nextSort={Math.max(0, ...items.map((item) => item.sort || 0)) + 1}
-          onSaved={() => { setOpen(false); window.location.reload(); }}
-          onClose={() => setOpen(false)}
+          onSaved={() => { setDialog(null); window.location.reload(); }}
+          onClose={() => setDialog(null)}
         />
       )}
     </div>
@@ -128,7 +123,6 @@ function KontaktForm({
       return;
     }
     const ok = await run(async () => {
-      const pb = pbBrowser();
       const data = {
         name: name.trim(),
         email: email.trim(),
@@ -137,12 +131,7 @@ function KontaktForm({
         telefon_geschuetzt: telefonGeschuetzt,
         gruppe,
       };
-      if (item) {
-        await pb.collection("kontakte").update(item.id, data);
-      } else {
-        await pb.collection("kontakte").create({ ...data, sort: nextSort });
-      }
-      await revalidieren();
+      await speichern("kontakte", item?.id, { ...data, ...(!item && { sort: nextSort }) });
     });
     if (ok) onSaved();
   };
@@ -221,26 +210,22 @@ function NurMitPasswort({ id, checked, onChange }: { id: string; checked: boolea
 /** Gruppen der Kontaktseite: anlegen, umbenennen, sortieren, löschen (nur leere Gruppen). */
 export function GruppenManager({ existing, kontakte }: { existing: KontaktgruppeRecord[]; kontakte: KontaktRecord[] }) {
   const [items, setItems] = React.useState(existing);
-  const [open, setOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<KontaktgruppeRecord | null>(null);
-  const anzahl = (id: string) => kontakte.filter((k) => k.gruppe === id).length;
+  const [dialog, setDialog] = React.useState<KontaktgruppeRecord | "neu" | null>(null);
+  const anzahl = new Map<string, number>();
+  for (const { gruppe } of kontakte) anzahl.set(gruppe, (anzahl.get(gruppe) ?? 0) + 1);
 
   const move = (index: number, delta: -1 | 1) =>
-    reihenfolgeAendern(items, setItems, index, delta, (item) =>
-      pbBrowser().collection("kontaktgruppen").update(item.id, { sort: item.sort })
-    );
+    reihenfolgeAendern(items, setItems, index, delta, "kontaktgruppen");
   const del = async (it: KontaktgruppeRecord) => {
-    const pb = pbBrowser();
     try {
       // Frisch nachzählen: Kontakte könnten inzwischen verschoben worden sein.
-      const { totalItems } = await pb.collection("kontakte").getList(1, 1, { filter: pb.filter("gruppe = {:id}", { id: it.id }) });
+      const totalItems = await anzahlKontakte(it.id);
       if (totalItems > 0) {
         toast.error(`«${it.name}» enthält noch ${totalItems === 1 ? "einen Kontakt" : `${totalItems} Kontakte`}. Zuerst in eine andere Gruppe verschieben oder löschen.`);
         return;
       }
       if (!window.confirm(`Gruppe «${it.name}» löschen?`)) return;
-      await pb.collection("kontaktgruppen").delete(it.id);
-      await revalidieren();
+      await cockpit(`kontaktgruppen/${it.id}`, "DELETE");
       toast.success("Gelöscht");
       setItems((s) => s.filter((x) => x.id !== it.id));
     } catch (e) {
@@ -253,7 +238,7 @@ export function GruppenManager({ existing, kontakte }: { existing: Kontaktgruppe
     <div className="rounded-2xl border border-dashed border-accent/30 p-4">
       <div className="flex items-center justify-between">
         <span className="text-xs font-bold uppercase tracking-wider text-muted">Gruppen verwalten</span>
-        <Button size="sm" onClick={() => { setEditing(null); setOpen(true); }}>
+        <Button size="sm" onClick={() => setDialog("neu")}>
           <Plus /> Hinzufügen
         </Button>
       </div>
@@ -264,13 +249,12 @@ export function GruppenManager({ existing, kontakte }: { existing: Kontaktgruppe
             <span className="min-w-0 flex-1 basis-40">
               <span className="block truncate font-semibold">{it.name}</span>
               <span className="block text-xs text-muted">
-                {anzahl(it.id) === 0 ? "Keine Kontakte – erscheint nicht auf der Seite" : anzahl(it.id) === 1 ? "1 Kontakt" : `${anzahl(it.id)} Kontakte`}
+                {!anzahl.has(it.id) ? "Keine Kontakte – erscheint nicht auf der Seite" : anzahl.get(it.id) === 1 ? "1 Kontakt" : `${anzahl.get(it.id)} Kontakte`}
               </span>
             </span>
             <span className="flex shrink-0 gap-1">
-              <button onClick={() => move(index, -1)} disabled={index === 0} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 disabled:opacity-25" aria-label={`Gruppe ${it.name} nach oben verschieben`}><ArrowUp className="size-4" /></button>
-              <button onClick={() => move(index, 1)} disabled={index === items.length - 1} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 disabled:opacity-25" aria-label={`Gruppe ${it.name} nach unten verschieben`}><ArrowDown className="size-4" /></button>
-              <button onClick={() => { setEditing(it); setOpen(true); }} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 hover:text-ink" aria-label={`Gruppe ${it.name} umbenennen`}>
+              <SortierPfeile name={`Gruppe ${it.name}`} index={index} anzahl={items.length} move={move} />
+              <button onClick={() => setDialog(it)} className={ICON_BUTTON} aria-label={`Gruppe ${it.name} umbenennen`}>
                 <Pencil className="size-4" />
               </button>
               <button onClick={() => del(it)} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-red-600/70 hover:bg-red-50 hover:text-red-600" aria-label={`Gruppe ${it.name} löschen`}>
@@ -280,12 +264,12 @@ export function GruppenManager({ existing, kontakte }: { existing: Kontaktgruppe
           </li>
         ))}
       </ul>
-      {open && (
+      {dialog && (
         <GruppeForm
-          item={editing}
+          item={dialog === "neu" ? null : dialog}
           nextSort={Math.max(0, ...items.map((item) => item.sort || 0)) + 1}
-          onSaved={() => { setOpen(false); window.location.reload(); }}
-          onClose={() => setOpen(false)}
+          onSaved={() => { setDialog(null); window.location.reload(); }}
+          onClose={() => setDialog(null)}
         />
       )}
     </div>
@@ -312,10 +296,7 @@ function GruppeForm({
       return;
     }
     const ok = await run(async () => {
-      const pb = pbBrowser();
-      if (item) await pb.collection("kontaktgruppen").update(item.id, { name: name.trim() });
-      else await pb.collection("kontaktgruppen").create({ name: name.trim(), sort: nextSort });
-      await revalidieren();
+      await speichern("kontaktgruppen", item?.id, { name: name.trim(), ...(!item && { sort: nextSort }) });
     });
     if (ok) onSaved();
   };

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Providers, useAuth } from "@/components/providers";
+import { anmelden, sitzungErneuern } from "@/features/auth/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,7 +21,6 @@ function localTarget(value: string | null): string {
 }
 
 function LoginForm() {
-  const { login, logout, isAuthenticated, loading, user } = useAuth();
   const router = useRouter();
   const search = useSearchParams();
   const [email, setEmail] = React.useState("");
@@ -30,23 +29,21 @@ function LoginForm() {
 
   // Bereits angemeldet: direkt ins Cockpit (bzw. zur Pflicht-Passwortänderung), Standardziel /admin.
   React.useEffect(() => {
-    if (!loading && isAuthenticated && user?.rolle === "editor") {
-      router.replace(user.mussPasswortAendern ? "/admin-einrichtung" : localTarget(search.get("redirect")));
-    }
-  }, [isAuthenticated, loading, router, search, user]);
+    // Frühere SDK-Sitzungen aus dem Browser entfernen.
+    try { localStorage.removeItem("pocketbase_auth"); } catch {}
+    void sitzungErneuern().then((konto) => {
+      if (konto) router.replace(konto.einrichtung ? "/admin-einrichtung" : localTarget(search.get("redirect")));
+    });
+  }, [router, search]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const userData = await login(email.trim(), password);
-      if (userData.rolle !== "editor") {
-        logout();
-        toast.error("Dieser Zugang ist nicht für das Admin-Cockpit berechtigt.");
-        return;
-      }
+      const konto = await anmelden(email.trim(), password);
+      if (!konto) throw new Error("Anmeldung fehlgeschlagen");
       toast.success("Angemeldet ✓");
-      if (userData.mussPasswortAendern) {
+      if (konto.einrichtung) {
         router.replace("/admin-einrichtung");
       } else {
         const redirect = localTarget(search.get("redirect"));
@@ -111,9 +108,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col px-4 py-12 sm:px-6 sm:py-16">
       <React.Suspense fallback={<div className="h-80 animate-pulse rounded-[1.75rem] bg-white/70" />}>
-        <Providers>
-          <LoginForm />
-        </Providers>
+        <LoginForm />
       </React.Suspense>
     </div>
   );

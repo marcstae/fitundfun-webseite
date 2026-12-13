@@ -1,25 +1,12 @@
-"use client";
-
-import * as React from "react";
+import type { LagerRecord } from "@/lib/pb-types";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Eye } from "lucide-react";
-import { pbBrowser } from "@/lib/pb";
-import type { LagerRecord } from "@/lib/pb-types";
-import { formatDateRange } from "@/lib/utils";
+import { lagerListe } from "@/features/lager/queries";
+import { formatDateRange } from "@/lib/datum";
 import { NeuesLagerButton } from "@/components/edit/neues-lager-wizard";
 
-export default function AdminLagerPage() {
-  const [lager, setLager] = React.useState<LagerRecord[] | null>(null);
-  const [error, setError] = React.useState(false);
-
-  React.useEffect(() => {
-    pbBrowser()
-      .collection("lager")
-      .getFullList<LagerRecord>({ sort: "-jahr" })
-      .then(setLager)
-      .catch(() => setError(true));
-  }, []);
-
+export default async function AdminLagerPage() {
+  const lager = await lagerListe();
   return (
     <div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -33,13 +20,7 @@ export default function AdminLagerPage() {
         <NeuesLagerButton />
       </div>
 
-      {error ? (
-        <p role="alert" className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm font-semibold text-red-800">
-          Die Lager konnten nicht geladen werden.
-        </p>
-      ) : !lager ? (
-        <div className="mt-8 h-72 animate-pulse rounded-[1.75rem] bg-white/70" />
-      ) : lager.length === 0 ? (
+      {lager.length === 0 ? (
         <div className="mt-8 rounded-[1.75rem] border border-dashed border-ink/15 bg-white p-8 text-center">
           <h2 className="camp-display text-2xl text-ink">Noch kein Lager vorhanden</h2>
           <p className="mt-2 text-sm text-muted">Lege das erste Lager als Entwurf an.</p>

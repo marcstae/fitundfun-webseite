@@ -1,30 +1,15 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { besucherUebersicht } from "@/features/statistik/queries";
 import { ChevronLeft, ChevronRight, Download, Eye, Home, KeyRound, LogIn, TriangleAlert, Users, Wifi, X } from "lucide-react";
 import { AnkerOeffnen } from "@/components/admin/statistik";
-import { ladeHinweise, StatistikKopf } from "@/components/admin/statistik-kopf";
+import { StatistikKopf } from "@/components/admin/statistik-kopf";
 import { EreignisListe, GeraetIcon, Kennzahl, spurMarke, StufePill, VerlaufLegende } from "@/components/admin/statistik-hinweise";
-import { pbRequest } from "@/lib/pb";
-import {
-  einstiegText,
-  ALTE_ADRESSE,
-  anbieter,
-  besucheGruppieren,
-  browser,
-  einschaetzung,
-  geraetName,
-  haushalte,
-  herkunftOrt,
-  kurzDatum,
-  passwortText,
-  pbZeit,
-  personTitel,
-  zeitspanne,
-  zuerichTag,
-  type BesuchTag,
-  type Person,
-  type Spur,
-} from "@/lib/statistik";
+import { besucheGruppieren, haushalte } from "@/features/statistik/besucher";
+import { geraetName, herkunftOrt, passwortText, pbZeit, personTitel, zeitspanne } from "@/features/statistik/formatierung";
+import { einstiegText, ALTE_ADRESSE, browser } from "@/features/statistik/herkunft";
+import { anbieter, einschaetzung } from "@/features/statistik/hinweise";
+import { type BesuchTag, type Person, type Spur } from "@/features/statistik/typen";
+import { kurzDatum, zuerichTag } from "@/features/statistik/zeitraum";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Besucher" };
@@ -44,18 +29,7 @@ export default async function BesucherPage({ searchParams }: { searchParams: Pro
   const tag = /^\d{4}-\d{2}-\d{2}$/.test(tagParam ?? "") && tagParam! <= heute ? tagParam! : heute;
   const stunde = /^\d{1,2}$/.test(stundeParam ?? "") && Number(stundeParam) < 24 ? Number(stundeParam) : null;
   const dokument = /^[a-z0-9]{15}$/.test(dokParam ?? "") ? dokParam! : "";
-  // Layout und Seite rendern parallel: Ohne Anmeldung leitet das Layout um, hier nicht abfragen.
-  const pb = pbRequest((await cookies()).toString());
-  if (!pb.authStore.isValid) return null;
-  const [daten, hinweise] = await Promise.all([
-    dokument
-      ? null
-      : pb.send<BesuchTag>("/api/statistik/besuche", { query: { tag } }).catch((e) => {
-          console.error("fitundfun: Besuche nicht lesbar", e);
-          return null;
-        }),
-    ladeHinweise(pb, dokument),
-  ]);
+  const { daten, hinweise, name } = await besucherUebersicht(tag, dokument);
   const mitHinweis = new Set([...(hinweise?.offen ?? []), ...(hinweise?.gesehen ?? [])].flatMap((h) => (h.art === "person" ? [h.person.besucher] : [])));
 
   return (
@@ -63,7 +37,7 @@ export default async function BesucherPage({ searchParams }: { searchParams: Pro
       <StatistikKopf aktiv="besucher" offen={hinweise?.offen.length ?? 0} />
       <AnkerOeffnen />
       {dokument ? (
-        <DokumentPersonen personen={hinweise?.dokument ?? []} gekuerzt={!!hinweise?.dokumentGekuerzt} name={await dokumentName(pb, dokument)} />
+        <DokumentPersonen personen={hinweise?.dokument ?? []} gekuerzt={!!hinweise?.dokumentGekuerzt} name={name} />
       ) : !daten ? (
         <p role="alert" className="mt-8 rounded-[1.5rem] border border-ink/10 bg-white p-5 text-sm font-semibold text-ink">
           Die Statistik ist gerade nicht erreichbar. Bitte später nochmals versuchen.
@@ -73,14 +47,6 @@ export default async function BesucherPage({ searchParams }: { searchParams: Pro
       )}
     </div>
   );
-}
-
-async function dokumentName(pb: ReturnType<typeof pbRequest>, id: string) {
-  for (const sammlung of ["dokumente", "dokumente_intern"]) {
-    const d = await pb.collection(sammlung).getOne<{ name: string }>(id, { fields: "name" }).catch(() => null);
-    if (d) return d.name;
-  }
-  return "Gelöschtes Dokument";
 }
 
 type Info = BesuchTag["besucher"][number];

@@ -1,30 +1,14 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { besucherDetail } from "@/features/statistik/queries";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Clock, Compass, Download, Eye, Files, Home, KeyRound, Lock, LogIn, MapPin, Monitor, Network, Wifi, type LucideIcon } from "lucide-react";
 import { AnkerOeffnen } from "@/components/admin/statistik";
 import { Beleg, Einordnung, EreignisListe, GeraetIcon, JahreStreifen, Kennzahl, StufePill, TageZeilen } from "@/components/admin/statistik-hinweise";
-import { pbRequest } from "@/lib/pb";
-import {
-  ALTE_ADRESSE,
-  anbieter,
-  browser,
-  dafuer,
-  DIREKT,
-  einschaetzung,
-  einstiegText,
-  geraetName,
-  gruende,
-  ortText,
-  passwortText,
-  pbZeit,
-  personTitel,
-  saisonJahr,
-  zeitspanne,
-  zuerichTag,
-  type BesucherDetail,
-  type Spur,
-} from "@/lib/statistik";
+import { geraetName, ortText, passwortText, pbZeit, personTitel, zeitspanne } from "@/features/statistik/formatierung";
+import { ALTE_ADRESSE, browser, DIREKT, einstiegText } from "@/features/statistik/herkunft";
+import { anbieter, dafuer, einschaetzung, gruende } from "@/features/statistik/hinweise";
+import { type BesucherDetail, type Spur } from "@/features/statistik/typen";
+import { saisonJahr, zuerichTag } from "@/features/statistik/zeitraum";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Person" };
@@ -42,22 +26,8 @@ const VERLAUF_MAX = 2000;
 export default async function BesucherPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{16}$/.test(id)) notFound();
-  // Layout und Seite rendern parallel: Ohne Anmeldung leitet das Layout um, hier nicht abfragen.
-  const pb = pbRequest((await cookies()).toString());
-  if (!pb.authStore.isValid) return null;
-  let daten: BesucherDetail | null = null;
-  try {
-    daten = await pb.send<BesucherDetail>(`/api/statistik/besucher/${id}`, {});
-  } catch (e) {
-    if ((e as { status?: number })?.status === 404) notFound();
-    console.error("fitundfun: Besucher nicht lesbar", e);
-  }
-  const lager = await pb
-    .collection("lager")
-    .getFullList<{ jahr: number }>({ fields: "jahr", sort: "jahr" })
-    .catch(() => [] as { jahr: number }[]);
-  // Nur Jahre mit einem Lager in der Datenbank, keine Lücken auffüllen.
-  const jahreAlle = [...new Set(lager.map((l) => l.jahr))];
+  const { daten, jahreAlle } = await besucherDetail(id);
+  if (daten === undefined) notFound();
   const zurueck = daten ? `/admin/statistik/besucher?tag=${zuerichTag(pbZeit(daten.person.letzter))}#b-${id}` : "/admin/statistik/besucher";
 
   return (

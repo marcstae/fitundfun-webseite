@@ -1,54 +1,29 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { pbBrowser } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
-import { Button } from "@/components/ui/button";
+import { cockpit, speichern } from "@/lib/cockpit";
+import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { reihenfolgeAendern, SaveDialog, useSaveAction } from "./save-dialog";
-import { isValidHttpUrl } from "@/lib/utils";
+import { reihenfolgeAendern, SaveDialog, SortierPfeile, useSaveAction } from "./save-dialog";
+import { isValidHttpUrl } from "@/lib/url";
 import type { LinkRecord } from "@/lib/pb-types";
 
-export function EditableLinks() {
-  const [items, setItems] = React.useState<LinkRecord[]>([]);
-  const [loading, setLoading] = React.useState(true);
-  const [ladefehler, setLadefehler] = React.useState(false);
-  const [editing, setEditing] = React.useState<LinkRecord | null>(null);
-  const [open, setOpen] = React.useState(false);
-
-  const load = React.useCallback(async () => {
-    try {
-      const res = await pbBrowser()
-        .collection("links")
-        .getList<LinkRecord>(1, 500, { sort: "sort,titel" });
-      setItems(res.items);
-      setLadefehler(false);
-    } catch {
-      setLadefehler(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    load();
-  }, [load]);
+export function EditableLinks({ existing }: { existing: LinkRecord[] }) {
+  const [items, setItems] = React.useState(existing);
+  const [dialog, setDialog] = React.useState<LinkRecord | "neu" | null>(null);
 
   const move = (index: number, delta: -1 | 1) =>
-    reihenfolgeAendern(items, setItems, index, delta, (item) =>
-      pbBrowser().collection("links").update(item.id, { sort: item.sort })
-    );
+    reihenfolgeAendern(items, setItems, index, delta, "links");
 
   const del = async (it: LinkRecord) => {
     if (!window.confirm(`Link «${it.titel}» löschen?`)) return;
     try {
-      await pbBrowser().collection("links").delete(it.id);
-      await revalidieren();
+      await cockpit(`links/${it.id}`, "DELETE");
       toast.success("Gelöscht");
-      load();
+      setItems((alt) => alt.filter((x) => x.id !== it.id));
     } catch (e) {
       toast.error("Löschen fehlgeschlagen");
       console.error(e);
@@ -61,19 +36,11 @@ export function EditableLinks() {
         <span className="text-xs font-bold uppercase tracking-wider text-muted">
           Nützliche Links
         </span>
-        <Button
-          size="sm"
-          onClick={() => { setEditing(null); setOpen(true); }}
-        >
+        <Button size="sm" onClick={() => setDialog("neu")}>
           <Plus /> Hinzufügen
         </Button>
       </div>
-      {ladefehler ? (
-        <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">
-          Die Links konnten nicht geladen werden. Bitte die Seite neu laden.
-        </p>
-      ) : null}
-      {!loading && items.length > 0 && (
+      {items.length > 0 && (
         <ul className="mt-3 space-y-1.5">
           {items.map((it, index) => (
             <li
@@ -82,11 +49,10 @@ export function EditableLinks() {
             >
               <span className="min-w-0 flex-1 basis-40 truncate font-semibold">{it.titel}</span>
               <span className="flex shrink-0 gap-1">
-                <button onClick={() => move(index, -1)} disabled={index === 0} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 disabled:opacity-25" aria-label={`${it.titel} nach oben verschieben`}><ArrowUp className="size-4" /></button>
-                <button onClick={() => move(index, 1)} disabled={index === items.length - 1} className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 disabled:opacity-25" aria-label={`${it.titel} nach unten verschieben`}><ArrowDown className="size-4" /></button>
+                <SortierPfeile name={it.titel} index={index} anzahl={items.length} move={move} />
                 <button
-                  onClick={() => { setEditing(it); setOpen(true); }}
-                  className="inline-flex size-10 items-center justify-center rounded-md sm:size-8 text-ink/60 hover:bg-ink/10 hover:text-ink"
+                  onClick={() => setDialog(it)}
+                  className={ICON_BUTTON}
                   aria-label={`${it.titel} bearbeiten`}
                 >
                   <Pencil className="size-4" />
@@ -103,12 +69,15 @@ export function EditableLinks() {
           ))}
         </ul>
       )}
-      {open && (
+      {dialog && (
         <LinkForm
-          item={editing}
+          item={dialog === "neu" ? null : dialog}
           nextSort={Math.max(0, ...items.map((item) => item.sort || 0)) + 1}
-          onSaved={() => { load(); setOpen(false); }}
-          onClose={() => setOpen(false)}
+          onSaved={(link) => {
+            setItems((alt) => [...alt.filter((x) => x.id !== link.id), link].sort((a, b) => a.sort - b.sort || a.titel.localeCompare(b.titel)));
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
         />
       )}
     </div>
@@ -123,7 +92,7 @@ function LinkForm({
 }: {
   item: LinkRecord | null;
   nextSort: number;
-  onSaved: () => void;
+  onSaved: (link: LinkRecord) => void;
   onClose: () => void;
 }) {
   const [titel, setTitel] = React.useState(item?.titel || "");
@@ -135,16 +104,10 @@ function LinkForm({
       toast.error("Bitte Titel und gültige URL eingeben.");
       return;
     }
-    const ok = await run(async () => {
-      const pb = pbBrowser();
-      if (item) {
-        await pb.collection("links").update(item.id, { titel, url });
-      } else {
-        await pb.collection("links").create({ titel, url, sort: nextSort });
-      }
-      await revalidieren();
+    await run(async () => {
+      const link = await speichern<LinkRecord>("links", item?.id, { titel, url, ...(!item && { sort: nextSort }) });
+      onSaved(link);
     });
-    if (ok) onSaved();
   };
 
   return (

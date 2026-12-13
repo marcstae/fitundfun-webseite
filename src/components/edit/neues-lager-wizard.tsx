@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { pbBrowser } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
-import { useRouter } from "next/navigation";
+import { cockpit } from "@/lib/cockpit";
 import { Button } from "@/components/ui/button";
 import { SaveDialog, useSaveAction } from "./save-dialog";
 import { Input } from "@/components/ui/input";
@@ -38,8 +37,7 @@ export function NeuesLagerButton() {
     let createdId = "";
     const ok = await run(
       async () => {
-        const pb = pbBrowser();
-        const created = await pb.collection("lager").create({
+        const created = await cockpit<{ id: string }>("lager", "POST", {
           jahr: j,
           titel: `Lager ${j}`,
           datum_von: von ? new Date(von).toISOString() : "",
@@ -52,7 +50,6 @@ export function NeuesLagerButton() {
           status: "entwurf",
         });
         createdId = created.id;
-        await revalidieren();
       },
       "Anlegen fehlgeschlagen — existiert das Jahr bereits?"
     );

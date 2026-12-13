@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { belege, hinweisUebersicht } from "@/features/statistik/queries";
 import { Bell, Check, ChevronDown, ChevronRight, KeyRound, LogIn, RotateCcw, Users } from "lucide-react";
-import { ladeHinweise, StatistikKopf } from "@/components/admin/statistik-kopf";
+import { hinweisTitel, StatistikKopf } from "@/components/admin/statistik-kopf";
 import {
   Beleg,
   DreissigTage,
@@ -18,33 +18,11 @@ import {
   WochenSaeulen,
   type ART,
 } from "@/components/admin/statistik-hinweise";
-import { pbRequest } from "@/lib/pb";
-import {
-  einstiegText,
-  ALTE_ADRESSE,
-  anbieter,
-  browser,
-  dafuer,
-  einschaetzung,
-  gruende,
-  kurzDatum,
-  passwortText,
-  pbZeit,
-  personTitel,
-  ratenText,
-  seitenName,
-  tagPlus,
-  wochenReihe,
-  wochenText,
-  zeitspanne,
-  zuerichTag,
-  type KurzAuswertung,
-  type BesucherDetail,
-  type Gesehen,
-  type Hinweis,
-  type Person,
-  type Woche,
-} from "@/lib/statistik";
+import { passwortText, pbZeit, personTitel, seitenName, zeitspanne } from "@/features/statistik/formatierung";
+import { einstiegText, ALTE_ADRESSE, browser } from "@/features/statistik/herkunft";
+import { anbieter, dafuer, einschaetzung, ratenText, wochenReihe, wochenText, type Hinweis } from "@/features/statistik/hinweise";
+import { type KurzAuswertung, type BesucherDetail, type Gesehen, type Person, type Woche } from "@/features/statistik/typen";
+import { kurzDatum, tagPlus, zuerichTag } from "@/features/statistik/zeitraum";
 import { alsGesehen, wiederOeffnen } from "./aktionen";
 
 export const metadata = { title: "Hinweise" };
@@ -57,14 +35,8 @@ const GESEHEN = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short
  * aufklappt (Einschätzung, Einordnung, Belege, «Gesehen»).
  */
 export default async function HinweisePage() {
-  // Layout und Seite rendern parallel: Ohne Anmeldung leitet das Layout um, hier nicht abfragen.
-  const pb = pbRequest((await cookies()).toString());
-  if (!pb.authStore.isValid) return null;
   const heute = zuerichTag();
-  const [daten, lager] = await Promise.all([
-    ladeHinweise(pb),
-    pb.collection("lager").getFullList<{ jahr: number }>({ fields: "jahr", sort: "jahr" }).catch(() => [] as { jahr: number }[]),
-  ]);
+  const { daten, jahreAlle } = await hinweisUebersicht();
   if (!daten)
     return (
       <div>
@@ -76,29 +48,20 @@ export default async function HinweisePage() {
     );
 
   const offen = daten.offen;
-  // Belege: Verlauf der offenen Personen, Seiten und Herkunft der Wochen.
-  const mitVerlauf = offen.filter((h) => h.art === "person").slice(0, 5);
-  const [details, wochen] = await Promise.all([
-    // Verlauf nur für die ersten 5 Personen (je eine Abfrage); die übrigen über «Alle Einzelheiten».
-    Promise.all(offen.map((h) => (h.art === "person" && mitVerlauf.includes(h) ? pb.send<BesucherDetail>(`/api/statistik/besucher/${h.person.besucher}`, {}).catch(() => null) : null))),
-    Promise.all(offen.map((h) => (h.art === "woche" ? pb.send<KurzAuswertung>("/api/statistik", { query: { von: h.woche.montag, bis: tagPlus(h.woche.montag, 6), teil: "kurz" } }).catch(() => null) : null))),
-  ]);
-  // Nur Jahre mit einem Lager in der Datenbank, keine Lücken auffüllen.
-  const jahreAlle = [...new Set(lager.map((l) => l.jahr))];
+  const { details, wochen } = await belege(offen);
   const tage30 = Array.from({ length: 30 }, (_, i) => {
     const tag = tagPlus(heute, i - 29);
     return daten.tage30.find((t) => t.tag === tag) ?? { tag, besucher: 0, alt: 0 };
   });
-  const passwort30 = Array.from({ length: 30 }, (_, i) => {
-    const tag = tagPlus(heute, i - 29);
-    return daten.passwortTage.find((t) => t.tag === tag) ?? { tag, richtig: 0, falsch: 0, geraete: 0, mitRichtig: 0, falschVon: "" };
-  });
+  const passwort30 = tage30.map(({ tag }) =>
+    daten.passwortTage.find((t) => t.tag === tag) ?? { tag, richtig: 0, falsch: 0, geraete: 0, mitRichtig: 0, falschVon: "" }
+  );
   const besuche = tage30.reduce((s, t) => s + t.besucher, 0);
   const alt = tage30.reduce((s, t) => s + t.alt, 0);
   const marker = new Map<string, (keyof typeof ART)[]>();
   for (const h of [...offen, ...daten.gesehen]) {
     const tag = h.art === "person" ? zuerichTag(pbZeit(h.person.letzter)) : h.art === "woche" ? h.woche.montag : h.tag.tag;
-    const art = h.art === "person" ? (gruende(h.person)[0]?.art ?? "jahre") : h.art;
+    const art = h.art === "person" ? h.gruende[0].art : h.art;
     marker.set(tag, [...(marker.get(tag) ?? []), art]);
   }
   const alleWochen = wochenReihe(daten.wochen, heute);
@@ -167,7 +130,6 @@ export default async function HinweisePage() {
   );
 }
 
-const titel = (h: Hinweis) => (h.art === "person" ? (gruende(h.person)[0]?.titel ?? h.gruende[0]) : h.art === "woche" ? wochenText(h.woche, h.ueblich).titel : ratenText(h.tag).titel);
 const unterzeile = (h: Hinweis) =>
   h.art === "person"
     ? [personTitel(h.person), h.person.asn ? anbieter(h.person.asn) : "", zeitspanne(h.person.erster, h.person.letzter)].filter(Boolean).join(" · ")
@@ -197,14 +159,19 @@ function Eintrag({
   tage: Parameters<typeof PasswortTage>[0]["tage"];
   personen: Person[];
 }) {
-  const art = h.art === "person" ? (gruende(h.person)[0]?.art ?? "jahre") : h.art;
-  const stufe = h.art === "person" ? <StufePill stufe={einschaetzung(h.person)} klein /> : h.art === "raten" ? <StufePill stufe={h.tag.mitRichtig / Math.max(1, h.tag.geraete) >= 0.5 ? "familie" : "anschauen"} text={h.tag.mitRichtig / Math.max(1, h.tag.geraete) >= 0.5 ? "Wahrscheinlich Tippfehler" : undefined} klein /> : null;
+  const art = h.art === "person" ? h.gruende[0].art : h.art;
+  const tippfehler = h.art === "raten" && h.tag.mitRichtig / Math.max(1, h.tag.geraete) >= 0.5;
+  const stufe = h.art === "person" ? (
+    <StufePill stufe={einschaetzung(h.person)} klein />
+  ) : h.art === "raten" ? (
+    <StufePill stufe={tippfehler ? "familie" : "anschauen"} text={tippfehler ? "Wahrscheinlich Tippfehler" : undefined} klein />
+  ) : null;
   return (
     <details open={offen} className="group/h overflow-hidden rounded-[1.25rem] border border-ink/10 bg-white">
       <summary className="flex cursor-pointer list-none items-center gap-3 p-4 hover:bg-ink/[0.02] [&::-webkit-details-marker]:hidden">
         <IconKachel art={art} />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold leading-snug text-ink">{titel(h)}</span>
+          <span className="block font-semibold leading-snug text-ink">{hinweisTitel(h)}</span>
           <span className="block text-xs text-muted">
             {unterzeile(h)}
             {gesehen ? ` · gesehen ${GESEHEN.format(pbZeit(gesehen.updated))}${gesehen.wer ? ` von ${gesehen.wer}` : ""}` : ""}
@@ -243,7 +210,7 @@ function Eintrag({
 
 function PersonInhalt({ h, detail, jahreAlle }: { h: Extract<Hinweis, { art: "person" }>; detail: BesucherDetail | null; jahreAlle: number[] }) {
   const p = h.person;
-  const g = gruende(p);
+  const g = h.gruende;
   return (
     <>
       <Einordnung gruende={g} dafuer={dafuer(p)} ersterIstTitel />

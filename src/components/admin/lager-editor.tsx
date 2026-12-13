@@ -10,10 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EditableDokumentList } from "@/components/edit/editable-dokument-list";
 import { MinimalEditor } from "@/components/edit/minimal-editor";
-import { DirtySaveBar, Hinweis, useFormular, useSaveAction } from "@/components/edit/save-dialog";
-import { pbBrowser } from "@/lib/pb";
-import { revalidieren } from "@/lib/revalidate";
-import { isValidHttpUrl, isoToDateInput } from "@/lib/utils";
+import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
+import { cockpit } from "@/lib/cockpit";
+import { isoToDateInput } from "@/lib/datum";
+import { isValidHttpUrl } from "@/lib/url";
 import type {
   DokumentRecord,
   FotoalbumRecord,
@@ -44,52 +44,18 @@ function formularAus(lager: LagerRecord, fotoalbum: FotoalbumRecord | null) {
   };
 }
 type LagerFormular = ReturnType<typeof formularAus>;
-const LEER: LagerFormular = {
-  jahr: "",
-  titel: "",
-  von: "",
-  bis: "",
-  beschreibung: "",
-  teilnehmer: "",
-  aktivitaeten: "",
-  fotoUrl: "",
-  videoUrl: "",
-  quelleUrl: "",
-  status: "entwurf",
-};
+export function LagerEditor({ initial }: { initial: LoadedData | null }) {
+  if (!initial) return <p role="alert">Das Lager konnte nicht geladen werden.</p>;
+  return <LagerFormularEditor initial={initial} />;
+}
 
-export function LagerEditor({ id }: { id: string }) {
+function LagerFormularEditor({ initial }: { initial: LoadedData }) {
   const router = useRouter();
-  const [loaded, setLoaded] = React.useState<LoadedData | null>(null);
-  const [loadError, setLoadError] = React.useState(false);
-  const { wert: formular, setWert: setFormular, dirty, alsGespeichert } = useFormular(LEER);
+  const [lager, setLager] = React.useState(initial.lager);
+  const id = lager.id;
+  const { wert: formular, setWert: setFormular, dirty, alsGespeichert } = useFormular(formularAus(lager, initial.fotoalbum));
   const { jahr, titel, von, bis, beschreibung, teilnehmer, aktivitaeten, fotoUrl, videoUrl, quelleUrl, status } = formular;
   const { saving, run } = useSaveAction();
-
-  React.useEffect(() => {
-    const pb = pbBrowser();
-    Promise.all([
-      pb.collection("lager").getOne<LagerRecord>(id),
-      pb.collection("dokumente").getFullList<DokumentRecord>({ filter: `lager = "${id}"`, sort: "sort,name" }),
-      pb.collection("dokumente_intern").getFullList<DokumentRecord>({ filter: `lager = "${id}"`, sort: "sort,name" }),
-      pb.collection("fotoalben").getList<FotoalbumRecord>(1, 1, { filter: `lager = "${id}"` }),
-    ])
-      .then(([lager, publicDocs, privateDocs, albums]) => {
-        setLoaded({
-          lager,
-          dokumente: [
-            ...publicDocs.map((document) => ({ ...document, sensibel: false, collection: "dokumente" as const })),
-            ...privateDocs.map((document) => ({ ...document, sensibel: true, collection: "dokumente_intern" as const })),
-          ].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)),
-          fotoalbum: albums.items[0] || null,
-        });
-        // Dasselbe Objekt für Formular und Schnappschuss, sonst bliebe «ungespeichert» stehen.
-        const geladen = formularAus(lager, albums.items[0] || null);
-        setFormular(geladen);
-        alsGespeichert(geladen);
-      })
-      .catch(() => setLoadError(true));
-  }, [id, alsGespeichert, setFormular]);
 
   const change = <K extends keyof LagerFormular>(feld: K, value: LagerFormular[K]) =>
     setFormular((aktuell) => ({ ...aktuell, [feld]: value }));
@@ -126,62 +92,21 @@ export function LagerEditor({ id }: { id: string }) {
       return;
     }
 
-    const album = loaded!.fotoalbum;
-    const albumUrl = fotoUrl.trim();
-    let previousPublished: LagerRecord[] = [];
     const ok = await run(async () => {
-      const pb = pbBrowser();
-      // Fotoalbum zuerst (eigene Sammlung): Scheitert es, ist noch nichts verändert. Scheitert danach
-      // das Lager, ist nur der Link gespeichert. Leeren löscht den Eintrag, sonst anlegen oder ändern.
-      if (albumUrl !== (album?.url || "")) {
-        const albums = pb.collection("fotoalben");
-        try {
-          const fotoalbum = !albumUrl
-            ? (await albums.delete(album!.id), null)
-            : album
-              ? await albums.update<FotoalbumRecord>(album.id, { url: albumUrl })
-              : await albums.create<FotoalbumRecord>({ lager: id, url: albumUrl });
-          // Sofort nachführen: Ein zweiter Versuch darf keinen zweiten Album-Eintrag anlegen.
-          setLoaded((current) => current ? { ...current, fotoalbum } : current);
-        } catch (error) {
-          throw new Hinweis("Der Fotoalbum-Link konnte nicht gespeichert werden. Am Lager wurde nichts geändert.", { cause: error });
-        }
-      }
-
-      if (status === "veroeffentlicht") {
-        previousPublished = await pb.collection("lager").getFullList<LagerRecord>({
-          filter: `status = "veroeffentlicht" && id != "${id}"`,
-        });
-      }
-
-      try {
-        await Promise.all(
-          previousPublished.map((lager) =>
-            pb.collection("lager").update(lager.id, { status: "archiviert" })
-          )
-        );
-        const updated = await pb.collection("lager").update<LagerRecord>(id, {
-          jahr: numericYear,
-          titel: titel.trim(),
-          datum_von: von ? new Date(von).toISOString() : "",
-          datum_bis: bis ? new Date(bis).toISOString() : "",
-          beschreibung,
-          teilnehmer: teilnehmer ? Number(teilnehmer) : null,
-          aktivitaeten: aktivitaeten.split("\n").map((item) => item.trim()).filter(Boolean),
-          youtube_url: videoUrl.trim(),
-          quelle_url: quelleUrl.trim(),
-          status,
-        });
-        setLoaded((current) => current ? { ...current, lager: updated } : current);
-      } catch (error) {
-        await Promise.allSettled(
-          previousPublished.map((lager) =>
-            pb.collection("lager").update(lager.id, { status: "veroeffentlicht" })
-          )
-        );
-        throw error;
-      }
-      await revalidieren();
+      const updated = await cockpit<LagerRecord>(`lager/${id}`, "POST", {
+        fotoUrl: fotoUrl.trim(),
+        jahr: numericYear,
+        titel: titel.trim(),
+        datum_von: von ? new Date(von).toISOString() : "",
+        datum_bis: bis ? new Date(bis).toISOString() : "",
+        beschreibung,
+        teilnehmer: teilnehmer ? Number(teilnehmer) : null,
+        aktivitaeten: aktivitaeten.split("\n").map((item) => item.trim()).filter(Boolean),
+        youtube_url: videoUrl.trim(),
+        quelle_url: quelleUrl.trim(),
+        status,
+      });
+      setLager(updated);
     }, "Speichern fehlgeschlagen — ist das Lagerjahr bereits vorhanden?");
     if (ok) {
       // Was beim Klick in den Feldern stand, ist gespeichert; danach Getipptes bleibt ungespeichert.
@@ -191,14 +116,12 @@ export function LagerEditor({ id }: { id: string }) {
   };
 
   const remove = async () => {
-    if (!loaded) return;
     const answer = window.prompt(
-      `Dieses Lager und alle zugehörigen Dokumente werden endgültig gelöscht. Zum Bestätigen ${loaded.lager.jahr} eingeben:`
+      `Dieses Lager und alle zugehörigen Dokumente werden endgültig gelöscht. Zum Bestätigen ${lager.jahr} eingeben:`
     );
-    if (answer !== String(loaded.lager.jahr)) return;
+    if (answer !== String(lager.jahr)) return;
     try {
-      await pbBrowser().collection("lager").delete(id);
-      await revalidieren();
+      await cockpit(`lager/${id}`, "DELETE");
       toast.success("Lager gelöscht");
       router.replace("/admin/lager");
       router.refresh();
@@ -207,16 +130,7 @@ export function LagerEditor({ id }: { id: string }) {
     }
   };
 
-  if (loadError) {
-    return (
-      <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm font-semibold text-red-800">
-        Das Lager konnte nicht geladen werden. <Link href="/admin/lager" className="underline">Zurück zur Übersicht</Link>
-      </div>
-    );
-  }
-  if (!loaded) return <div className="h-[32rem] animate-pulse rounded-[1.75rem] bg-white/70" />;
-
-  const previewHref = `/lager/${loaded.lager.jahr}${status === "entwurf" ? "?vorschau=1" : ""}`;
+  const previewHref = `/lager/${lager.jahr}${status === "entwurf" ? "?vorschau=1" : ""}`;
 
   return (
     <div className="pb-4">
@@ -261,7 +175,7 @@ export function LagerEditor({ id }: { id: string }) {
         </Section>
 
         <Section title="Dokumente" description="Hochladen, ersetzen und sortieren wird sofort gespeichert. «Link kopieren» liefert einen Link für Mails, der auch nach einer neuen Fassung gültig bleibt.">
-          <EditableDokumentList lagerId={id} existing={loaded.dokumente} />
+          <EditableDokumentList lagerId={id} existing={initial.dokumente} />
         </Section>
 
         <Section title="Grunddaten" description="Diese Angaben erscheinen auf der Lagerseite. Änderungen hier mit «Speichern» sichern.">

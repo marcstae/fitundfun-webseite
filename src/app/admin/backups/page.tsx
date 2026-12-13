@@ -1,4 +1,4 @@
-import { BackupVerwaltung } from "@/components/admin/backup-verwaltung";
+import { BackupVerwaltung } from "@/features/backups/backup-verwaltung";
 
 export default function AdminBackupsPage() {
   return (

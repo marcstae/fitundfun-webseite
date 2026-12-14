@@ -18,8 +18,8 @@
   min-height: 37.5vw;
   /* Bei langen Texten wächst der Himmel über dem Haus. Das Motiv bleibt unten. */
   background:
-    linear-gradient(to top, transparent 36vw, #b7d1dc 37.5vw, #c8dfea),
-    #c8dfea url("/lagerhaus/winterplakat.webp") center bottom / 103.125% auto no-repeat;
+    linear-gradient(to top, transparent 36vw, #b7d1dc 37.5vw),
+    #b7d1dc url("/lagerhaus/winterplakat.webp") center bottom / 103.125% auto no-repeat;
   font-size: clamp(.875rem, 1.24vw, 1.4rem);
 }
 
@@ -162,7 +162,7 @@
     padding: calc(6rem + env(safe-area-inset-top)) var(--rand) 73vw;
     background:
       linear-gradient(to bottom, #c8dfea, #b7d1dc calc(100% - 69vw), transparent calc(100% - 66vw)),
-      #c8dfea url("/lagerhaus/winterplakat.webp") 91% bottom / 190% auto no-repeat;
+      #b7d1dc url("/lagerhaus/winterplakat.webp") 91% bottom / 190% auto no-repeat;
     font-size: clamp(.8125rem, 3.55vw, 1.0625rem);
   }
   .titel h1 { font-size: clamp(3.2rem, 12vw, 4.75rem); max-width: 5.7em; }

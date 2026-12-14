@@ -81,6 +81,23 @@ try {
     });
   }
 
+  await pruefe("Lagerhaus: Route und einzeln aufklappbare Hinweise", async () => {
+    await geh("/lagerhaus");
+    const route = await js(`document.querySelector('main a[href^="https://www.google.com/maps/"]')?.href`);
+    assert.ok(new URL(route).searchParams.get("query")?.includes(await js("document.querySelector('h1').textContent")));
+    const anzahl = await js("document.querySelectorAll('main details').length");
+    if (process.env.TEST_DATEN === "synthetisch") assert.equal(anzahl, 4);
+    // Die Lagerleitung darf alle Hinweise entfernen oder nur einzelne behalten.
+    if (!anzahl) return;
+    assert.ok(await js("document.querySelector('main details').open"));
+    if (anzahl > 1) {
+      await js("document.querySelectorAll('main summary')[1].click()");
+      assert.deepEqual(await js("[...document.querySelectorAll('main details')].slice(0, 2).map(d => d.open)"), [false, true]);
+    }
+    await klick("main details[open] summary", "main summary");
+    assert.equal(await js("document.querySelectorAll('main details[open]').length"), 0);
+  });
+
   await pruefe("Sicherheits-Header: CSP, nosniff, Frame-Schutz, Referrer-Policy", async () => {
     const h = await js("fetch('/', { cache: 'no-store' }).then((r) => Object.fromEntries(r.headers))");
     assert.match(h["content-security-policy"] || "", /default-src 'self'/);

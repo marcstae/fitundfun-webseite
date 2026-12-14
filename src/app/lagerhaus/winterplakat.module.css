@@ -1,0 +1,193 @@
+.seite {
+  --rand: 5.25vw;
+  background: #fffaf0;
+  color: #102840;
+  overflow-wrap: anywhere;
+  font-size: clamp(1rem, 1.2vw, 1.25rem);
+  line-height: 1.55;
+}
+
+.seite h1, .seite h2 {
+  font: 700 clamp(2.125rem, 3.6vw, 4rem)/1.04 var(--font-camp), sans-serif;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+
+.plakat {
+  padding: calc(max(6rem, 8.6vw) + env(safe-area-inset-top)) var(--rand) 4vw;
+  min-height: 37.5vw;
+  /* Bei langen Texten wächst der Himmel über dem Haus. Das Motiv bleibt unten. */
+  background:
+    linear-gradient(to top, transparent 36vw, #b7d1dc 37.5vw, #c8dfea),
+    #c8dfea url("/lagerhaus/winterplakat.webp") center bottom / 103.125% auto no-repeat;
+  font-size: clamp(.875rem, 1.24vw, 1.4rem);
+}
+
+.titel, .links {
+  width: 31vw;
+}
+
+.titel h1 {
+  font-size: 6.55vw;
+  line-height: .92;
+  hyphens: auto;
+  margin: .13em 0 .21em -.03em;
+}
+
+.links, .links a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.6vw;
+}
+
+.links {
+  margin-top: 1.75vw;
+  font-size: clamp(.94rem, 1.13vw, 1.3rem);
+  font-weight: 700;
+}
+
+.links a {
+  gap: .35em;
+  min-height: max(2.875rem, 3.7vw);
+}
+
+.links svg {
+  width: 1.2em;
+  transition: transform .2s;
+}
+
+.links a:hover svg { transform: translate(2px, -2px); }
+
+.route {
+  background: #102840;
+  color: white;
+  border-radius: 3rem;
+  padding-inline: 1.35em;
+  outline-color: #102840;
+  outline-offset: 4px;
+}
+
+.route:hover { background: #1c466a; }
+
+.fakten {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 2rem;
+  padding: clamp(2rem, 3.5vw, 5rem) 4vw;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.fakten li { width: 25%; padding-inline: 1.25vw; }
+.fakten li:not(:nth-child(4n + 1)) { border-left: 1px solid #10284035; }
+.fakten svg { width: auto; height: clamp(3.25rem, 4.2vw, 5.75rem); margin: 0 auto .85rem; }
+.fakten h2 { font-size: clamp(1.25rem, 1.7vw, 2.25rem); letter-spacing: -.018em; }
+.fakten p {
+  max-width: 27ch;
+  margin: .5rem auto 0;
+  color: #3b4d5e;
+  font-size: clamp(.94rem, 1.13vw, 1.375rem);
+  line-height: 1.43;
+}
+
+.infos, .seite footer { margin-inline: var(--rand); }
+
+.infos {
+  position: relative;
+  display: grid;
+  grid-template-columns: 47% 1fr;
+  align-items: center;
+  gap: 6vw;
+  padding-block: 5vw;
+  border-top: 1px solid #10284035;
+}
+
+/* Das Grundbild hält links den Platz frei, auch wenn alle Hinweise geschlossen sind. */
+.bild {
+  aspect-ratio: 4 / 3;
+  border-radius: 1rem;
+  overflow: hidden;
+  /* Etwas Beschnitt verhindert Farbsäume vom benachbarten Viertel. */
+  background: url("/lagerhaus/themen.webp") 0 0 / 201% 201%;
+}
+
+.bild[data-motiv="essen"] { background-position: 100% 0; }
+.bild[data-motiv="bett"] { background-position: 0 100%; }
+.bild[data-motiv="spiel"] { background-position: 100% 100%; }
+
+.infos details .bild {
+  position: absolute;
+  width: 47%;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.zeile {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  border-top: 1px solid #10284035;
+  padding-block: 1rem;
+  font-size: clamp(1.125rem, 1.45vw, 1.75rem);
+  font-weight: 700;
+}
+
+.infos summary { cursor: pointer; list-style: none; }
+.infos summary::-webkit-details-marker { display: none; }
+.infos summary:hover { color: #1c5594; }
+.infos details[open] summary svg:last-child { transform: rotate(45deg); }
+
+@media (max-width: 75rem) {
+  .plakat { min-height: 26rem; }
+  .links { flex-direction: column; align-items: flex-start; gap: 0; }
+  .fakten { padding-inline: 2vw; }
+}
+
+@media (max-width: 60rem) {
+  .fakten li { width: 50%; }
+  .fakten li:nth-child(odd) { border: 0; }
+  .infos { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 1rem; }
+  .infos:has(details) > .bild { display: none; }
+  .infos details .bild { position: static; transform: none; width: 100%; margin-bottom: 1.5rem; }
+}
+
+@media (max-width: 47.99rem) {
+  .seite { --rand: 6vw; }
+  .plakat { min-height: 0; padding: 0; background: none; }
+  .titel {
+    width: auto;
+    padding: calc(6rem + env(safe-area-inset-top)) var(--rand) 73vw;
+    background:
+      linear-gradient(to bottom, #c8dfea, #b7d1dc calc(100% - 69vw), transparent calc(100% - 66vw)),
+      #c8dfea url("/lagerhaus/winterplakat.webp") 91% bottom / 190% auto no-repeat;
+    font-size: clamp(.8125rem, 3.55vw, 1.0625rem);
+  }
+  .titel h1 { font-size: clamp(3.2rem, 12vw, 4.75rem); max-width: 5.7em; }
+  .links {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 5vw;
+    margin: 0 4vw;
+    padding-block: 1.125rem;
+    font-size: clamp(.8125rem, 3.65vw, 1.0625rem);
+  }
+  .route { padding-inline: 1em; }
+  .fakten {
+    border-top: 1px solid #10284035;
+    padding: 1.75rem 0;
+    margin-inline: 5vw;
+  }
+  .fakten svg { height: 3rem; margin-bottom: .7rem; }
+  .fakten h2 { margin: auto; font-size: clamp(1.0625rem, 4.6vw, 1.4375rem); max-width: 12ch; line-height: 1.1; }
+  .fakten p { font-size: .875rem; }
+  .infos { padding-block: 2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .links svg { transition: none; }
+}

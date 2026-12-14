@@ -44,6 +44,7 @@ export function SiteHeader({
   const zuletztGescrollt = React.useRef(0);
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const istLagerhaus = pathname === "/lagerhaus";
   const lagerHref = aktuellesJahr ? `/lager/${aktuellesJahr}` : null;
   const isActive = (href: string) =>
     href === "/lager"
@@ -132,7 +133,9 @@ export function SiteHeader({
           // (Handy: 24 px seitlich, 20 px unter der Statusleiste; ab sm 52/60 px vom Fensterrand).
           isHome
             ? "absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] top-[calc(1.25rem+env(safe-area-inset-top))] bg-transparent sm:top-[3.25rem] lg:top-[3.75rem]"
-            : "sticky top-0 pt-[env(safe-area-inset-top)] border-b border-ink/[0.08] bg-white/[0.92] shadow-[0_8px_30px_rgba(14,28,48,0.04)] backdrop-blur-xl"
+            : istLagerhaus
+              ? "absolute inset-x-0 top-0 pt-[env(safe-area-inset-top)]"
+              : "sticky top-0 pt-[env(safe-area-inset-top)] border-b border-ink/[0.08] bg-white/[0.92] shadow-[0_8px_30px_rgba(14,28,48,0.04)] backdrop-blur-xl"
         )}
       >
         <div
@@ -140,7 +143,9 @@ export function SiteHeader({
             "mx-auto flex max-w-[96rem] items-center justify-between",
             isHome
               ? "h-10 px-6 sm:h-12 sm:px-[3.25rem] lg:px-[3.75rem]"
-              : "h-16 px-4 sm:px-6 lg:px-8"
+              : istLagerhaus
+                ? "h-[clamp(4.25rem,6.4vw,7rem)] max-w-none px-[6vw] md:px-[5.25vw]"
+                : "h-16 px-4 sm:px-6 lg:px-8"
           )}
         >
           <Link
@@ -171,7 +176,8 @@ export function SiteHeader({
               "-mr-[14px] inline-flex h-12 items-center gap-2.5 rounded-full px-3 text-xs font-bold uppercase tracking-[0.16em] transition-opacity sm:-mr-[15px] hover:opacity-70 active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current",
               isHome
                 ? "-translate-y-[3px] text-white [filter:drop-shadow(0_1px_6px_rgba(0,0,0,0.45))] sm:-translate-y-0.5"
-                : "text-ink"
+                : "text-ink",
+              istLagerhaus && "md:mr-0 md:bg-[#fffaf0] md:px-4 md:hover:opacity-100 md:hover:bg-white"
             )}
           >
             <span className="translate-y-px">Menü</span>

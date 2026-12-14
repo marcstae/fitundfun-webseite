@@ -165,7 +165,7 @@ export function sichtbarerKontakt(kontakt: KontaktRecord, zugang: boolean) {
 /** Eigene Punkte der Cockpit-Navigation unter /admin/inhaltsseiten/<key> (Reihenfolge = Navigation). */
 export const INHALTSSEITEN_BEREICHE = [
   { key: "links", label: "Nützliche Links", text: "Erscheinen auf jeder Lagerseite unter «Nützliche Links».", seite: null },
-  { key: "lagerhaus", label: "Lagerhaus", text: "Kopfbild, Haus, Adresse, Kurzfakten und Infos fürs Lager.", seite: "/lagerhaus" },
+  { key: "lagerhaus", label: "Lagerhaus", text: "Hausbild, Adresse, Kurzfakten und Infos fürs Lager.", seite: "/lagerhaus" },
   { key: "kontakt", label: "Kontakt", text: "Überschrift, Kontaktpersonen und Gruppen.", seite: "/kontakt" },
 ] as const;
 

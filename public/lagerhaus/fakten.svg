@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="bett" viewBox="0 0 80 70" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 50 8 22 26 14 28 31M9 47l46 12 16-14V33L55 45 9 35M55 45v17m16-29L28 26m-17 9 17-9M16 33l14-5 11 2-13 6zM35 39l15-9m-9 10 15-9M70 45v4"/>
+    <path d="M40 23l6-6h-6l6-6m8 5 9-8-8-1 8-6" stroke="var(--color-accent-light, #dc4520)"/>
+  </symbol>
+  <symbol id="schuhe" viewBox="0 0 80 70" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(11 40 36)"><path d="M20 19c-5 6-1 19-3 29-1 10 2 16 11 16 8 0 11-6 9-15-1-7 2-16 2-23 1-13-11-18-19-7Zm-2 14q11-5 20 2l-2 9q-11-6-18-1M45 21c-1 8 3 17 2 25-1 10 3 15 11 14 9-1 11-8 8-19-3-10 0-16-1-24-1-15-20-15-20 4ZM46 29q8-6 19-4m-18 13q9-6 18-4"/>
+    <path d="M18 36q10-5 19 2m10-6q8-6 17-4" stroke="var(--color-accent-light, #dc4520)" stroke-width="4.5"/></g><path d="m10 20-4-3m8-2-3-5m9 1V6" stroke="var(--color-accent-light, #dc4520)"/>
+  </symbol>
+  <symbol id="essen" viewBox="0 0 80 70" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 37c1 17 4 23 8 24 10 2 22 2 29 0 5-1 7-13 7-24M15 36h50M20 33q20-16 40 0M36 24v-4h9v5M18 40 9 39v5l9 1m44-5 9-1v5l-9 1M25 44q0 9 3 11"/>
+    <path d="M30 19c-6-5 6-7 1-13m9 7c-4-3 5-7 1-11m9 18c-6-6 5-9 1-14" stroke="var(--color-accent-light, #dc4520)"/>
+  </symbol>
+  <symbol id="mond" viewBox="0 0 80 70" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 11C6 9 5 64 42 61q18-2 23-22C44 54 25 30 40 11Z"/>
+    <path d="m56 8 2 10 9 2-9 2-2 10-2-10-9-2 9-2ZM18 6v9m-5-5h10m46 20v5m-3-3h6" stroke="var(--color-accent-light, #dc4520)"/>
+  </symbol>
+</svg>

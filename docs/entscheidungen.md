@@ -273,3 +273,11 @@ Ergänzung zu E-06 und E-12 vom 14. Dezember 2026. [Cloudflare kann bei einem Ca
 [`tests/produktion.sh`](../tests/produktion.sh) sendet deshalb zusätzlich `fitundfun-Testbot/1.0` im User-Agent. Der bestehende Botfilter ignoriert solche Abrufe. `tests/server.sh` prüft mit derselben Kennung, dass ein `GET` die Datei ausliefert und der Zähler unverändert bleibt.
 
 Für eine rückwirkende Korrektur reicht die alte Browserkennung allein nicht aus. Wir gleichen auch Dokument, Zeitpunkt und die drei unmittelbar folgenden Anfragen an `/api/health` mit dem Requestlog ab.
+
+### E-24 Winterplakat für das Lagerhaus
+
+Am 14. Dezember 2026 wurde für `/lagerhaus` das Winterplakat gewählt (E-05). Das Motiv ist eine Illustration des Ferienheims Albin nach der [Winteransicht des Hauses](https://www.ferienheim-albin.ch/). Das Video und die Gestaltung der Startseite bleiben eigenständig.
+
+Das bisherige Kopfbild aus dem Cockpit erscheint nun bei der Anreise. Ohne Foto zeigt die Seite eine gezeichnete Ankunft. Die Symbole Essen, Bett und Spiele bestimmen die weiteren Motive, damit sie auch nach dem Umsortieren zu den Hinweisen passen. Die Illustrationen in `public/lagerhaus` wurden mit Bildgenerierung erstellt. Sie zeigen beispielhafte Szenen aus dem Lager.
+
+Einträge mit Titel und Text lassen sich mit `details` und `summary` ohne JavaScript aufklappen. Einzelne Titel oder Texte bleiben direkt sichtbar. Das erste aufklappbare Thema ist beim Seitenaufruf offen.

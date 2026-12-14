@@ -40,8 +40,7 @@ for (const inhalt of [bisher, "<p>Eigener Text der Lagerleitung</p>", null]) {
   });
 }
 
-test("Lagerhaus 2027: nur bisherige Texte einmal ersetzen, eigene Angaben und Reihenfolge behalten", () => {
-  const code = readFileSync("pb/pb_migrations/1700000047_lagerhaus_2027.js", "utf8");
+test("Lagerhaus: Migrationen 47 und 48 erhalten eigene Angaben und Reihenfolge", () => {
   const eigenerText = { titel: "Treffpunkt", text: "Wir treffen uns beim Brunnen." };
   const felder: Record<string, unknown> = {
     inhalt: "<p>Eigene Einleitung</p>",
@@ -56,10 +55,12 @@ test("Lagerhaus 2027: nur bisherige Texte einmal ersetzen, eigene Angaben und Re
   };
   let gespeichert = 0;
   const app = { findRecordsByFilter: () => [seite], save: () => gespeichert++ };
-  runInNewContext(code, {
-    migrate: (up: (app: unknown) => void) => { up(app); up(app); },
-  });
-  assert.equal(gespeichert, 1);
+  for (const datei of ["1700000047_lagerhaus_2027.js", "1700000048_lagerhaus_hinweise.js"]) {
+    runInNewContext(readFileSync(`pb/pb_migrations/${datei}`, "utf8"), {
+      migrate: (up: (app: unknown) => void) => { up(app); up(app); },
+    });
+  }
+  assert.equal(gespeichert, 2);
   assert.equal(felder.inhalt, "<p>Eigene Einleitung</p>");
   assert.deepEqual(structuredClone(felder.daten), {
     hinweis: "",

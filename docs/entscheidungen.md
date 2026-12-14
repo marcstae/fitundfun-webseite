@@ -278,6 +278,8 @@ Für eine rückwirkende Korrektur reicht die alte Browserkennung allein nicht au
 
 Am 14. Dezember 2026 wurde für `/lagerhaus` das Winterplakat gewählt (E-05). Das Motiv ist eine Illustration des Ferienheims Albin nach der [Winteransicht des Hauses](https://www.ferienheim-albin.ch/). Das Video und die Gestaltung der Startseite bleiben eigenständig. Das Plakat hat keine kleine Überschrift über dem Namen, damit unter den Knöpfen Luft bleibt. Das Haus heisst darauf «Lagerhaus Albin», der Routenknopf «Google Maps».
 
-Das bisherige Kopfbild aus dem Cockpit erscheint nun bei der Anreise. Ohne Foto zeigt die Seite eine gezeichnete Ankunft. Die Symbole Essen, Bett und Spiele bestimmen die weiteren Motive, damit sie auch nach dem Umsortieren zu den Hinweisen passen. Die Illustrationen in `public/lagerhaus` wurden mit Bildgenerierung erstellt. Sie zeigen beispielhafte Szenen aus dem Lager.
+Die Symbole Anreise, Essen, Bett und Spiele bestimmen die Motive auch nach dem Umsortieren. Das Hausbild aus dem Cockpit erscheint bei geschlossenen Hinweisen und bei anderen Symbolen. Ohne eigenes Foto dient die Anreise als Hausbild. Die Illustrationen in `public/lagerhaus` wurden mit Bildgenerierung erstellt. Der Blick von der Via Plaun Rueun über den Hang, das Dachzimmer und der Spielraum orientieren sich an den [Fotos des Ferienheims Albin](https://www.ferienheim-albin.ch/unser-haus).
+
+Die Daten und Zeiten folgen dem [Wochenprogramm 2027](https://fitund.fun/lager/2027) vom 7. Dezember 2026. Hinweise aus dem Vorjahr sind in der Fussnote ausgewiesen. Migration 47 ersetzt nur unveränderte Standardtexte. Im Datenvergleich können sich `seiten.inhalt` und `seiten.daten` ändern.
 
 Einträge mit Titel und Text lassen sich mit `details` und `summary` ohne JavaScript aufklappen. Einzelne Titel oder Texte bleiben direkt sichtbar. Das erste aufklappbare Thema ist beim Seitenaufruf offen.

@@ -91,7 +91,7 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
 
   return (
     <div className="space-y-5">
-      <Block titel="Winterplakat" text="Name und Adresse stehen auf dem Plakat. Das Hausbild erscheint unten bei den Infos zur Anreise. Ohne Foto erscheint dort eine Illustration.">
+      <Block titel="Winterplakat" text="Name und Adresse stehen auf dem Plakat. Das Hausbild erscheint, wenn alle Hinweise zugeklappt sind. Ohne Foto sieht man die Anreise.">
         <MediaField
           label="Eigenes Hausbild"
           current={bildEntfernen ? "" : bild?.name || bildName}
@@ -141,7 +141,7 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
         <EintragListe name="Kurzfakt" eintraege={haus.fakten} onChange={(v) => setHaus("fakten", v)} />
       </Block>
 
-      <Block titel="Abschnitt mit Infos" text="Einträge mit Titel und Text lassen sich aufklappen. Die Symbole Essen, Bett und Spiele zeigen eigene Illustrationen. Die übrigen zeigen das Hausbild.">
+      <Block titel="Abschnitt mit Infos" text="Einträge mit Titel und Text lassen sich aufklappen. Die Symbole Anreise, Essen, Bett und Spiele zeigen eigene Illustrationen. Die übrigen zeigen das Hausbild.">
         <Feld id="lh-infos-titel" label="Überschrift" value={haus.infosTitel} onChange={(v) => setHaus("infosTitel", v)} />
         <EintragListe name="Info" eintraege={haus.infos} onChange={(v) => setHaus("infos", v)} />
       </Block>

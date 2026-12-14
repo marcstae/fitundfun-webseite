@@ -1,4 +1,4 @@
-import { ArrowUp, ArrowUpRight, MapPin, Plus } from "lucide-react";
+import { ArrowUpRight, MapPin, Plus } from "lucide-react";
 import { INHALT_ICONS } from "@/features/inhalte/inhalt-icons";
 import { getSeite } from "@/features/inhalte/oeffentlich";
 import { type IconKey, LAGERHAUS_EINLEITUNG, lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
@@ -21,7 +21,7 @@ function FaktSymbol({ icon }: { icon: IconKey }) {
 }
 
 function Themenbild({ icon, foto }: { icon?: IconKey; foto?: string }) {
-  const hausbild = !icon || !["essen", "bett", "spiel"].includes(icon);
+  const hausbild = !icon || !["auto", "essen", "bett", "spiel"].includes(icon);
   return (
     <div aria-hidden="true" className={styles.bild} data-motiv={icon}>
       {hausbild && foto && <img src={foto} alt="" loading="lazy" className="size-full object-cover" />}
@@ -37,7 +37,7 @@ export default async function LagerhausPage() {
   const ersteInfo = haus.infos.findIndex(({ titel, text }) => titel && text);
 
   return (
-    <div id="lagerhaus" className={styles.seite}>
+    <div className={styles.seite}>
       <header className={styles.plakat}>
         <div className={styles.titel}>
           <h1>{haus.name}</h1>
@@ -93,12 +93,7 @@ export default async function LagerhausPage() {
         </div>
       </div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-ink/20 py-7 text-sm">
-        {haus.hinweis && <p className="max-w-prose">{haus.hinweis}</p>}
-        <a href="#lagerhaus" className="inline-flex min-h-11 items-center gap-2 font-bold hover:underline">
-          Nach oben <ArrowUp className="size-4" aria-hidden />
-        </a>
-      </footer>
+      {haus.hinweis && <footer className="border-t border-ink/20 py-7 text-sm">{haus.hinweis}</footer>}
     </div>
   );
 }

@@ -25,6 +25,10 @@ migrate(
     ]);
     const daten = JSON.parse(seite.getString("daten") || "null");
     let geaendert = false;
+    if (daten?.hinweis === "Die Zeiten stammen aus dem Wochenprogramm 2027. Die Hinweise zu Hausregeln, Gepäck, Parkieren und Lunch beruhen auf den Lagerinfos 2026.") {
+      daten.hinweis = "Die Hinweise stammen aus früheren Lagern. Für eure Lagerwoche gelten die aktuellen Infos der Lagerleitung.";
+      geaendert = true;
+    }
     for (const info of Array.isArray(daten?.infos) ? daten.infos : []) {
       if (!texte.has(info?.text)) continue;
       info.text = texte.get(info.text);
@@ -33,7 +37,7 @@ migrate(
     if (geaendert) seite.set("daten", daten);
 
     if (seite.getString("inhalt") === '<p>Vom 6. bis 13. Februar 2027 wohnen wir im Ferienheim Albin (Casa Crestneder) in Brigels. Das Wochenprogramm findet ihr bei den <a href="/lager/2027">Lagerinfos 2027</a>.</p>') {
-      seite.set("inhalt", '<p>Das Ferienheim Albin in Brigels ist unser Zuhause während der Lagerwoche. Hier essen wir gemeinsam und verbringen die Abende mit Spielen und <a href="/lager/2027">Lagerprogramm</a>.</p>');
+      seite.set("inhalt", "<p>Das Ferienheim Albin in Brigels ist unser Zuhause während der Lagerwoche. Hier essen wir gemeinsam und verbringen die Abende mit Spielen und Lagerprogramm.</p>");
       geaendert = true;
     }
     if (geaendert) app.save(seite);

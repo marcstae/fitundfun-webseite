@@ -74,13 +74,13 @@ export const LAGERHAUS_STANDARD: LagerhausInhalt = {
       text: "Spiele, Bücher oder ein Musikinstrument sind willkommen. Für Tischtennis eigene Schläger und Bälle mitbringen. Beamer und Soundanlage sind vorhanden.",
     },
   ],
-  hinweis: "Die Zeiten stammen aus dem Wochenprogramm 2027. Die Hinweise zu Hausregeln, Gepäck, Parkieren und Lunch beruhen auf den Lagerinfos 2026.",
+  hinweis: "Die Hinweise stammen aus früheren Lagern. Für eure Lagerwoche gelten die aktuellen Infos der Lagerleitung.",
 };
 
 /** Bisherige Standardtexte der Seitenspalten titel und inhalt. */
 export const LAGERHAUS_TITEL = "Unser Lagerhaus";
 export const LAGERHAUS_EINLEITUNG =
-  '<p>Das Ferienheim Albin in Brigels ist unser Zuhause während der Lagerwoche. Hier essen wir gemeinsam und verbringen die Abende mit Spielen und <a href="/lager/2027">Lagerprogramm</a>.</p>';
+  "<p>Das Ferienheim Albin in Brigels ist unser Zuhause während der Lagerwoche. Hier essen wir gemeinsam und verbringen die Abende mit Spielen und Lagerprogramm.</p>";
 
 export const KONTAKT_TITEL = "Kontakt";
 

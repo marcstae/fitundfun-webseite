@@ -89,7 +89,8 @@ try {
     const anzahl = await js("document.querySelectorAll('main details').length");
     if (process.env.TEST_DATEN === "synthetisch") {
       assert.equal(anzahl, 4);
-      assert.ok(await js(`!!document.querySelector('main a[href="/lager/2027"]')`));
+      assert.ok(await js(`!document.querySelector('main .richtext a, main details a, main footer a')`));
+      assert.doesNotMatch(await js("document.querySelector('main').textContent"), /\b20\d{2}\b/);
     }
     // Die Lagerleitung darf alle Hinweise entfernen oder nur einzelne behalten.
     if (!anzahl) return;

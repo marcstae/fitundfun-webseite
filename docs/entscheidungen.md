@@ -265,3 +265,11 @@ Ergänzung zu E-20 vom 14. Dezember 2026. Next.js konnte eine bereits verworfene
 Der [öffentliche Cache](../src/lib/cache.ts) gilt pro Webserver-Prozess. Die Seiten entstehen bei der Anfrage aus den gemeinsam gespeicherten Listen. Damit kann keine ältere HTML-Kopie die erneuerten Daten verdecken. Beim ersten Abruf nach einem Neustart muss PocketBase erreichbar sein. Bereits geladene Listen überbrücken anschliessend kurze Ausfälle. Dokumente, Freischaltungen und Albumlinks bleiben vom Cache ausgenommen.
 
 `tests/integration.sh` speichert eine Änderung, startet den Webserver vor dem nächsten Lesen neu, lädt die Startseite und stoppt die Testdatenbank. Die Lagerseite muss dann die neue Beschreibung zeigen und den geschützten Albumlink zurückhalten.
+
+### E-23 Produktionscheck von der Downloadstatistik ausschliessen
+
+Ergänzung zu E-06 und E-12 vom 14. Dezember 2026. [Cloudflare kann bei einem Cache-Miss eine `HEAD`-Anfrage als `GET` weiterleiten](https://developers.cloudflare.com/cache/concepts/cache-behavior/). Mit der bisherigen Browserkennung sah die Linkprüfung für den Webserver wie ein normaler PDF-Abruf aus.
+
+[`tests/produktion.sh`](../tests/produktion.sh) sendet deshalb zusätzlich `fitundfun-Testbot/1.0` im User-Agent. Der bestehende Botfilter ignoriert solche Abrufe. `tests/server.sh` prüft mit derselben Kennung, dass ein `GET` die Datei ausliefert und der Zähler unverändert bleibt.
+
+Für eine rückwirkende Korrektur reicht die alte Browserkennung allein nicht aus. Wir gleichen auch Dokument, Zeitpunkt und die drei unmittelbar folgenden Anfragen an `/api/health` mit dem Requestlog ab.

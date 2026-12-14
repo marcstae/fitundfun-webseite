@@ -47,6 +47,11 @@ dl dokumente $PUB -A "$WIN" -H 'CF-Connecting-IP: 198.51.100.2' >/dev/null
 pruefe "Zweiter Abruf derselben Person wird gespeichert (Auswertung zählt einmal)" 2 "$(anzahl download)"
 pruefe "HEAD liefert 200" 200 "$(curl -s -o /dev/null -w "%{http_code}" -I "$W/api/download/dokumente/$PUB/datei.pdf" -A "$WIN" -H 'CF-Connecting-IP: 198.51.100.3')"
 pruefe "HEAD zählt nicht" 2 "$(anzahl download)"
+# Die tatsächliche Kennung des Live-Tests mit einem vom CDN umgeschriebenen GET prüfen.
+testbot=$(sed -n 's/^UA="\(.*\)"$/\1/p' "$R/tests/produktion.sh")
+pruefe "Produktionscheck hat eine eigene Kennung" ja "$([ -n "$testbot" ] && echo ja)"
+pruefe "Produktionscheck bekommt die Datei" 200 "$(dl dokumente "$PUB" -A "$testbot")"
+pruefe "Produktionscheck zählt auch als GET nicht" 2 "$(anzahl download)"
 dl dokumente $PUB -A "$WIN" -H 'CF-Connecting-IP: 198.51.100.3' -H 'Range: bytes=5000-' >/dev/null
 pruefe "Fortsetzung (Range ab 5000) zählt nicht" 2 "$(anzahl download)"
 dl dokumente $PUB -A "$WIN" -H 'CF-Connecting-IP: 198.51.100.2' -H 'Range: bytes=0-' >/dev/null

@@ -96,7 +96,7 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 | Mehrere Einträge in `einstellungen` | Vor einer Bereinigung Backup erstellen und die Felder, Dateien und Aufbewahrungsfrist abgleichen. Bei uneindeutiger Frist bleibt das Löschen alter Statistikereignisse ausgesetzt. |
 | Google: «Zugriffsverbot (403)» | Cloudflare-Sicherheitsereignisse für Googlebot ansehen. «Block AI training crawlers» → «Training» muss auf «Allow» stehen; «Nur Schweiz…» → verifizierte Bots müssen ausgenommen sein (E-14). |
 | Plötzlich Besuche aus fernen Ländern | Scanner. Neue Zertifikate erscheinen in den Certificate-Transparency-Logs, Scanner kommen innerhalb von Minuten. Die Länderregel hält sie fern; einzelne Einträge nach E-12 entfernen. |
-| Test-Downloads verfälschen die Statistik | Nur `GET` ab Byte 0 zählt. Für Tests `HEAD` nehmen (`curl -I`). |
+| Test-Downloads verfälschen die Statistik | Für Live-Tests `bash tests/produktion.sh` verwenden. Auch bei `HEAD` die Testbot-Kennung aus dem Skript mitsenden, weil Cloudflare daraus einen `GET` machen kann (E-23). |
 
 **DNS-Regeln, die man nicht vergessen darf:**
 - **Nameserver wechseln:** Beim alten Anbieter alle Einträge löschen. Sonst lernen manche Resolver die alten Daten immer wieder.

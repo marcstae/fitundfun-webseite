@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Live-Prüfung der öffentlichen Website, nur lesend und ohne Statistik-Zählung (kein JavaScript, Downloads
-# nur per HEAD): DNS und DNSSEC (über DNS-over-HTTPS, nicht über den lokalen Router), Weiterleitungen,
+# Live-Prüfung der öffentlichen Website, nur lesend und ohne Statistik-Zählung.
+# DNS und DNSSEC (über DNS-over-HTTPS, nicht über den lokalen Router), Weiterleitungen,
 # Seiten, Sitemap, CSP, CORS der API, Dokument-Links, Bot-Regel. Nach Deploys, DNS- oder Cloudflare-Änderungen.
 # Aufruf: bash tests/produktion.sh [https://fitund.fun]
 set -u
@@ -8,7 +8,8 @@ SITE=${1:-https://fitund.fun}
 HOST=${SITE#https://}
 API=https://api.$HOST
 ALT=https://fitundfun.marcstaeuble.ch
-UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+# Cloudflare kann HEAD bei PDFs als GET weiterreichen. Der Bot-Zusatz schliesst auch diesen GET von der Statistik aus.
+UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 fitundfun-Testbot/1.0"
 # Namensauflösung über DNS-over-HTTPS: Ein lokaler Router-Cache verfälscht sonst das Ergebnis.
 DOH=https://cloudflare-dns.com/dns-query
 k() { curl -s --doh-url "$DOH" --max-time 20 "$@"; }
@@ -44,7 +45,7 @@ enthaelt "Titel mit Brigels" "<title>fit&amp;fun Lager Brigels</title>" "$seite"
 enthaelt "Open-Graph-Bild auf neuer Domain" "og:image\" content=\"$SITE/" "$seite"
 enthaelt "CSP begrenzt Browser-API-Aufrufe auf die Website" "connect-src 'self';" "$(k -o /dev/null -D - -A "$UA" "$SITE/" | grep -i '^content-security-policy')"
 
-echo "== Dokumente (HEAD, zählt nicht)"
+echo "== Dokumente (HEAD mit Testbot-Kennung)"
 lager=$(echo "$dok" | grep -oE "/lager/[0-9]{4}")
 link=$(holen "$SITE$lager" | grep -oE '/api/download/dokumente/[a-z0-9]{15}/[^"?# ]+' | head -1)
 if [ -n "$link" ]; then

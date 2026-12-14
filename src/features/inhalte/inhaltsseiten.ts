@@ -42,7 +42,7 @@ export type LagerhausInhalt = {
 };
 
 export const LAGERHAUS_STANDARD: LagerhausInhalt = {
-  name: "Ferienheim Albin",
+  name: "Lagerhaus Albin",
   adresse: "Via Cadruvi Sut 20, 7165 Breil/Brigels",
   website: "https://www.ferienheim-albin.ch/",
   fakten: [

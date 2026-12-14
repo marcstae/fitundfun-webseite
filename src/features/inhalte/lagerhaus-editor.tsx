@@ -32,7 +32,6 @@ const ohneLeere = (eintraege: Eintrag[]) =>
 
 export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
   const [id, setId] = React.useState(seite?.id);
-  // Kopfbild = erstes Bild der Seite (seiten.bilder); ohne eigenes Bild das Vorschaubild der Startseite.
   const [bildName, setBildName] = React.useState(seite?.bilder?.[0] || "");
   const [bild, setBild] = React.useState<File | null>(null);
   const [bildEntfernen, setBildEntfernen] = React.useState(false);
@@ -92,14 +91,9 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
 
   return (
     <div className="space-y-5">
-      <Block titel="Kopfbereich" text="Bild und Texte oben auf der Seite.">
-        {bildUrl ? null : (
-          <p className="rounded-xl bg-sand p-4 text-sm font-semibold text-muted">
-            Zurzeit erscheint das Vorschaubild der Startseite. Lade ein eigenes Bild hoch, um es zu ersetzen.
-          </p>
-        )}
+      <Block titel="Winterplakat" text="Name und Adresse stehen auf dem Plakat. Das Hausbild erscheint unten bei den Infos zur Anreise. Ohne Foto erscheint dort eine Illustration.">
         <MediaField
-          label="Eigenes Kopfbild"
+          label="Eigenes Hausbild"
           current={bildEntfernen ? "" : bild?.name || bildName}
           removeLabel="Eigenes Bild entfernen"
           onRemove={() => {
@@ -140,15 +134,15 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
         />
       </Block>
 
-      <Block titel="Einleitung" text="Der Text unter den beiden Knöpfen.">
+      <Block titel="Einleitung" text="Der Text vor den aufklappbaren Infos.">
         <MinimalEditor label="Einleitung" value={wert.einleitung} onChange={(einleitung) => setWert((w) => ({ ...w, einleitung }))} />
       </Block>
 
-      <Block titel="Kurzfakten" text="Dunkle Kacheln, je zwei nebeneinander. Am besten kurz halten.">
+      <Block titel="Kurzfakten" text="Kurze Hinweise mit Symbolen direkt unter dem Plakat.">
         <EintragListe name="Kurzfakt" eintraege={haus.fakten} onChange={(v) => setHaus("fakten", v)} />
       </Block>
 
-      <Block titel="Abschnitt mit Infos" text="Liste mit Symbolen unter den Kurzfakten. Ohne Einträge verschwindet der Abschnitt.">
+      <Block titel="Abschnitt mit Infos" text="Einträge mit Titel und Text lassen sich aufklappen. Die Symbole Essen, Bett und Spiele zeigen eigene Illustrationen. Die übrigen zeigen das Hausbild.">
         <Feld id="lh-infos-titel" label="Überschrift" value={haus.infosTitel} onChange={(v) => setHaus("infosTitel", v)} />
         <EintragListe name="Info" eintraege={haus.infos} onChange={(v) => setHaus("infos", v)} />
       </Block>

@@ -280,6 +280,6 @@ Am 14. Dezember 2026 wurde für `/lagerhaus` das Winterplakat gewählt (E-05). D
 
 Die Symbole Anreise, Essen, Bett und Spiele bestimmen die Motive auch nach dem Umsortieren. Das Hausbild aus dem Cockpit erscheint bei geschlossenen Hinweisen und bei anderen Symbolen. Ohne eigenes Foto dient die Anreise als Hausbild. Die Illustrationen in `public/lagerhaus` wurden mit Bildgenerierung erstellt. Der Blick von der Via Plaun Rueun über den Hang, das Dachzimmer und der Spielraum orientieren sich an den [Fotos des Ferienheims Albin](https://www.ferienheim-albin.ch/unser-haus).
 
-Die Daten und Zeiten folgen dem [Wochenprogramm 2027](https://fitund.fun/lager/2027) vom 7. Dezember 2026. Hinweise aus dem Vorjahr sind in der Fussnote ausgewiesen. Migration 47 ersetzt nur unveränderte Standardtexte. Im Datenvergleich können sich `seiten.inhalt` und `seiten.daten` ändern.
+«Gut zu wissen» bleibt eine kurze Orientierung zum Haus. Die Standardtexte kommen ohne Links, Jahreszahlen und Wochenprogramm aus, damit sie über mehrere Lager hinweg passen. Migration 48 ersetzt nur die unveränderten Texte aus Migration 47. Im Datenvergleich können sich `seiten.inhalt` und `seiten.daten` ändern.
 
 Einträge mit Titel und Text lassen sich mit `details` und `summary` ohne JavaScript aufklappen. Einzelne Titel oder Texte bleiben direkt sichtbar. Das erste aufklappbare Thema ist beim Seitenaufruf offen.

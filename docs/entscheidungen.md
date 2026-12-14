@@ -276,7 +276,7 @@ Für eine rückwirkende Korrektur reicht die alte Browserkennung allein nicht au
 
 ### E-24 Winterplakat für das Lagerhaus
 
-Am 14. Dezember 2026 wurde für `/lagerhaus` das Winterplakat gewählt (E-05). Das Motiv ist eine Illustration des Ferienheims Albin nach der [Winteransicht des Hauses](https://www.ferienheim-albin.ch/). Das Video und die Gestaltung der Startseite bleiben eigenständig.
+Am 14. Dezember 2026 wurde für `/lagerhaus` das Winterplakat gewählt (E-05). Das Motiv ist eine Illustration des Ferienheims Albin nach der [Winteransicht des Hauses](https://www.ferienheim-albin.ch/). Das Video und die Gestaltung der Startseite bleiben eigenständig. Das Plakat hat keine kleine Überschrift über dem Namen, damit unter den Knöpfen Luft bleibt. Das Haus heisst darauf «Lagerhaus Albin», der Routenknopf «Google Maps».
 
 Das bisherige Kopfbild aus dem Cockpit erscheint nun bei der Anreise. Ohne Foto zeigt die Seite eine gezeichnete Ankunft. Die Symbole Essen, Bett und Spiele bestimmen die weiteren Motive, damit sie auch nach dem Umsortieren zu den Hinweisen passen. Die Illustrationen in `public/lagerhaus` wurden mit Bildgenerierung erstellt. Sie zeigen beispielhafte Szenen aus dem Lager.
 

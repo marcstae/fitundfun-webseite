@@ -17,7 +17,7 @@ test("lagerhausInhalt: ohne Daten die bisherigen Texte, gespeicherte Werte gepr�
   assert.deepEqual(inhalt.fakten, [{ icon: "info", titel: "Neu", text: "" }]); // leere und kaputte Einträge weg
   assert.deepEqual(inhalt.infos, []); // bewusst geleert → Abschnitt verschwindet
   assert.equal(inhalt.hinweis, "");
-  assert.match(mapsUrl(inhalt), /query=Ferienheim%20Albin%2C%20Via%20Cadruvi/);
+  assert.match(mapsUrl(inhalt), /query=Lagerhaus%20Albin%2C%20Via%20Cadruvi/);
 });
 
 test("sichtbarerKontakt: geschützte Angaben nur mit Lagerpasswort", () => {

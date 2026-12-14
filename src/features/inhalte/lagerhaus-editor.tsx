@@ -115,7 +115,6 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
             }}
           />
         </MediaField>
-        <Feld id="lh-titel" label="Kleine Überschrift" value={wert.titel} onChange={(titel) => setWert((w) => ({ ...w, titel }))} />
         <Feld id="lh-name" label="Name des Hauses" value={haus.name} onChange={(v) => setHaus("name", v)} />
         <Feld
           id="lh-adresse"

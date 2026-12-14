@@ -1,7 +1,7 @@
-import { ArrowUp, ArrowUpRight, MapPin, Plus, Snowflake } from "lucide-react";
+import { ArrowUp, ArrowUpRight, MapPin, Plus } from "lucide-react";
 import { INHALT_ICONS } from "@/features/inhalte/inhalt-icons";
 import { getSeite } from "@/features/inhalte/oeffentlich";
-import { type IconKey, LAGERHAUS_EINLEITUNG, LAGERHAUS_TITEL, lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
+import { type IconKey, LAGERHAUS_EINLEITUNG, lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
 import { publicFileUrl } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
 import styles from "./winterplakat.module.css";
@@ -40,10 +40,6 @@ export default async function LagerhausPage() {
     <div id="lagerhaus" className={styles.seite}>
       <header className={styles.plakat}>
         <div className={styles.titel}>
-          <p className="flex items-center gap-2.5 text-xs font-bold tracking-[0.14em] uppercase lg:text-[1vw]">
-            <Snowflake className="size-5 shrink-0" aria-hidden />
-            {seite?.titel || LAGERHAUS_TITEL}
-          </p>
           <h1>{haus.name}</h1>
           <p className="flex items-center gap-1.5 font-semibold">
             <MapPin className="size-[1.15em] shrink-0" aria-hidden />
@@ -52,7 +48,7 @@ export default async function LagerhausPage() {
         </div>
         <div className={styles.links}>
           <a href={mapsUrl(haus)} target="_blank" rel="noopener noreferrer" className={styles.route}>
-            Route planen <ArrowUpRight aria-hidden />
+            Google Maps <ArrowUpRight aria-hidden />
           </a>
           {haus.website && (
             <a href={haus.website} target="_blank" rel="noopener noreferrer">

@@ -83,10 +83,14 @@ try {
 
   await pruefe("Lagerhaus: Route und einzeln aufklappbare Hinweise", async () => {
     await geh("/lagerhaus");
+    assert.ok(await js(`!document.querySelector('main a[href="#lagerhaus"]')`));
     const route = await js(`document.querySelector('main a[href^="https://www.google.com/maps/"]')?.href`);
     assert.ok(new URL(route).searchParams.get("query")?.includes(await js("document.querySelector('h1').textContent")));
     const anzahl = await js("document.querySelectorAll('main details').length");
-    if (process.env.TEST_DATEN === "synthetisch") assert.equal(anzahl, 4);
+    if (process.env.TEST_DATEN === "synthetisch") {
+      assert.equal(anzahl, 4);
+      assert.ok(await js(`!!document.querySelector('main a[href="/lager/2027"]')`));
+    }
     // Die Lagerleitung darf alle Hinweise entfernen oder nur einzelne behalten.
     if (!anzahl) return;
     assert.ok(await js("document.querySelector('main details').open"));

@@ -109,13 +109,13 @@
   aspect-ratio: 4 / 3;
   border-radius: 1rem;
   overflow: hidden;
-  /* Etwas Beschnitt verhindert Farbsäume vom benachbarten Viertel. */
-  background: url("/lagerhaus/themen.webp") 0 0 / 201% 201%;
+  background: url("/lagerhaus/ankunft.webp") center / cover;
 }
 
-.bild[data-motiv="essen"] { background-position: 100% 0; }
-.bild[data-motiv="bett"] { background-position: 0 100%; }
-.bild[data-motiv="spiel"] { background-position: 100% 100%; }
+.infos:has(details[open]) > .bild img { display: none; }
+.bild[data-motiv="essen"] { background-image: url("/lagerhaus/lunch.webp"); }
+.bild[data-motiv="bett"] { background-image: url("/lagerhaus/dachzimmer.webp"); }
+.bild[data-motiv="spiel"] { background-image: url("/lagerhaus/spielraum.webp"); }
 
 .infos details .bild {
   position: absolute;
@@ -150,7 +150,7 @@
   .fakten li { width: 50%; }
   .fakten li:nth-child(odd) { border: 0; }
   .infos { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 1rem; }
-  .infos:has(details) > .bild { display: none; }
+  .infos:has(details[open]) > .bild { display: none; }
   .infos details .bild { position: static; transform: none; width: 100%; margin-bottom: 1.5rem; }
 }
 

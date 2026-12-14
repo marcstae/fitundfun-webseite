@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { LAGERHAUS_STANDARD } from "./inhaltsseiten.ts";
 
 const migration = readFileSync("pb/pb_migrations/1700000023_lagerhaus_lagerinfos.js", "utf8");
 const bisher = "<p>Das Ferienheim Albin liegt im alten Dorfkern von Brigels, ruhig auf einer Sonnenterrasse mit Blick auf die Bündner Berge. Hier schlafen, kochen, essen und verbringen wir die Abende gemeinsam. Skifahren, Schlitteln und Winterwandern beginnen direkt vor der Haustür: Die Talstation der Bergbahnen ist in 5 Minuten erreichbar.</p>";
@@ -38,3 +39,30 @@ for (const inhalt of [bisher, "<p>Eigener Text der Lagerleitung</p>", null]) {
     }
   });
 }
+
+test("Lagerhaus 2027: nur bisherige Texte einmal ersetzen, eigene Angaben und Reihenfolge behalten", () => {
+  const code = readFileSync("pb/pb_migrations/1700000047_lagerhaus_2027.js", "utf8");
+  const eigenerText = { titel: "Treffpunkt", text: "Wir treffen uns beim Brunnen." };
+  const felder: Record<string, unknown> = {
+    inhalt: "<p>Eigene Einleitung</p>",
+    daten: {
+      hinweis: "",
+      infos: [eigenerText, { titel: "Verpflegung", text: "Am Vorabend bei der Küche anmelden und einen Tagesrucksack mitbringen. Tee steht immer bereit, die Kaffeemaschine ist gratis nutzbar." }],
+    },
+  };
+  const seite = {
+    getString: (feld: string) => feld === "daten" ? JSON.stringify(felder.daten) : felder[feld],
+    set: (feld: string, wert: unknown) => { felder[feld] = wert; },
+  };
+  let gespeichert = 0;
+  const app = { findRecordsByFilter: () => [seite], save: () => gespeichert++ };
+  runInNewContext(code, {
+    migrate: (up: (app: unknown) => void) => { up(app); up(app); },
+  });
+  assert.equal(gespeichert, 1);
+  assert.equal(felder.inhalt, "<p>Eigene Einleitung</p>");
+  assert.deepEqual(structuredClone(felder.daten), {
+    hinweis: "",
+    infos: [eigenerText, { titel: "Verpflegung", text: LAGERHAUS_STANDARD.infos[1].text }],
+  });
+});

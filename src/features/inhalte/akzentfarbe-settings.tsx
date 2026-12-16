@@ -26,7 +26,7 @@ const WAHLEN = [
   {
     feld: "akzentfarbe_dunkel",
     titel: "Auf dunklem Grund",
-    text: "Die Farbe erscheint bei «Aktuell» und «Dokumente» im Menü, beim Lager-Knopf und beim «&» auf der Startseite sowie in den gezeichneten Symbolen beim Lagerhaus.",
+    text: "Die Farbe erscheint bei «Aktuell» im Menü, beim Lager-Knopf und beim «&» auf der Startseite sowie in den gezeichneten Symbolen beim Lagerhaus.",
     standard: AKZENT_DUNKEL_STANDARD,
     standardName: "Signalorange",
     gegen: DUNKLER_GRUND,

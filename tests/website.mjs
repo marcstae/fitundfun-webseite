@@ -129,14 +129,35 @@ try {
     assert.ok(await js(`!!document.querySelector('a[href^="${aktuell}"]')`));
   });
 
-  await pruefe("Handy-Menü: öffnet, zeigt Lagerjahre/Lagerhaus/Kontakt, Escape schliesst", async () => {
+  async function hochwischen(selector) {
+    const element = `document.querySelector('${selector}')`;
+    assert.ok(await bis(() => js(`${element}.getAnimations().every(a => a.playState === 'finished')`)));
+    const oben = `${element}.getBoundingClientRect().top`;
+    const vorher = await js(oben);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 150, y: 560 }] });
+    await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 150, y: 460 }] });
+    const folgt = await bis(() => js(`${oben} < ${vorher - 5} && ${oben} > ${vorher - 25}`), 1500);
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    assert.ok(folgt, `${selector} gibt leicht nach`);
+    assert.ok(await bis(() => js(`Math.abs(${oben} - ${vorher}) < 1`)), "wieder am Ausgangspunkt");
+  }
+
+  await pruefe("Handy: Startseite und Menü federn beim Hochwischen zurück, Escape schliesst", async () => {
     await handy();
+    await geh("/");
+    await hydriert("main");
+    await hochwischen(".camp-hero-bottom");
     await geh("/kontakt");
     await hydriert("header button");
     await klick("header button[aria-haspopup], header button[aria-label*='Menü'], header button", "header button");
     assert.ok(await bis(() => js("!!document.querySelector('[role=dialog]')")), "Dialog offen");
+    assert.ok(await bis(() => js(`!document.querySelector('header img').checkVisibility({ opacityProperty: true })
+      && document.querySelector('[role=dialog] img').checkVisibility({ opacityProperty: true })`)), "Nur das Logo im Menü ist sichtbar");
+    assert.ok(await js("document.querySelector('[role=dialog]').offsetTop >= document.querySelector('body > header').offsetHeight"));
     const links = await js("[...document.querySelectorAll('[role=dialog] a')].map((a) => a.getAttribute('href'))");
-    for (const ziel of ["/lager", "/lagerhaus", "/kontakt"]) assert.ok(links.includes(ziel), `Link ${ziel}`);
+    for (const ziel of [aktuell, "/lager", "/lagerhaus", "/kontakt"]) assert.ok(links.includes(ziel), `Link ${ziel}`);
+    assert.ok(!links.some(link => link.endsWith("#dokumente")));
+    await hochwischen("[role=dialog]");
     assert.equal(await js("document.querySelector('[role=dialog] a[aria-current=page]')?.getAttribute('href')"), "/kontakt");
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
@@ -204,6 +225,23 @@ try {
     await sleep(800);
     assert.equal(await js("!!document.querySelector('input[name=password]')"), false);
     assert.equal(new URL(await js("location.href")).host, new URL(BASIS).host);
+  });
+
+  await pruefe("Lagerpasswort bleibt über der Handytastatur bedienbar", async () => {
+    await handy();
+    await geh(internLink);
+    await hydriert("input[name=password]");
+    // Wie beim Fokussieren unter iOS wird der sichtbare Bereich kleiner und verschiebt sich.
+    await js(`Object.defineProperty(visualViewport, 'height', { value: 380, configurable: true });
+      visualViewport.dispatchEvent(new Event('resize'));
+      Object.defineProperty(visualViewport, 'offsetTop', { value: 40, configurable: true });
+      visualViewport.dispatchEvent(new Event('scroll'))`);
+    assert.ok(await bis(() => js(`(() => {
+      const dialog = document.querySelector('[role=dialog]').getBoundingClientRect();
+      const knopf = document.querySelector('[role=dialog] button[type=submit]').getBoundingClientRect();
+      return dialog.top >= 40 && Math.abs(dialog.bottom - 420) < 1 && knopf.bottom <= 404;
+    })()`)));
+    await desktop();
   });
 
   await pruefe("Falsches Lagerpasswort: Fehlermeldung, kein Zugang", async () => {

@@ -184,8 +184,7 @@ function hostname(url: string) {
   }
 }
 
-// Sprungziele (z. B. #dokumente) landen unter der Kopfzeile (4rem).
-const ANKER = "scroll-mt-20";
+const ANKER = "scroll-mt-[calc(var(--kopfhoehe)+env(safe-area-inset-top)+1rem)]";
 const H2 = "camp-display mb-3 px-1 text-2xl text-ink";
 const LINK_KARTE =
   "flex min-h-16 w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-ink transition hover:bg-white/70 active:bg-ink/5";

@@ -50,7 +50,7 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
     - Titel und Knöpfe als ein Block
   - **Gewählt:**
     - Startseite mit Video, Datum, Titel und zwei Knöpfen
-    - Handy-Menü in voller Höhe, Fusszeile unten
+    - Handy-Menü mit Fusszeile unten (Abstand oben siehe E-27)
     - Admin-Navigation mit festen Gruppen «Inhalte» und «Verwaltung»
 
 ### E-06 Eigene Statistik statt Umami, ohne Cookie-Banner
@@ -293,3 +293,11 @@ Die Dokumente bleiben direkt unter dem Pass (E-01). Steht das Lagerjahr am Anfan
 ### E-26 Direkter Zugang zum Fotoalbum
 
 Seit dem 16. Dezember 2026 fragt `/fotos` bei Bedarf selbst nach dem Lagerpasswort. Sobald die Freischaltung gilt, leitet der Server im selben Tab direkt zum neuesten verfügbaren Album weiter. So erscheint beim Öffnen von «Fotos & Videos» keine Lagerseite für ein anderes Jahr. Der Albumlink bleibt bis zur Freischaltung auf dem Server. Bestehende Links zu einem bestimmten Jahr mit `?fotos=1#fotos` funktionieren weiterhin.
+
+### E-27 Kopfzeile und Handymenü
+
+Seit dem 17. Dezember 2026 richten sich Logo und Menü auf allen öffentlichen Seiten nach dem Winterplakat. Auf dem Video sind sie weiss. Auf den hellen Inhaltsseiten bleibt die Kopfzeile beim Scrollen erreichbar und hat dieselbe Farbe wie der Hintergrund. Das offene Handymenü lässt oben eine Kopfzeile Platz und zeigt das Logo nur im Menü als Link zur Startseite.
+
+Die ganze Lagerkarte öffnet die Lagerseite. Die Dokumente stehen dort gleich unter dem Lagerpass. Beim Hochwischen geben das Menü und die beiden Knöpfe der Startseite leicht nach, wenn der Inhalt schon vollständig sichtbar ist. Bei reduzierter Bewegung entfällt dieser Effekt.
+
+Dialoge richten sich nach dem sichtbaren Bildschirmausschnitt (`visualViewport`). So bleibt bei eingeblendeter Tastatur Platz unter «Freischalten», auch wenn der Browser die Seite beim Fokussieren verschiebt.

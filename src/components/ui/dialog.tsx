@@ -21,27 +21,46 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = "DialogOverlay";
 
+// Die iOS-Tastatur verkleinert den sichtbaren Ausschnitt und kann ihn beim Fokussieren verschieben.
+function sichtbereich(element: HTMLDivElement | null) {
+  const viewport = window.visualViewport;
+  if (!element || !viewport) return;
+  const anpassen = () => {
+    if (viewport.scale !== 1) return;
+    element.style.top = `${viewport.offsetTop}px`;
+    element.style.height = `${viewport.height}px`;
+  };
+  anpassen();
+  viewport.addEventListener("resize", anpassen);
+  viewport.addEventListener("scroll", anpassen);
+  return () => {
+    viewport.removeEventListener("resize", anpassen);
+    viewport.removeEventListener("scroll", anpassen);
+  };
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        // Auf dem Handy als Blatt am unteren Rand (bleibt über der Tastatur bedienbar), ab sm zentriert.
-        "fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl data-[state=open]:animate-fade-up sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-6",
-        className
-      )}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-        <X className="size-5" />
-        <span className="sr-only">Schliessen</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
+    <div ref={sichtbereich} className="pointer-events-none fixed inset-x-0 top-0 z-50 flex h-dvh items-end justify-center transition-none sm:items-center">
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          "pointer-events-auto relative max-h-[92%] w-full overflow-y-auto overscroll-contain rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl data-[state=open]:animate-fade-up sm:max-h-[90%] sm:w-[calc(100%-2rem)] sm:max-w-lg sm:rounded-2xl sm:p-6",
+          className
+        )}
+        {...props}
+      >
+        {children}
+        <DialogPrimitive.Close className="absolute right-3 top-3 inline-flex size-10 items-center justify-center rounded-lg text-muted transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <X className="size-5" />
+          <span className="sr-only">Schliessen</span>
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </div>
   </DialogPortal>
 ));
 DialogContent.displayName = "DialogContent";

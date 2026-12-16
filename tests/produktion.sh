@@ -37,7 +37,7 @@ for p in / /lager /lagerhaus /kontakt; do pruefe "$p" "200" "$(ziel "$SITE$p" | 
 # /login und /admin: Cloudflare stellt allen eine (im Browser unsichtbare) Prüfung, curl kann sie nicht lösen.
 for p in /login /admin; do pruefe "$p mit Cloudflare-Prüfung" "challenge" "$(k -o /dev/null -D - -A "$UA" "$SITE$p" | grep -i '^cf-mitigated' | tr -d '\r' | cut -d' ' -f2)"; done
 dok=$(ziel "$SITE/dokumente"); pruefe "/dokumente → aktuelles Lager" "307 $SITE/lager/" "$(echo "$dok" | grep -oE "^307 $SITE/lager/")"
-pruefe "/fotos ohne Freischaltung → Passwortabfrage" "307 $SITE/lager/" "$(ziel "$SITE/fotos" | grep -oE "^307 $SITE/lager/")"
+enthaelt "/fotos fragt direkt nach dem Lagerpasswort" 'name="password"' "$(holen "$SITE/fotos")"
 enthaelt "robots.txt nennt die Sitemap" "Sitemap: $SITE/sitemap.xml" "$(holen "$SITE/robots.txt")"
 enthaelt "Sitemap mit neuer Domain" "<loc>$SITE/" "$(holen "$SITE/sitemap.xml")"
 seite=$(holen "$SITE/")

@@ -94,7 +94,7 @@ export function FamilyUnlock({
             <DialogDescription className="mt-1">
               {state.ok
                 ? "Der Zugang ist auf diesem Gerät gespeichert. Geschützte Inhalte öffnen sich ab jetzt direkt."
-                : "Dieser Inhalt ist geschützt. Das Passwort erhaltet ihr von der Lagerleitung; danach bleibt der Zugang auf diesem Gerät gespeichert."}
+                : "Das Passwort bekommt ihr von der Lagerleitung. Der Zugang bleibt auf diesem Gerät gespeichert."}
             </DialogDescription>
           </DialogHeader>
           {state.ok ? (

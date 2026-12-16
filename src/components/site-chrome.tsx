@@ -1,7 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { usePathname } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
+import { blattVersatz } from "@/lib/utils";
 
 export function SiteChrome({
   aktuellesJahr,
@@ -14,13 +16,40 @@ export function SiteChrome({
 }) {
   const pathname = usePathname();
   const admin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const start = useRef<React.Touch | null>(null);
 
   if (admin) return <main className="min-h-dvh bg-sand">{children}</main>;
+
+  // Nur auf der bildschirmfüllenden Startseite geben die beiden Knöpfe beim Hochwischen nach.
+  function loslassen(event: React.TouchEvent<HTMLElement>) {
+    start.current = null;
+    event.currentTarget.style.removeProperty("--wisch");
+  }
+  const wischen = {
+    onTouchStart(event: React.TouchEvent<HTMLElement>) {
+      if (event.touches.length !== 1 || document.documentElement.scrollHeight > innerHeight ||
+          !matchMedia("(width < 40rem) and (prefers-reduced-motion: no-preference)").matches) {
+        return loslassen(event);
+      }
+      start.current = event.touches[0];
+    },
+    onTouchMove(event: React.TouchEvent<HTMLElement>) {
+      if (!start.current) return;
+      const { clientX, clientY } = event.touches[0];
+      const dy = clientY - start.current.clientY;
+      const dx = clientX - start.current.clientX;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+      if (dy >= -Math.abs(dx)) return loslassen(event);
+      event.currentTarget.style.setProperty("--wisch", `${blattVersatz(dy)}px`);
+    },
+    onTouchEnd: loslassen,
+    onTouchCancel: loslassen,
+  };
 
   return (
     <>
       <SiteHeader aktuellesJahr={aktuellesJahr} lagerZeitraum={lagerZeitraum} />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1" {...(pathname === "/" && wischen)}>{children}</main>
     </>
   );
 }

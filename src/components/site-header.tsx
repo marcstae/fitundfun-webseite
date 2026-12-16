@@ -8,7 +8,6 @@ import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   ChevronRight,
-  FileText,
   History,
   House,
   Mail,
@@ -27,9 +26,6 @@ const ROW =
   "flex min-h-[3.75rem] items-center gap-3.5 rounded-r-xl px-5 py-2 text-ink hover:bg-sand active:bg-sand aria-[current=page]:bg-sand aria-[current=page]:shadow-[inset_3px_0_0_var(--color-ink)]";
 const META =
   "flex min-h-12 items-center rounded-xl px-2 text-sm font-semibold text-muted hover:bg-sand hover:text-ink active:bg-sand aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-4";
-const ON_NAVY_FOCUS =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-light";
-
 export function SiteHeader({
   aktuellesJahr,
   lagerZeitraum,
@@ -44,7 +40,7 @@ export function SiteHeader({
   const zuletztGescrollt = React.useRef(0);
   const pathname = usePathname();
   const isHome = pathname === "/";
-  const istLagerhaus = pathname === "/lagerhaus";
+  const aufBild = isHome || pathname === "/lagerhaus";
   const lagerHref = aktuellesJahr ? `/lager/${aktuellesJahr}` : null;
   const isActive = (href: string) =>
     href === "/lager"
@@ -66,11 +62,8 @@ export function SiteHeader({
     return () => meta.remove();
   }, [open]);
 
-  // Handy, verstecktes Extra: Nach unten wischen schliesst das Menü wie ein Blatt unter iOS.
-  // Regeln wie Vaul (Radix-Drawer von Emil Kowalski): Richtung erst nach 10 px festlegen, damit
-  // Antippen nichts bewegt; nur ziehen, wenn der Inhalt ganz oben steht, nicht eben gescrollt wurde
-  // und das Öffnen fertig ist. Natives Scrollen und Nachfedern unterdrückt Radix (RemoveScroll),
-  // solange der Inhalt nicht weiter nach oben scrollen kann.
+  // Nach unten schliessen, nach oben am Ende leicht nachgeben.
+  // Radix unterbindet das native Nachfedern im offenen Menü.
   const zurueck = () => {
     const el = blatt.current;
     const dunkel = abdunkler.current;
@@ -81,6 +74,7 @@ export function SiteHeader({
   const ziehen = {
     onTouchStart(event: React.TouchEvent) {
       const el = blatt.current;
+      if (event.touches.length !== 1) return zurueck();
       if (!el || el.getAnimations().length > 0 || window.matchMedia("(min-width: 40rem)").matches) return;
       const t = event.touches[0];
       zug.current = { x: t.clientX, y: t.clientY, zeit: event.timeStamp, dy: 0, aktiv: false };
@@ -94,8 +88,9 @@ export function SiteHeader({
       const dy = t.clientY - z.y;
       if (!z.aktiv) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
-        // Seitwärts, nach oben, gescrollt oder eben noch gescrollt (Schwung bis oben): Die Geste gehört dem Inhalt.
-        if (dy <= Math.abs(dx) || el.scrollTop > 0 || event.timeStamp - zuletztGescrollt.current < 100) {
+        const scrollt = dy < 0 ? el.scrollHeight > el.clientHeight : el.scrollTop > 0;
+        if (Math.abs(dy) <= Math.abs(dx) || scrollt || event.timeStamp - zuletztGescrollt.current < 100 ||
+            (dy < 0 && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
           zug.current = null;
           return;
         }
@@ -128,29 +123,19 @@ export function SiteHeader({
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <header
         className={cn(
-          "z-40",
-          // Startseite: Logo und Menü sitzen gleich weit vom Rand entfernt wie der Inhalt
-          // (Handy: 24 px seitlich, 20 px unter der Statusleiste; ab sm 52/60 px vom Fensterrand).
-          isHome
-            ? "absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] top-[calc(1.25rem+env(safe-area-inset-top))] bg-transparent sm:top-[3.25rem] lg:top-[3.75rem]"
-            : istLagerhaus
-              ? "absolute inset-x-0 top-0 pt-[env(safe-area-inset-top)]"
-              : "sticky top-0 pt-[env(safe-area-inset-top)] border-b border-ink/[0.08] bg-white/[0.92] shadow-[0_8px_30px_rgba(14,28,48,0.04)] backdrop-blur-xl"
+          "top-0 z-40 pt-[env(safe-area-inset-top)]",
+          aufBild
+            ? "absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)]"
+            : "sticky bg-sand"
         )}
       >
-        <div
-          className={cn(
-            "mx-auto flex max-w-[96rem] items-center justify-between",
-            isHome
-              ? "h-10 px-6 sm:h-12 sm:px-[3.25rem] lg:px-[3.75rem]"
-              : istLagerhaus
-                ? "h-[clamp(4.25rem,6.4vw,7rem)] max-w-none px-[6vw] md:px-[5.25vw]"
-                : "h-16 px-4 sm:px-6 lg:px-8"
-          )}
-        >
+        <div className={cn(
+          "flex h-(--kopfhoehe) items-center justify-between px-[6vw] transition-opacity md:px-[5.25vw]",
+          open && "opacity-0"
+        )}>
           <Link
             href="/"
-            className="flex items-center"
+            className="flex min-h-12 items-center"
             aria-label="fit&fun Lager Brigels – Startseite"
           >
             <Image
@@ -174,10 +159,11 @@ export function SiteHeader({
               // Optischer Ausgleich: -mr 15px, weil das Symbol 3 px Innenrand hat; Grossbuchstaben
               // sitzen 1 px zu hoch. So liegen Text, Symbol und Logo auf einer Mitte und Kante.
               "-mr-[14px] inline-flex h-12 items-center gap-2.5 rounded-full px-3 text-xs font-bold uppercase tracking-[0.16em] transition-opacity sm:-mr-[15px] hover:opacity-70 active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current",
+              "md:mr-0 md:px-4",
               isHome
-                ? "-translate-y-[3px] text-white [filter:drop-shadow(0_1px_6px_rgba(0,0,0,0.45))] sm:-translate-y-0.5"
-                : "text-ink",
-              istLagerhaus && "md:mr-0 md:bg-[#fffaf0] md:px-4 md:hover:opacity-100 md:hover:bg-white"
+                ? "text-white [filter:drop-shadow(0_1px_6px_rgba(0,0,0,0.45))]"
+                : "text-ink md:bg-white md:hover:bg-ink md:hover:text-white md:hover:opacity-100",
+              pathname === "/lagerhaus" && "md:bg-[#fffaf0]"
             )}
           >
             <span className="translate-y-px">Menü</span>
@@ -200,7 +186,7 @@ export function SiteHeader({
           onClick={(event) => {
             if ((event.target as Element).closest("a")) setOpen(false);
           }}
-          className="fixed inset-x-0 bottom-0 top-[calc(1.5rem+env(safe-area-inset-top))] z-[51] flex flex-col overflow-y-auto overscroll-contain rounded-t-[1.75rem] bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink shadow-[0_-12px_40px_rgba(14,28,48,0.18)] outline-none transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] starting:translate-y-full sm:inset-y-0 sm:left-auto sm:w-96 sm:rounded-l-[1.75rem] sm:rounded-tr-none sm:px-5 sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:starting:translate-x-full sm:starting:translate-y-0"
+          className="fixed inset-x-0 bottom-0 top-[calc(var(--kopfhoehe)+env(safe-area-inset-top))] z-[51] flex flex-col overflow-y-auto overscroll-contain rounded-t-[1.75rem] bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-ink shadow-[0_40px_0_white,0_-12px_40px_rgba(14,28,48,0.18)] outline-none transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] starting:translate-y-full sm:inset-y-0 sm:left-auto sm:w-96 sm:rounded-l-[1.75rem] sm:rounded-tr-none sm:px-5 sm:pr-[max(1.25rem,env(safe-area-inset-right))] sm:starting:translate-x-full sm:starting:translate-y-0"
         >
           <Dialog.Title className="sr-only">Menü</Dialog.Title>
 
@@ -222,42 +208,27 @@ export function SiteHeader({
 
           <nav aria-label="Hauptnavigation" className="mb-3 shrink-0">
             {lagerHref ? (
-              <div className="rounded-[1.25rem] bg-ink p-2 text-white">
-                <Link
-                  href={lagerHref}
-                  aria-current={pathname === lagerHref ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-[4.5rem] items-center gap-3 rounded-2xl px-3 py-2 hover:bg-white/5 active:bg-white/10 aria-[current=page]:bg-white/10 aria-[current=page]:ring-2 aria-[current=page]:ring-accent-light",
-                    ON_NAVY_FOCUS
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold uppercase tracking-[0.18em] text-accent-light">
-                      Aktuell
-                    </span>
-                    <span className="camp-display mt-1 block text-[1.75rem] leading-none">
-                      Lager {aktuellesJahr}
-                    </span>
-                    {lagerZeitraum ? (
-                      <span className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-white/80">
-                        <CalendarDays aria-hidden className="size-4 shrink-0 text-accent-light" />
-                        {lagerZeitraum}
-                      </span>
-                    ) : null}
+              <Link
+                href={lagerHref}
+                aria-current={pathname === lagerHref ? "page" : undefined}
+                className="flex items-center gap-3 rounded-[1.25rem] bg-ink px-5 py-4 text-white hover:bg-navy-950 active:bg-navy-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-[current=page]:ring-2 aria-[current=page]:ring-inset aria-[current=page]:ring-accent-light"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-bold uppercase tracking-[0.18em] text-accent-light">
+                    Aktuell
                   </span>
-                  <ChevronRight aria-hidden className="size-5 shrink-0 text-white/50" />
-                </Link>
-                <Link
-                  href={`${lagerHref}#dokumente`}
-                  className={cn(
-                    "mt-1 flex h-12 items-center justify-center gap-2 rounded-xl bg-accent-light text-base font-bold text-ink hover:bg-accent-light/90 active:bg-accent-light/80",
-                    ON_NAVY_FOCUS
-                  )}
-                >
-                  <FileText aria-hidden className="size-5" />
-                  Dokumente
-                </Link>
-              </div>
+                  <span className="camp-display mt-1 block text-[1.75rem] leading-none">
+                    Lager {aktuellesJahr}
+                  </span>
+                  {lagerZeitraum ? (
+                    <span className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-white/80">
+                      <CalendarDays aria-hidden className="size-4 shrink-0 text-accent-light" />
+                      {lagerZeitraum}
+                    </span>
+                  ) : null}
+                </span>
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-white/50" />
+              </Link>
             ) : null}
 
             <ul className="mt-2 divide-y divide-ink/[0.08]">
@@ -292,7 +263,7 @@ export function SiteHeader({
             className="mt-auto shrink-0 border-t border-ink/[0.08] pt-2"
           >
             {/* mx-3 + px-2 der Links = 20 px: Text auf derselben Linie wie der Inhalt im Lagerkasten
-                (p-2 + px-3) und die Symbole der Menüeinträge (px-5). */}
+                und die Symbole der Menüeinträge (px-5). */}
             <ul className="mx-3 flex flex-wrap gap-x-2">
               {meta.map(([href, label]) => (
                 <li key={label}>

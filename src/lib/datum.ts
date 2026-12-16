@@ -40,11 +40,17 @@ export function formatDateRange(von: string | Date, bis: string | Date): string 
 
 const WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
-/** "Sa 31. Januar – Sa 7. Februar 2026" (Lager beginnen und enden meist an einem Samstag). */
+/** Kurzform für den Lagerpass. Das Jahr steht bereits im Titel. */
 export function formatDateRangeWithDays(von: string | Date, bis: string | Date): string {
   const a = asDate(von);
   const b = asDate(bis);
-  return `${WOCHENTAG[a.getUTCDay()]} ${a.getUTCDate()}. ${NB_LONG[a.getUTCMonth()]} – ${WOCHENTAG[b.getUTCDay()]} ${b.getUTCDate()}. ${NB_LONG[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
+  const start = `${WOCHENTAG[a.getUTCDay()]} ${a.getUTCDate()}.`;
+  const ende = `${WOCHENTAG[b.getUTCDay()]} ${b.getUTCDate()}.`;
+  if (a.getUTCFullYear() !== b.getUTCFullYear()) {
+    return `${start} ${NB[a.getUTCMonth()]} ${a.getUTCFullYear()} – ${ende} ${NB[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
+  }
+  if (a.getUTCMonth() === b.getUTCMonth()) return `${start} – ${ende} ${NB_LONG[b.getUTCMonth()]}`;
+  return `${start} ${NB[a.getUTCMonth()]} – ${ende} ${NB[b.getUTCMonth()]}`;
 }
 
 /** Ganze Tage vom heutigen Zürcher Kalendertag bis zum Datum (negativ = vorbei). */

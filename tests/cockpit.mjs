@@ -115,6 +115,15 @@ const redirect = await fetch(W + "/dokumente", { redirect: "manual" });
 assert.ok(redirect.headers.get("location")?.includes("/lager/" + daten.jahr));
 console.log("✔ Archivierung, Album und Veröffentlichung sind atomar und erneuern den Cache");
 
+const gesperrt = await fetch(W + "/fotos", { redirect: "manual" });
+assert.equal(gesperrt.status, 200);
+const formular = await gesperrt.text();
+assert.match(formular, /name="password"/);
+assert.ok(!formular.includes(daten.fotoUrl));
+const freigegeben = await fetch(W + "/fotos", { headers, redirect: "manual" });
+assert.equal(freigegeben.headers.get("location"), daten.fotoUrl);
+console.log("✔ /fotos fragt ohne Albumlink nach dem Passwort und leitet mit Zugang direkt zum Album");
+
 // Vor dem nächsten Lesen startet der Webserver neu (integration.sh).
 const aktualisiert = { ...daten, beschreibung: "Aktualisierte Lagerbeschreibung" };
 assert.equal((await senden("lager/" + entwurf, aktualisiert)).status, 200);

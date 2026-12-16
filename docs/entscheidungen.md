@@ -283,3 +283,13 @@ Die Symbole Anreise, Essen, Bett und Spiele bestimmen die Motive auch nach dem U
 «Gut zu wissen» bleibt eine kurze Orientierung zum Haus. Die Standardtexte kommen ohne Links, Jahreszahlen und Wochenprogramm aus, damit sie über mehrere Lager hinweg passen. Migration 48 ersetzt nur die unveränderten Texte aus Migration 47. Im Datenvergleich können sich `seiten.inhalt` und `seiten.daten` ändern.
 
 Einträge mit Titel und Text lassen sich mit `details` und `summary` ohne JavaScript aufklappen. Einzelne Titel oder Texte bleiben direkt sichtbar. Das erste aufklappbare Thema ist beim Seitenaufruf offen.
+
+### E-25 Lagerpass auf den Jahresseiten
+
+Am 16. Dezember 2026 wurde für `/lager/[jahr]` der Lagerpass ohne Wappen gewählt. Das Motiv in `public/lagerpass.webp` ist eine generierte Illustration nach Fotos der [Bergbahnen Brigels](https://www.brigels-bergbahnen.ch/bilder-videos). Das Titelbild aus dem Cockpit bleibt auf der Startseite. Unter dem Datum stehen je nach Lager der Countdown, die Teilnehmerzahl und die aktuelle Schneehöhe mit Quellenangabe. Fehlen alle drei, entfällt dieser Teil des Passes.
+
+Die Dokumente bleiben direkt unter dem Pass (E-01). Steht das Lagerjahr am Anfang oder Ende eines Dokumentnamens, blenden wir es dort optisch aus. Screenreader lesen den vollständigen Namen vor. Dateinamen und Links bleiben erhalten (E-02).
+
+### E-26 Direkter Zugang zum Fotoalbum
+
+Seit dem 16. Dezember 2026 fragt `/fotos` bei Bedarf selbst nach dem Lagerpasswort. Sobald die Freischaltung gilt, leitet der Server im selben Tab direkt zum neuesten verfügbaren Album weiter. So erscheint beim Öffnen von «Fotos & Videos» keine Lagerseite für ein anderes Jahr. Der Albumlink bleibt bis zur Freischaltung auf dem Server. Bestehende Links zu einem bestimmten Jahr mit `?fotos=1#fotos` funktionieren weiterhin.

@@ -1,0 +1,127 @@
+.rahmen {
+  container-type: inline-size;
+  filter: drop-shadow(0 3px 6px rgb(24 55 86 / 6.5%));
+}
+
+.pass {
+  --rand: 5.15cqw;
+  overflow: hidden;
+  border-radius: clamp(16px, 3.9cqw, 22px);
+  color: #102641;
+}
+
+.bild {
+  background: #c5e9fd url("/lagerpass.webp") 74% center / cover no-repeat;
+  min-height: clamp(150px, 42.8cqw, 231px);
+  padding: clamp(18px, 5.25cqw, 34px) var(--rand) 0;
+}
+
+.status {
+  font-size: clamp(11px, 2.75cqw, 13px);
+  font-weight: 750;
+  letter-spacing: .13em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.pass h1 {
+  font-size: min(10.7cqw, 63px);
+  letter-spacing: -.015em;
+  line-height: 1.21;
+  margin: .65cqw 0 1.1cqw -.045em;
+}
+
+.datum {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  max-width: 62%;
+  line-height: 1.2;
+  font-size: clamp(13px, 3.95cqw, 19px);
+  font-weight: 650;
+  letter-spacing: -.012em;
+  text-wrap: balance;
+}
+
+/* Die Kerben sitzen an der Naht, auch wenn die Angaben auf zwei Zeilen umbrechen. */
+.bild:has(+ .leiste), .leiste {
+  mask: radial-gradient(circle at 0 var(--naht, 100%), transparent 8px, black 8.6px),
+        radial-gradient(circle at 100% var(--naht, 100%), transparent 8px, black 8.6px);
+  mask-composite: intersect;
+}
+
+.leiste {
+  --naht: 0%;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: clamp(56px, 11cqw, 66px);
+  column-gap: 6px;
+  padding: 4px var(--rand);
+  background: white;
+  font-size: clamp(13px, 3.8cqw, 16px);
+  line-height: 1.25;
+  font-weight: 660;
+}
+
+.leiste::before {
+  content: "";
+  position: absolute;
+  inset: 0 12px auto;
+  height: 1.5px;
+  background: repeating-linear-gradient(90deg, #9cb2cc 0 6px, transparent 6px 11px);
+}
+
+.leiste > * {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  min-height: 44px;
+}
+
+.leiste > * > svg { width: 1.34em; height: 1.34em; color: #13499a; }
+
+.nacht {
+  display: grid;
+  place-content: center;
+  width: 1.95em;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  background: #ffe6d6;
+  color: #a9330a;
+}
+
+.quelle {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: .91em;
+  font-weight: 600;
+  color: #495f7a;
+}
+
+.leiste a:hover .quelle { text-decoration: underline; }
+.leiste a:focus-visible { outline-offset: 0; }
+
+@container (max-width: 350px) {
+  .status { letter-spacing: .08em; }
+  .leiste { letter-spacing: -.015em; }
+  .leiste > * { gap: 5px; }
+  .nacht { width: 1.65em; }
+  .quelle svg { display: none; }
+}
+
+@container (max-width: 305px) {
+  .pass { --rand: 4.65cqw; }
+  .nacht { width: auto; background: none; }
+}
+
+@media (min-width: 503px) and (max-width: 639px) {
+  .bild { min-height: 206px; padding-top: 24px; }
+  .pass h1 { font-size: 52px; }
+  .datum { font-size: 17px; }
+  .leiste { min-height: 58px; }
+}

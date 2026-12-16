@@ -81,6 +81,19 @@ try {
     });
   }
 
+  if (process.env.TEST_DATEN === "synthetisch") {
+    await pruefe("Lagerpass: Monatswechsel, vollständige Downloadlinks und schmales Archiv", async () => {
+      await geh("/lager/2026");
+      assert.match(await js("document.querySelector('article header').textContent"), /Sa 31\. Jan – Sa 7\. Feb/);
+      assert.equal(await js(`document.querySelector('#dokumente a[href$="/Programm-2026.pdf"] .sr-only')?.textContent`), "2026");
+      await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 680, deviceScaleFactor: 1, mobile: true });
+      await geh("/lager/2010");
+      assert.equal(await js("document.querySelector('h1').textContent"), "Lager 2010");
+      assert.ok(await js("document.documentElement.scrollWidth <= window.innerWidth"));
+      await desktop();
+    });
+  }
+
   await pruefe("Lagerhaus: Route und einzeln aufklappbare Hinweise", async () => {
     await geh("/lagerhaus");
     assert.ok(await js(`!document.querySelector('main a[href="#lagerhaus"]')`));

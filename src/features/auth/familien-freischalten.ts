@@ -14,7 +14,7 @@ import {
 } from "./family-access";
 import { erfassen } from "@/features/statistik/erfassung";
 
-type UnlockState = { ok?: boolean; fehler?: "falsch" | "blockiert" | "technisch" };
+export type UnlockState = { ok?: boolean; fehler?: "falsch" | "blockiert" | "technisch" };
 
 /**
  * Lagerpasswort prüfen und den Zugang per Cookie auf dem Gerät speichern

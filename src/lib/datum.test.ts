@@ -18,11 +18,13 @@ test("formatDateRange: Jahreswechsel (bestehendes Format: Endjahr)", () => {
   );
 });
 
-test("formatDateRangeWithDays: Wochentage für Samstag-Lager", () => {
+test("Lagerpass nennt den gemeinsamen Monat einmal und zeigt Jahreswechsel an", () => {
   assert.equal(
     formatDateRangeWithDays("2027-02-06 00:00:00.000Z", "2027-02-13 00:00:00.000Z"),
-    "Sa 6. Februar – Sa 13. Februar 2027"
+    "Sa 6. – Sa 13. Februar"
   );
+  assert.equal(formatDateRangeWithDays("2026-01-31", "2026-02-07"), "Sa 31. Jan – Sa 7. Feb");
+  assert.equal(formatDateRangeWithDays("2026-12-26", "2027-01-02"), "Sa 26. Dez 2026 – Sa 2. Jan 2027");
 });
 
 test("tageBis: Zürcher Kalendertag, auch kurz vor Mitternacht", () => {

@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Images, Lock, MapPin } from "lucide-react";
 import { getSchneehoehe } from "./oeffentlich";
-import { getEinstellungen, getLinks, getSeite } from "@/features/inhalte/oeffentlich";
+import { getLinks, getSeite } from "@/features/inhalte/oeffentlich";
 import { getDokumenteForLager } from "@/features/dokumente/queries";
 import { lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
 import { frischeSchneehoehe } from "./schnee";
-import { publicFileUrl, isValidHttpUrl, youtubeId } from "@/lib/url";
+import { isValidHttpUrl, youtubeId } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
 import type { LagerRecord } from "@/lib/pb-types";
 import { YoutubeClickToPlay } from "@/components/youtube-click-to-play";
@@ -21,10 +21,9 @@ export async function LagerDetail({ lager, weiter, fotos }: {
   weiter?: string;
   fotos?: string;
 }) {
-  const [documentResult, links, einstellungen, lagerhaus, schneeMessung] = await Promise.all([
+  const [documentResult, links, lagerhaus, schneeMessung] = await Promise.all([
     getDokumenteForLager(lager.id),
     getLinks().catch(() => []),
-    getEinstellungen().catch(() => null),
     getSeite("lagerhaus").catch(() => null),
     // Schnee nur beim aktuellen Lager, nicht im Archiv.
     lager.status === "archiviert" ? null : getSchneehoehe().catch(() => null),
@@ -39,9 +38,6 @@ export async function LagerDetail({ lager, weiter, fotos }: {
   const validVideoUrl = !!lager.youtube_url && isValidHttpUrl(lager.youtube_url);
   const ytId = youtubeId(lager.youtube_url);
   const altLink = lager.quelle_url && isValidHttpUrl(lager.quelle_url) ? lager.quelle_url : "";
-  const kopfbild = einstellungen?.hero_poster
-    ? publicFileUrl("einstellungen", einstellungen.id, einstellungen.hero_poster)
-    : "/hero-poster.jpg";
 
   const locked = !documentResult?.accessGranted;
   const weiterId = weiter && WEITER.test(weiter) ? weiter.split("/")[4] : "";
@@ -56,12 +52,12 @@ export async function LagerDetail({ lager, weiter, fotos }: {
         </div>
       ) : null}
 
-      <LagerKopf lager={lager} schnee={schnee} kopfbild={kopfbild} />
+      <LagerKopf lager={lager} schnee={schnee} />
 
       <div className="mx-auto max-w-2xl space-y-8 px-3 pt-3 sm:space-y-10 sm:px-6">
         <section id="dokumente" aria-labelledby="dokumente-titel" className={ANKER}>
           <h2 id="dokumente-titel" className={H2}>Dokumente</h2>
-          <DokumentListe dokumente={documentResult?.items} locked={locked} weiterId={weiterId} />
+          <DokumentListe jahr={lager.jahr} dokumente={documentResult?.items} locked={locked} weiterId={weiterId} />
         </section>
 
         {beschreibung || aktivitaeten.length ? (
@@ -132,7 +128,7 @@ export async function LagerDetail({ lager, weiter, fotos }: {
             <h2 id="links-titel" className={H2}>Nützliche Links</h2>
             <ul className="grid gap-2.5 sm:grid-cols-2">
               {altLink ? (
-                <li className="col-span-2">
+                <li className="sm:col-span-2">
                   <a href={altLink} target="_blank" rel="noopener noreferrer" className={LINK_KARTE}>
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold">Fotos und Berichte</span>

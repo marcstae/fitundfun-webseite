@@ -7,6 +7,10 @@ onRecordUpdateRequest((e) => {
   require(`${__hooks}/cockpit.js`).passwortSchuetzen(e);
 }, "lagerpasswort");
 
+onRecordUpdateRequest((e) => {
+  require(`${__hooks}/cockpit.js`).standPruefen(e);
+}, "dokumente", "kontakte");
+
 routerAdd("GET", "/api/cockpit/lagerpasswort", (e) => {
   require(`${__hooks}/backup.js`).nurCockpit(e.auth);
   const [record] = $app.findRecordsByFilter("lagerpasswort", "id != ''", "", 1, 0);
@@ -85,6 +89,10 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
   let lager;
   $app.runInTransaction((tx) => {
     lager = tx.findRecordById("lager", id);
+    // Ein alter Tab würde ein archiviertes oder zurückgezogenes Lager sonst wieder veröffentlichen.
+    if (daten.status !== lager.getString("status") && daten.statusVorher !== lager.getString("status")) {
+      throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    }
     if (daten.status === "veroeffentlicht") {
       for (const alt of tx.findRecordsByFilter("lager", 'status = "veroeffentlicht" && id != {:id}', "", 0, 0, { id })) {
         alt.set("status", "archiviert");

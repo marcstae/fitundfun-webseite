@@ -39,11 +39,11 @@ test("Freischalten: reservierter und wieder freigegebener Versuch zählt nicht",
   assert.equal(familyAccess.unlockAttemptAllowed(ip), true);
 });
 
-test("Rate-Limit: wechselnde (gefälschte) IPs stossen an das globale Limit", () => {
-  // Bisher 29 gezählte Fehlversuche (20 + 10 reserviert − 1 freigegeben); mit 20 weiteren ist das
-  // globale Maximum von 50 knapp nicht erreicht, mit 21 genau erreicht.
-  for (let i = 0; i < 20; i++) familyAccess.recordUnlockFailure(`10.0.0.${i}`);
-  assert.equal(familyAccess.unlockAttemptAllowed("nie-gesehene-ip"), true);
-  familyAccess.recordUnlockFailure("10.0.0.20");
-  assert.equal(familyAccess.unlockAttemptAllowed("nie-gesehene-ip"), false);
+test("Rate-Limit: wechselnde (gefälschte) IPs stossen an das globale Limit", async () => {
+  // Eigene Modulinstanz (?…): Die Zähler der anderen Tests gelten hier nicht.
+  const frisch: typeof familyAccess = await import(new URL("./family-access.ts?global", import.meta.url).href);
+  for (let i = 0; i < 49; i++) frisch.recordUnlockFailure(`10.0.0.${i}`);
+  assert.equal(frisch.unlockAttemptAllowed("nie-gesehene-ip"), true);
+  frisch.recordUnlockFailure("10.0.0.49");
+  assert.equal(frisch.unlockAttemptAllowed("nie-gesehene-ip"), false);
 });

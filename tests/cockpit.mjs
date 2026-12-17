@@ -1,7 +1,8 @@
 // Nur nach tests/umgebung.sh. Keine Browser-Tokens oder personenbezogenen Daten im Testbericht.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { join } from "node:path";
 
 const S = process.env.TEST_DIR;
@@ -74,13 +75,49 @@ const neu = await upload.json();
 const link = W + "/api/download/dokumente/" + neu.id + "/test.pdf";
 const status = async () => (await fetch(link, { method: "HEAD", redirect: "manual" })).status;
 assert.equal(await status(), 200);
+const aendern = (ziel, daten) => fetch(W + "/api/cockpit/" + ziel, { method: "PATCH", headers, body: JSON.stringify(daten) });
+let dokument = neu;
 for (const sensibel of [true, false]) {
-  const r = await fetch(W + "/api/cockpit/dokumente/" + neu.id, {
-    method: "PATCH", headers, body: JSON.stringify({ sensibel }),
-  });
+  const r = await aendern("dokumente/" + neu.id, { sensibel, vorher: JSON.stringify(dokument) });
   assert.ok(r.ok);
+  dokument = await r.json();
   assert.equal(await status(), sensibel ? 303 : 200);
 }
+
+// Ein Tab kennt das Dokument noch als öffentlich, inzwischen ist es geschützt.
+const alterTab = JSON.stringify(dokument);
+assert.ok((await aendern("dokumente/" + neu.id, { sensibel: true, vorher: alterTab })).ok);
+assert.equal((await aendern("dokumente/" + neu.id, { name: "Umbenannt", sensibel: false })).status, 409, "Cockpit von vor dem Deploy");
+assert.equal((await aendern("dokumente/" + neu.id, { sensibel: false, vorher: alterTab })).status, 409);
+const fassung = new FormData();
+fassung.set("vorher", alterTab);
+fassung.set("datei", form.get("datei"));
+assert.equal((await fetch(W + "/api/cockpit/dokumente/" + neu.id, {
+  method: "PATCH", headers: { Cookie: headers.Cookie, Origin: W, "X-Cockpit": "1" }, body: fassung,
+})).status, 409, "neue Fassung mit falscher Annahme zum Schutz");
+const umbenannt = await (await aendern("dokumente/" + neu.id, { name: "Umbenannt", vorher: alterTab })).json();
+assert.deepEqual([umbenannt.name, umbenannt.sensibel, umbenannt.datei], ["Umbenannt", true, dokument.datei]);
+assert.equal(await status(), 303);
+// Mit aktuellem Stand geht die neue Fassung durch, und der Schutz bleibt.
+fassung.set("vorher", JSON.stringify(umbenannt));
+const ersetzt = await fetch(W + "/api/cockpit/dokumente/" + neu.id, {
+  method: "PATCH", headers: { Cookie: headers.Cookie, Origin: W, "X-Cockpit": "1" }, body: fassung,
+});
+assert.equal(ersetzt.status, 200);
+assert.notEqual((await ersetzt.json()).datei, umbenannt.datei);
+assert.equal(await status(), 303);
+
+const kontakt = await (await senden("kontakte", { name: "Testkontakt", telefon: "079 000 00 00", telefon_geschuetzt: true,
+  gruppe: sql("select id from kontaktgruppen limit 1"), sort: 99 })).json();
+assert.ok((await aendern("kontakte/" + kontakt.id, { telefon_geschuetzt: false, vorher: JSON.stringify(kontakt) })).ok);
+const direkt = await fetch(P + "/api/collections/kontakte/records/" + kontakt.id, { method: "PATCH",
+  headers: { Authorization: lies("ed-token"), "Content-Type": "application/json" },
+  body: JSON.stringify({ telefon: "079 111 11 11", vorher: JSON.stringify(kontakt) }) });
+assert.equal(direkt.status, 409, "private Nummer würde öffentlich");
+assert.match((await direkt.json()).message, /inzwischen geändert/);
+assert.equal((await fetch(W + "/api/cockpit/kontakte/" + kontakt.id, { method: "DELETE", headers })).status, 204);
+console.log("✔ Ein veralteter Tab ändert weder Schutz noch geschützte Angaben, Umbenennen lässt den Schutz stehen");
+
 assert.equal((await fetch(W + "/api/cockpit/dokumente/" + neu.id, { method: "DELETE", headers })).status, 204);
 assert.equal(await status(), 404);
 console.log("✔ Derselbe Link folgt dem Schutzstatus und der Löschung nach dem Upload");
@@ -103,7 +140,7 @@ const album = () => sql("select url from fotoalben where lager='" + entwurf + "'
 const altesAlbum = album();
 const daten = { jahr: Number(alt.split("|")[1]), titel: "Test", fotoUrl: "https://example.invalid/test",
   datum_von: "2027-01-01", datum_bis: "2027-01-08", beschreibung: "", aktivitaeten: [],
-  teilnehmer: 0, youtube_url: "", quelle_url: "", status: "veroeffentlicht" };
+  teilnehmer: 0, youtube_url: "", quelle_url: "", status: "veroeffentlicht", statusVorher: "entwurf" };
 assert.equal((await senden("lager/" + entwurf, daten)).status, 400);
 assert.equal(aktiv(), alt);
 assert.ok(album() === altesAlbum);
@@ -115,6 +152,26 @@ const redirect = await fetch(W + "/dokumente", { redirect: "manual" });
 assert.ok(redirect.headers.get("location")?.includes("/lager/" + daten.jahr));
 console.log("✔ Archivierung, Album und Veröffentlichung sind atomar und erneuern den Cache");
 
+// Ein Tab mit dem bisherigen Lager, das inzwischen archiviert ist, veröffentlicht es nicht wieder.
+assert.equal((await senden("lager/" + alt.split("|")[0], { ...daten, jahr: Number(alt.split("|")[1]), fotoUrl: "", statusVorher: "veroeffentlicht" })).status, 409);
+assert.equal(aktiv(), entwurf + "|" + daten.jahr);
+console.log("✔ Ein veralteter Tab veröffentlicht kein archiviertes Lager");
+
+// Ohne Statistik ist der älteste Eintrag unbekannt, und die Warnung vor dem Löschen fehlte.
+const aufbewahrung = async () => (await (await fetch(W + "/admin/statistik", { headers })).text()).includes('id="statistik-aufbewahrung"');
+const tabelle = (von, nach) => execFileSync("sqlite3", [join(S, "pb_data/data.db"), `alter table ${von} rename to ${nach}`]);
+assert.equal(await aufbewahrung(), true);
+for (const name of ["statistik", "einstellungen"]) {
+  tabelle(name, name + "_weg");
+  try {
+    assert.equal(await aufbewahrung(), false, name);
+  } finally {
+    tabelle(name + "_weg", name);
+  }
+}
+assert.equal(await aufbewahrung(), true);
+console.log("✔ Aufbewahrung lässt sich nur mit geladener Statistik und geladenen Einstellungen ändern");
+
 const gesperrt = await fetch(W + "/fotos", { redirect: "manual" });
 assert.equal(gesperrt.status, 200);
 const formular = await gesperrt.text();
@@ -123,6 +180,42 @@ assert.ok(!formular.includes(daten.fotoUrl));
 const freigegeben = await fetch(W + "/fotos", { headers, redirect: "manual" });
 assert.equal(freigegeben.headers.get("location"), daten.fotoUrl);
 console.log("✔ /fotos fragt ohne Albumlink nach dem Passwort und leitet mit Zugang direkt zum Album");
+
+// Freischaltung wie aus familien-freischalten.ts, signiert mit der jeweiligen Kennung.
+const kennung = () => sql("select cookie_version from lagerpasswort");
+const freischaltung = (v) => `fitundfun_family_access=${v}.${createHmac("sha256", lies("fam-secret")).update("fitundfun-family-access-v3:" + v).digest("base64url")}`;
+const geschuetzt = async (cookie) => (await fetch(W + "/api/download/dokumente/" + id + "/x.pdf", { method: "HEAD", redirect: "manual", headers: { Cookie: cookie } })).status;
+const stand = async () => (await fetch(W + "/api/cockpit/backup", { headers })).json();
+const wiederherstellen = async (name) => {
+  const { gestartet } = await stand();
+  assert.equal((await senden("backup/" + name + "/wiederherstellen", {})).status, 204);
+  for (let i = 0; i < 120; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    const jetzt = await stand().catch(() => null);
+    if (jetzt && !jetzt.laeuft && (jetzt.gestartet !== gestartet || jetzt.fehlgeschlagen)) return jetzt;
+  }
+  throw new Error("Wiederherstellung ohne Ergebnis");
+};
+const entzogen = freischaltung(kennung());
+assert.equal(await geschuetzt(entzogen), 200);
+const { name: backup } = await (await senden("backup", {})).json();
+// Zwei Passwortwechsel später: Der alte Zugang ist entzogen, das Backup kennt ihn noch.
+execFileSync("sqlite3", [join(S, "pb_data/data.db"), "update lagerpasswort set cookie_version = 123456789012345"]);
+assert.equal(await geschuetzt(entzogen), 303);
+const ergebnis = await wiederherstellen(backup);
+assert.deepEqual([ergebnis.wiederhergestellt, ergebnis.fehlgeschlagen], [backup, ""]);
+assert.equal(await geschuetzt(entzogen), 303, "entzogener Zugang bleibt nach der Wiederherstellung entzogen");
+assert.equal(await geschuetzt(freischaltung("123456789012345")), 303);
+const neueKennung = kennung();
+assert.equal(await geschuetzt(freischaltung(neueKennung)), 200);
+
+// Ein Zip ohne Datenbank: gemeldeter Fehlschlag, gleiche Daten, Familien bleiben angemeldet.
+execFileSync("zip", ["-qj", join(S, "pb_data/backups/kaputt.zip"), "package.json"]);
+const gescheitert = await wiederherstellen("kaputt.zip");
+assert.deepEqual([gescheitert.fehlgeschlagen, gescheitert.gestartet], ["kaputt.zip", ergebnis.gestartet]);
+assert.equal(kennung(), neueKennung);
+assert.ok(!existsSync(join(S, "pb_data/backups/.wiederhergestellt")), "keine Markierung für den nächsten Start");
+console.log("✔ Wiederherstellen meldet Erfolg und Fehlschlag und lässt entzogene Familienzugänge entzogen");
 
 // Vor dem nächsten Lesen startet der Webserver neu (integration.sh).
 const aktualisiert = { ...daten, beschreibung: "Aktualisierte Lagerbeschreibung" };

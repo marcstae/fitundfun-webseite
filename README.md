@@ -117,8 +117,8 @@ python3 scripts/dokumente_pruefen.py "$KOPIE_VORHER" "$PB_DATA_DIR"
 
 ### Wiederherstellung
 
-- **Inhalte** im Cockpit unter **Backups** aus einem Zip wiederherstellen. PocketBase sichert vorher den aktuellen Stand.
-- **Deployment zurücknehmen** – Schreibzugriffe stoppen, aktuellen Stand sichern und PocketBase anhalten. Die Deploy-Kopie und den dazugehörigen Code gemeinsam wiederherstellen. Nach dem Neustart den Tag `deployed` auf den laufenden Commit setzen.
+- **Inhalte** im Cockpit unter **Backups** aus einem Zip wiederherstellen. PocketBase sichert vorher den aktuellen Stand. Danach gilt das Lagerpasswort aus dem Backup, und alle Familien geben es einmal neu ein. Wurde es seither geändert, unter **Konto** wieder das neue setzen.
+- **Deployment zurücknehmen** – Schreibzugriffe stoppen, aktuellen Stand sichern und PocketBase anhalten. Die Deploy-Kopie und den dazugehörigen Code gemeinsam wiederherstellen. Nach dem Neustart den Tag `deployed` auf den laufenden Commit setzen. Eine Kopie von Hand meldet die Familien nicht ab: Wurde das Lagerpasswort seither geändert, danach ein neues setzen.
 - **Zugang verloren** – Über die Serverkonsole ein temporäres PocketBase-Superuser-Konto anlegen. Das Dashboard über einen SSH-Tunnel öffnen, in `users` ein temporäres Passwort setzen und `muss_passwort_aendern` aktivieren. Das Superuser-Konto anschliessend löschen.
 
 </details>

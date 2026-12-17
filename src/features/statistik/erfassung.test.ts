@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anschluss, besucherHash, geraet, istBot, standort, system, zaehltDownload } from "./erfassung.ts";
+import { anschluss, besucherHash, erfassen, geraet, istBot, salzVergessen, standort, system, zaehltDownload } from "./erfassung.ts";
 import { regionName } from "./formatierung.ts";
 import { browser, DIREKT, herkunft, herkunftIcon } from "./herkunft.ts";
 import { anbieter } from "./hinweise.ts";
@@ -72,6 +72,36 @@ test("besucherHash: gleich mit gleichem Salz (über Tage), anders mit anderem Sa
   assert.equal(besucherHash("salz-2026", "203.0.113.7", IPHONE), a, "dieselbe Person, ganze Saison");
   assert.notEqual(besucherHash("salz-2026", "203.0.113.8", IPHONE), a);
   assert.notEqual(besucherHash("salz-2027", "203.0.113.7", IPHONE), a, "neue Saison: nicht verknüpfbar");
+});
+
+test("erfassen: nur eine von PocketBase bestätigte Cockpit-Sitzung zählt nicht", async (t) => {
+  process.env.REVALIDATE_SECRET = "test-schluessel";
+  t.after(() => { delete process.env.REVALIDATE_SECRET; salzVergessen(); });
+  const teil = (wert: object) => Buffer.from(JSON.stringify(wert)).toString("base64url");
+  // Nicht abgelaufen, aber erfunden: Für das SDK allein ist so ein Token «gültig».
+  const token = `${teil({ alg: "HS256" })}.${teil({ exp: 4102444800, type: "auth" })}.erfunden`;
+  let sitzung = () => Response.json({}, { status: 401 });
+  let gezaehlt = 0;
+  t.mock.method(globalThis, "fetch", async (ziel: string | URL, init?: RequestInit) => {
+    const url = String(ziel);
+    if (url.includes("/auth-refresh")) return sitzung();
+    if (url.includes("/api/statistik/salz")) return Response.json({ wert: "salz" });
+    assert.equal(init?.method, "POST");
+    gezaehlt++;
+    return new Response(null, { status: 204 });
+  });
+  const besuch = async (cookie: string) => {
+    const vorher = gezaehlt;
+    await erfassen(new Headers({ "user-agent": IPHONE, cookie }), { typ: "seite", pfad: "/", referrer: "" });
+    return gezaehlt - vorher;
+  };
+  const cookie = `pb_auth=${encodeURIComponent(JSON.stringify({ token }))}`;
+  assert.equal(await besuch(""), 1, "ohne Cookie");
+  assert.equal(await besuch(cookie), 1, "erfundenes Token");
+  sitzung = () => Response.json({ token, record: { id: "f", collectionName: "users", rolle: "familie" } });
+  assert.equal(await besuch(cookie), 1, "kein Konto der Lagerleitung");
+  sitzung = () => Response.json({ token, record: { id: "e", collectionName: "users", rolle: "editor" } });
+  assert.equal(await besuch(cookie), 0, "Lagerleitung");
 });
 
 test("zaehltDownload: nur GET, ohne Range oder ab Byte 0", () => {

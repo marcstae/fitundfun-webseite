@@ -1,5 +1,5 @@
 import { websiteErneuern } from "@/lib/cache";
-import { istEditor, sitzungskonto } from "@/features/auth/admin-auth";
+import { istEditor, sitzungskonto } from "@/features/auth/sitzung";
 import { pbRequest, PB_INTERNAL_URL } from "@/lib/pb";
 import { siteUrl } from "@/lib/site";
 

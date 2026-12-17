@@ -42,4 +42,10 @@ function sichern(name) {
   }
 }
 
-module.exports = { nurCockpit, ZIP, backupName, zeitstempel, sichern };
+/**
+ * Markierung «gerade wiederhergestellt» mit dem Namen des Backups. Sie liegt im Backup-Ordner, weil eine
+ * Wiederherstellung alles andere in pb_data ersetzt und PocketBase danach neu startet.
+ */
+const marke = () => `${$app.dataDir()}/backups/.wiederhergestellt`;
+
+module.exports = { nurCockpit, ZIP, backupName, zeitstempel, sichern, marke };

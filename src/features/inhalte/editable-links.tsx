@@ -7,7 +7,7 @@ import { cockpit, speichern } from "@/lib/cockpit";
 import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { reihenfolgeAendern, SaveDialog, SortierPfeile, useSaveAction } from "@/components/edit/save-dialog";
+import { SaveDialog, SortierPfeile, useReihenfolge, useSaveAction } from "@/components/edit/save-dialog";
 import { isValidHttpUrl } from "@/lib/url";
 import type { LinkRecord } from "@/lib/pb-types";
 
@@ -15,19 +15,13 @@ export function EditableLinks({ existing }: { existing: LinkRecord[] }) {
   const [items, setItems] = React.useState(existing);
   const [dialog, setDialog] = React.useState<LinkRecord | "neu" | null>(null);
 
-  const move = (index: number, delta: -1 | 1) =>
-    reihenfolgeAendern(items, setItems, index, delta, "links");
+  const reihenfolge = useReihenfolge(items, setItems, "links");
+  const { run } = useSaveAction();
 
   const del = async (it: LinkRecord) => {
     if (!window.confirm(`Link «${it.titel}» löschen?`)) return;
-    try {
-      await cockpit(`links/${it.id}`, "DELETE");
-      toast.success("Gelöscht");
+    if (await run(() => cockpit(`links/${it.id}`, "DELETE"), "Löschen fehlgeschlagen", "Gelöscht"))
       setItems((alt) => alt.filter((x) => x.id !== it.id));
-    } catch (e) {
-      toast.error("Löschen fehlgeschlagen");
-      console.error(e);
-    }
   };
 
   return (
@@ -49,7 +43,7 @@ export function EditableLinks({ existing }: { existing: LinkRecord[] }) {
             >
               <span className="min-w-0 flex-1 basis-40 truncate font-semibold">{it.titel}</span>
               <span className="flex shrink-0 gap-1">
-                <SortierPfeile name={it.titel} index={index} anzahl={items.length} move={move} />
+                <SortierPfeile name={it.titel} index={index} anzahl={items.length} {...reihenfolge} />
                 <button
                   onClick={() => setDialog(it)}
                   className={ICON_BUTTON}

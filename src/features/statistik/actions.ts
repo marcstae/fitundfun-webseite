@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { istEditor, sitzungskonto } from "@/features/auth/admin-auth";
+import { istEditor, sitzungskonto } from "@/features/auth/sitzung";
 import { pbRequest } from "@/lib/pb";
 
 const SCHLUESSEL = /^[a-z0-9-]{3,60}$/;

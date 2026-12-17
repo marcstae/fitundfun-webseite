@@ -9,7 +9,7 @@ import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dropzone } from "@/components/edit/dropzone";
-import { reihenfolgeAendern, SaveDialog, SortierPfeile, useSaveAction } from "@/components/edit/save-dialog";
+import { SaveDialog, SortierPfeile, useReihenfolge, useSaveAction } from "@/components/edit/save-dialog";
 import type { DokumentRecord } from "@/lib/pb-types";
 
 export function EditableDokumentList({
@@ -22,8 +22,7 @@ export function EditableDokumentList({
   const [items, setItems] = React.useState(existing);
   const [dialog, setDialog] = React.useState<DokumentRecord | "neu" | null>(null);
 
-  const move = (index: number, delta: -1 | 1) =>
-    reihenfolgeAendern(items, setItems, index, delta, "dokumente");
+  const reihenfolge = useReihenfolge(items, setItems, "dokumente");
 
   const copyLink = async (document: DokumentRecord) => {
     const url = new URL(documentHref(document), window.location.origin).href;
@@ -76,7 +75,7 @@ export function EditableDokumentList({
                 >
                   <Link2 className="size-4" />
                 </button>
-                <SortierPfeile name={d.name} index={index} anzahl={items.length} move={move} />
+                <SortierPfeile name={d.name} index={index} anzahl={items.length} {...reihenfolge} />
                 <button
                   type="button"
                   onClick={() => setDialog(d)}
@@ -142,10 +141,14 @@ function DokumentForm({
     let saved: DokumentRecord | null = null;
     const ok = await run(async () => {
       const form = new FormData();
-      form.set("name", name.trim());
-      form.set("lager", lagerId);
-      form.set("sensibel", sensibel ? "true" : "false");
-      form.set("sort", String(doc?.sort ?? nextSort));
+      // Beim Bearbeiten nur Geändertes und den geladenen Stand: PocketBase lehnt Veraltetes ab (cockpit.js).
+      if (doc) form.set("vorher", JSON.stringify(doc));
+      else {
+        form.set("lager", lagerId);
+        form.set("sort", String(nextSort));
+      }
+      if (name.trim() !== doc?.name) form.set("name", name.trim());
+      if (sensibel !== doc?.sensibel) form.set("sensibel", String(sensibel));
       if (file) form.set("datei", file);
 
       saved = await speichern<DokumentRecord>("dokumente", doc?.id, form);
@@ -240,20 +243,10 @@ function VisibilityOption({
 }
 
 function DeleteDoc({ doc, onDeleted }: { doc: DokumentRecord; onDeleted: () => void }) {
-  const [busy, setBusy] = React.useState(false);
+  const { saving: busy, run } = useSaveAction();
   const del = async () => {
     if (!window.confirm(`Dokument «${doc.name}» wirklich löschen? Verschickte Links funktionieren danach nicht mehr.`)) return;
-    setBusy(true);
-    try {
-      await cockpit(`dokumente/${doc.id}`, "DELETE");
-      toast.success("Gelöscht");
-      onDeleted();
-    } catch (e) {
-      toast.error("Löschen fehlgeschlagen");
-      console.error(e);
-    } finally {
-      setBusy(false);
-    }
+    if (await run(() => cockpit(`dokumente/${doc.id}`, "DELETE"), "Löschen fehlgeschlagen", "Gelöscht")) onDeleted();
   };
   return (
     <button

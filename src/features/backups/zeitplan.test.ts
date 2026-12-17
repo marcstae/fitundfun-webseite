@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cronAusZeitplan, zeitplanAusCron, type Zeitplan } from "./zeitplan.ts";
+import { cronAusZeitplan, restoreErgebnis, zeitplanAusCron, type BackupStand, type Zeitplan } from "./zeitplan.ts";
 
 test("Zeitplan: Cockpit-Einstellung und Cron ergeben hin und zurück dasselbe", () => {
   const faelle: [Zeitplan, string][] = [
@@ -19,4 +19,17 @@ test("Zeitplan: fremde oder ungültige Cron-Ausdrücke werden nicht als Cockpit-
   for (const cron of ["*/30 * * * *", "0 3 1 * *", "0 24 * * *", "60 3 * * *", "0 3 * * 7"]) {
     assert.equal(zeitplanAusCron(cron), null, cron);
   }
+});
+
+test("Wiederherstellung: nur die Meldung von PocketBase zu diesem Backup gilt als sicher", () => {
+  const vorher: BackupStand = { backups: [], cron: "", behalten: 1, ort: "", laeuft: false, gestartet: "A", wiederhergestellt: "", fehlgeschlagen: "" };
+  const nach = (jetzt: Partial<BackupStand>) => restoreErgebnis(vorher, { ...vorher, ...jetzt }, "x.zip");
+  assert.equal(nach({ laeuft: true }), null, "läuft noch");
+  assert.equal(nach({ laeuft: true, gestartet: "B" }), null, "Seite war seit einem früheren Neustart offen");
+  assert.equal(nach({ gestartet: "B", wiederhergestellt: "x.zip" }), "ok");
+  assert.equal(nach({ fehlgeschlagen: "x.zip" }), "fehler");
+  assert.equal(nach({ gestartet: "B" }), "unklar", "Neustart aus einem anderen Grund");
+  assert.equal(nach({ gestartet: "B", wiederhergestellt: "anderes.zip" }), "unklar");
+  assert.equal(nach({}), "unklar", "weder gestartet noch gescheitert");
+  assert.equal(nach({ wiederhergestellt: "x.zip" }), "unklar", "Meldung stammt von einem früheren Mal");
 });

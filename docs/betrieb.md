@@ -51,6 +51,8 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 2. **Deploy-Kopien:** vor jedem Deploy, in `DEPLOY_BACKUP_DIR`, die neuesten 5 bleiben (E-16). Meilensteine markiert eine Datei `BEHALTEN`.
 3. **Kopien bei Datenkorrekturen:** `pre-<zweck>-<UTC>` im gleichen Ordner. Solche Kopien nach Prüfung von Hand aufräumen.
 
+Eine Wiederherstellung im Cockpit meldet alle Familien ab (E-28). Bis zum Neustart steht dafür die Datei `.wiederhergestellt` in `BACKUP_DIR`. Bleibt sie liegen, hat das Abmelden nicht geklappt: Der Grund steht im PocketBase-Log, und der nächste Start versucht es wieder.
+
 ### Deploy und Wiederherstellung ab Migration 45
 
 - Vor dem Deploy das bisherige `FAMILY_ACCESS_SECRET` separat vom Datenbackup sichern. Migration 46 braucht mindestens 32 Zeichen. Frühere Backups können das Lagerpasswort im Klartext enthalten.

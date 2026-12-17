@@ -29,6 +29,42 @@ onBootstrap((e) => {
   }
 });
 
+onBackupRestore((e) => {
+  const marke = require(`${__hooks}/backup.js`).marke();
+  $os.writeFile(marke, e.name, 0o600);
+  try {
+    e.next(); // startet PocketBase neu, danach läuft hier nichts mehr
+  } catch (err) {
+    $os.remove(marke);
+    throw err;
+  }
+});
+
+// Nach einer Wiederherstellung alle Familien abmelden: Das Backup bringt die damalige Kennung der
+// Freischaltungen zurück, und damit wären früher entzogene Zugänge wieder gültig (bis 400 Tage).
+onBootstrap((e) => {
+  e.next();
+  const marke = require(`${__hooks}/backup.js`).marke();
+  let name;
+  try {
+    name = toString($os.readFile(marke));
+  } catch {
+    return; // normaler Start
+  }
+  try {
+    for (const zugang of $app.findAllRecords("lagerpasswort")) {
+      zugang.set("cookie_version", Number($security.randomStringWithAlphabet(15, "123456789")));
+      $app.save(zugang);
+    }
+    $os.remove(marke);
+    $app.store().set("fitundfun_wiederhergestellt", name);
+    console.log("fitundfun: Nach der Wiederherstellung alle Familien abgemeldet");
+  } catch (err) {
+    // Die Markierung bleibt, der nächste Start versucht es wieder.
+    console.log("fitundfun: Familien nach der Wiederherstellung nicht abgemeldet:", err);
+  }
+});
+
 // Nach jedem Start, auch nach einer Wiederherstellung (PocketBase startet dafür neu): den Cache der
 // Website verwerfen. Sonst zeigt sie bis zu 5 Minuten den alten Stand, und das Cockpit hält Datensätze,
 // die es nicht mehr gibt (Speichern scheitert). Die Website braucht dafür PocketBase nicht; neu lädt
@@ -69,6 +105,9 @@ routerAdd("GET", "/api/backup", (e) => {
       ort: $os.getenv("BACKUP_ORT"),
       laeuft: $app.store().has("@activeBackup"),
       gestartet: $app.store().get("fitundfun_gestartet"),
+      // Ergebnis der letzten Wiederherstellung seit dem letzten Start, je der Name des Backups.
+      wiederhergestellt: $app.store().get("fitundfun_wiederhergestellt") || "",
+      fehlgeschlagen: $app.store().get("fitundfun_fehlgeschlagen") || "",
     });
   } finally {
     fsys.close();
@@ -172,12 +211,15 @@ routerAdd("POST", "/api/backup/{name}/wiederherstellen", (e) => {
   // Zuerst den aktuellen Stand sichern, damit sich die Wiederherstellung rückgängig machen lässt.
   b.sichern(`vor_wiederherstellung_${b.zeitstempel()}.zip`);
   // Antwort vor dem Neustart abschicken. restoreBackup ersetzt pb_data und startet PocketBase im selben
-  // Prozess neu. Scheitert es (z. B. keine PocketBase-Sicherung), bleibt alles wie vorher und steht im Log.
+  // Prozess neu. Scheitert es (z. B. keine PocketBase-Sicherung), bleibt alles wie vorher; das Cockpit
+  // erfährt es über GET /api/backup.
+  $app.store().remove("fitundfun_fehlgeschlagen");
   e.noContent(204);
   e.flush();
   try {
     $app.restoreBackup(name);
   } catch (err) {
+    $app.store().set("fitundfun_fehlgeschlagen", name);
     console.log(`fitundfun: Wiederherstellung von ${name} fehlgeschlagen, Daten unverändert:`, err);
   }
 }, $apis.requireAuth("users"));

@@ -52,7 +52,8 @@ export async function statistikUebersicht(param?: string) {
     pb.collection("dokumente").getFullList<Dokument>({ fields: "id,name,lager,created,updated,sort,sensibel", sort: "sort" }),
     // Mit der Anmeldung lesen: Entwürfe (Lager in Vorbereitung) sind öffentlich nicht sichtbar.
     pb.collection("lager").getFullList<LagerRecord>({ sort: "-jahr" }).catch(() => [] as LagerRecord[]),
-    einstellungenBearbeiten().catch(() => null),
+    // null: noch keine Einstellungen. undefined: nicht lesbar, dann lässt sich die Aufbewahrung nicht ändern.
+    einstellungenBearbeiten().catch(() => undefined),
     ladeHinweise(pb),
   ]);
   const aeltester = daten?.aeltester ?? "";

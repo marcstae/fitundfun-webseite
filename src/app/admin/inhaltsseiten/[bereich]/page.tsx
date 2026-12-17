@@ -5,8 +5,7 @@ import { Block } from "@/features/inhalte/inhaltsseiten-editor";
 import { LagerhausEditor } from "@/features/inhalte/lagerhaus-editor";
 import { KontaktEditor } from "@/features/inhalte/kontakt-editor";
 import { EditableLinks } from "@/features/inhalte/editable-links";
-import { KontakteManager } from "@/features/inhalte/kontakte-manager";
-import { GruppenManager } from "@/features/inhalte/gruppen-manager";
+import { KontaktVerwaltung } from "@/features/inhalte/kontakte-manager";
 import { kontakteBearbeiten, inhaltsseite, linksBearbeiten } from "@/features/inhalte/queries";
 import { INHALTSSEITEN_BEREICHE } from "@/features/inhalte/inhaltsseiten";
 
@@ -59,12 +58,7 @@ async function KontaktBereich() {
   return (
     <div className="space-y-5">
       <KontaktEditor seite={seite} />
-      <Block titel="Kontaktpersonen" text="Name, E-Mail und Telefon, je öffentlich oder nur mit Lagerpasswort. Änderungen hier werden sofort gespeichert.">
-        <KontakteManager existing={kontakte} gruppen={gruppen} />
-      </Block>
-      <Block titel="Gruppen" text="Überschriften über den Kontaktpersonen, in dieser Reihenfolge. Eine Gruppe ohne Kontakte erscheint nicht auf der Seite.">
-        <GruppenManager existing={gruppen} kontakte={kontakte} />
-      </Block>
+      <KontaktVerwaltung kontakte={kontakte} gruppen={gruppen} />
     </div>
   );
 }

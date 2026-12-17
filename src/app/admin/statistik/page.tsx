@@ -53,8 +53,15 @@ export default async function AdminStatistikPage({
         titel="Aufbewahrung"
         text="Die laufende Saison bleibt immer, dazu so viele abgeschlossene Saisons (1. Oktober bis 30. September). Ältere löscht der Server nachts."
       >
-        <label htmlFor="statistik-aufbewahrung" className="sr-only">Abgeschlossene Saisons behalten</label>
-        <AufbewahrungWahl initial={einstellungen} aeltester={aeltester} heute={heute} />
+        {/* Ohne den ältesten Eintrag fehlte beim Verkleinern die Warnung vor dem endgültigen Löschen. */}
+        {daten && einstellungen !== undefined ? (
+          <>
+            <label htmlFor="statistik-aufbewahrung" className="sr-only">Abgeschlossene Saisons behalten</label>
+            <AufbewahrungWahl initial={einstellungen} aeltester={aeltester} heute={heute} />
+          </>
+        ) : (
+          <p className="text-sm font-semibold text-muted">Lässt sich gerade nicht ändern. Bitte die Seite neu laden.</p>
+        )}
       </Kasten>
     </div>
   );

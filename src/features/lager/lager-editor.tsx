@@ -100,14 +100,12 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
         youtube_url: videoUrl.trim(),
         quelle_url: quelleUrl.trim(),
         status,
+        statusVorher: lager.status,
       });
       setLager(updated);
     }, "Speichern fehlgeschlagen — ist das Lagerjahr bereits vorhanden?");
-    if (ok) {
-      // Was beim Klick in den Feldern stand, ist gespeichert; danach Getipptes bleibt ungespeichert.
-      alsGespeichert(abgeschickt);
-      router.refresh();
-    }
+    // Was beim Klick in den Feldern stand, ist gespeichert; danach Getipptes bleibt ungespeichert.
+    if (ok) alsGespeichert(abgeschickt);
   };
 
   const remove = async () => {

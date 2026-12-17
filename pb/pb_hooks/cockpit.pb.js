@@ -89,8 +89,9 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
   let lager;
   $app.runInTransaction((tx) => {
     lager = tx.findRecordById("lager", id);
-    // Ein alter Tab würde ein archiviertes oder zurückgezogenes Lager sonst wieder veröffentlichen.
-    if (daten.status !== lager.getString("status") && daten.statusVorher !== lager.getString("status")) {
+    const [album] = tx.findRecordsByFilter("fotoalben", "lager = {:id}", "", 1, 0, { id });
+    const fotoUrl = album?.getString("url") || "";
+    if (daten.statusVorher !== lager.getString("status") || daten.fotoUrlVorher !== fotoUrl) {
       throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     }
     if (daten.status === "veroeffentlicht") {
@@ -99,8 +100,7 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
         tx.save(alt);
       }
     }
-    const [album] = tx.findRecordsByFilter("fotoalben", "lager = {:id}", "", 1, 0, { id });
-    if (daten.fotoUrl !== (album?.getString("url") || "")) {
+    if (daten.fotoUrl !== fotoUrl) {
       if (!daten.fotoUrl) tx.delete(album);
       else {
         const neu = album || new Record(tx.findCollectionByNameOrId("fotoalben"));

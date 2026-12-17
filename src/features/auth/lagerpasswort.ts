@@ -26,7 +26,7 @@ export async function lagerpasswortAendern(
 
     const result = await pb
       .collection("lagerpasswort")
-      .getList<LagerpasswortRecord>(1, 1, { fields: "id,password_hash" });
+      .getList<LagerpasswortRecord>(1, 1, { fields: "id,password_hash,cookie_version" });
     const current = result.items[0];
     // Gleiches Passwort nochmals gespeichert (z. B. damit es im Konto lesbar wird):
     // bestehende Zugänge der Familien nicht abmelden.
@@ -38,7 +38,9 @@ export async function lagerpasswortAendern(
       ...(!unveraendert && { password_hash: await hashLagerpasswort(password), cookie_version: randomInt(1, 2 ** 48 - 1) }),
     };
     if (current) {
-      await pb.collection("lagerpasswort").update(current.id, data);
+      await pb.collection("lagerpasswort").update(current.id, {
+        ...data, vorher: JSON.stringify({ cookie_version: current.cookie_version }),
+      });
     } else {
       await pb.collection("lagerpasswort").create(data);
     }

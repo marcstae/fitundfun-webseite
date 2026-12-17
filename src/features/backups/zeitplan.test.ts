@@ -28,6 +28,8 @@ test("Wiederherstellung: nur die Meldung von PocketBase zu diesem Backup gilt al
   assert.equal(nach({ laeuft: true, gestartet: "B" }), null, "Seite war seit einem früheren Neustart offen");
   assert.equal(nach({ gestartet: "B", wiederhergestellt: "x.zip" }), "ok");
   assert.equal(nach({ fehlgeschlagen: "x.zip" }), "fehler");
+  const alt = { ...vorher, fehlgeschlagen: "x.zip" };
+  assert.equal(restoreErgebnis(alt, alt, "x.zip"), "unklar", "Fehler eines früheren Versuchs");
   assert.equal(nach({ gestartet: "B" }), "unklar", "Neustart aus einem anderen Grund");
   assert.equal(nach({ gestartet: "B", wiederhergestellt: "anderes.zip" }), "unklar");
   assert.equal(nach({}), "unklar", "weder gestartet noch gescheitert");

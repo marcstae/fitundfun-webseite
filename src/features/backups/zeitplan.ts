@@ -24,7 +24,7 @@ export interface BackupStand {
  */
 export function restoreErgebnis(vorher: BackupStand, jetzt: BackupStand, name: string): "ok" | "fehler" | "unklar" | null {
   if (jetzt.laeuft) return null;
-  if (jetzt.fehlgeschlagen === name) return "fehler";
+  if (jetzt.fehlgeschlagen === name) return vorher.fehlgeschlagen === name ? "unklar" : "fehler";
   return jetzt.gestartet !== vorher.gestartet && jetzt.wiederhergestellt === name ? "ok" : "unklar";
 }
 

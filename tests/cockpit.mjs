@@ -50,6 +50,14 @@ const klar = lies("lager-pw");
 const gespeichert = sql("select passwort from lagerpasswort limit 1");
 assert.ok(gespeichert && !gespeichert.includes(klar));
 assert.ok((await res.json()).passwort === klar);
+const zugang = P + "/api/collections/lagerpasswort/records/" + sql("select id from lagerpasswort limit 1");
+const anzeigeSpeichern = (version) => fetch(zugang, {
+  method: "PATCH", headers: { Authorization: lies("ed-token"), "Content-Type": "application/json" },
+  body: JSON.stringify({ passwort: klar, vorher: JSON.stringify({ cookie_version: version }) }),
+});
+const version = Number(sql("select cookie_version from lagerpasswort limit 1"));
+assert.equal((await anzeigeSpeichern(version)).status, 200);
+assert.equal((await anzeigeSpeichern(version + 1)).status, 409, "kein alter Anzeigewert nach Passwortwechsel");
 console.log("✔ Lagerpasswort verschlüsselt gespeichert und für die Lagerleitung lesbar");
 
 const [id, datei] = sql("select d.id,d.datei from dokumente d join lager l on l.id=d.lager where d.sensibel=1 and l.status!='entwurf' limit 1").split("|");
@@ -115,6 +123,10 @@ const direkt = await fetch(P + "/api/collections/kontakte/records/" + kontakt.id
   body: JSON.stringify({ telefon: "079 111 11 11", vorher: JSON.stringify(kontakt) }) });
 assert.equal(direkt.status, 409, "private Nummer würde öffentlich");
 assert.match((await direkt.json()).message, /inzwischen geändert/);
+const aktuell = { ...kontakt, telefon_geschuetzt: false };
+const parallel = await Promise.all(["079 222 22 22", "079 333 33 33"].map((telefon) =>
+  aendern("kontakte/" + kontakt.id, { telefon, vorher: JSON.stringify(aktuell) })));
+assert.deepEqual(parallel.map((r) => r.status).sort(), [200, 409], "nur eine gleichzeitige Änderung gilt");
 assert.equal((await fetch(W + "/api/cockpit/kontakte/" + kontakt.id, { method: "DELETE", headers })).status, 204);
 console.log("✔ Ein veralteter Tab ändert weder Schutz noch geschützte Angaben, Umbenennen lässt den Schutz stehen");
 
@@ -140,7 +152,7 @@ const album = () => sql("select url from fotoalben where lager='" + entwurf + "'
 const altesAlbum = album();
 const daten = { jahr: Number(alt.split("|")[1]), titel: "Test", fotoUrl: "https://example.invalid/test",
   datum_von: "2027-01-01", datum_bis: "2027-01-08", beschreibung: "", aktivitaeten: [],
-  teilnehmer: 0, youtube_url: "", quelle_url: "", status: "veroeffentlicht", statusVorher: "entwurf" };
+  teilnehmer: 0, youtube_url: "", quelle_url: "", status: "veroeffentlicht", statusVorher: "entwurf", fotoUrlVorher: altesAlbum };
 assert.equal((await senden("lager/" + entwurf, daten)).status, 400);
 assert.equal(aktiv(), alt);
 assert.ok(album() === altesAlbum);
@@ -153,8 +165,12 @@ assert.ok(redirect.headers.get("location")?.includes("/lager/" + daten.jahr));
 console.log("✔ Archivierung, Album und Veröffentlichung sind atomar und erneuern den Cache");
 
 // Ein Tab mit dem bisherigen Lager, das inzwischen archiviert ist, veröffentlicht es nicht wieder.
-assert.equal((await senden("lager/" + alt.split("|")[0], { ...daten, jahr: Number(alt.split("|")[1]), fotoUrl: "", statusVorher: "veroeffentlicht" })).status, 409);
+assert.equal((await senden("lager/" + alt.split("|")[0], { ...daten, jahr: Number(alt.split("|")[1]), fotoUrl: "", fotoUrlVorher: "", statusVorher: "veroeffentlicht" })).status, 409);
 assert.equal(aktiv(), entwurf + "|" + daten.jahr);
+daten.statusVorher = daten.status;
+assert.equal((await senden("lager/" + entwurf, { ...daten, fotoUrl: "" })).status, 409, "alter Tab löscht kein neues Album");
+assert.equal(album(), daten.fotoUrl);
+daten.fotoUrlVorher = daten.fotoUrl;
 console.log("✔ Ein veralteter Tab veröffentlicht kein archiviertes Lager");
 
 // Ohne Statistik ist der älteste Eintrag unbekannt, und die Warnung vor dem Löschen fehlte.

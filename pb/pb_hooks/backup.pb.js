@@ -31,13 +31,22 @@ onBootstrap((e) => {
 
 onBackupRestore((e) => {
   const marke = require(`${__hooks}/backup.js`).marke();
-  $os.writeFile(marke, e.name, 0o600);
+  $os.writeFile(marke, "", 0o600);
+  $app.store().set("fitundfun_restore", e.name);
   try {
     e.next(); // startet PocketBase neu, danach läuft hier nichts mehr
   } catch (err) {
+    $app.store().remove("fitundfun_restore");
     $os.remove(marke);
     throw err;
   }
+});
+
+// Bei einem Absturz vor dem geplanten Neustart bleibt das Ergebnis offen, die Abmeldung gilt trotzdem.
+onTerminate((e) => {
+  const name = e.app.store().get("fitundfun_restore");
+  if (e.isRestart && name) $os.writeFile(require(`${__hooks}/backup.js`).marke(), name, 0o600);
+  e.next();
 });
 
 // Nach einer Wiederherstellung alle Familien abmelden: Das Backup bringt die damalige Kennung der
@@ -45,24 +54,21 @@ onBackupRestore((e) => {
 onBootstrap((e) => {
   e.next();
   const marke = require(`${__hooks}/backup.js`).marke();
-  let name;
+  // Nur eine fehlende Markierung ist ein normaler Start. Bei Lesefehlern keine alten Zugänge zulassen.
+  const fsys = $app.newBackupsFilesystem();
   try {
-    name = toString($os.readFile(marke));
-  } catch {
-    return; // normaler Start
+    if (!fsys.exists(".wiederhergestellt")) return;
+  } finally {
+    fsys.close();
   }
-  try {
-    for (const zugang of $app.findAllRecords("lagerpasswort")) {
-      zugang.set("cookie_version", Number($security.randomStringWithAlphabet(15, "123456789")));
-      $app.save(zugang);
-    }
-    $os.remove(marke);
-    $app.store().set("fitundfun_wiederhergestellt", name);
-    console.log("fitundfun: Nach der Wiederherstellung alle Familien abgemeldet");
-  } catch (err) {
-    // Die Markierung bleibt, der nächste Start versucht es wieder.
-    console.log("fitundfun: Familien nach der Wiederherstellung nicht abgemeldet:", err);
+  const name = toString($os.readFile(marke));
+  for (const zugang of $app.findAllRecords("lagerpasswort")) {
+    zugang.set("cookie_version", Number($security.randomStringWithAlphabet(15, "123456789")));
+    $app.save(zugang);
   }
+  $os.remove(marke);
+  if (name) $app.store().set("fitundfun_wiederhergestellt", name);
+  console.log("fitundfun: Nach der Wiederherstellung alle Familien abgemeldet");
 });
 
 // Nach jedem Start, auch nach einer Wiederherstellung (PocketBase startet dafür neu): den Cache der

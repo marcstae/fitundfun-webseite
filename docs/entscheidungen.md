@@ -301,3 +301,15 @@ Seit dem 17. Dezember 2026 richten sich Logo und Menü auf allen öffentlichen S
 Die ganze Lagerkarte öffnet die Lagerseite. Die Dokumente stehen dort gleich unter dem Lagerpass. Beim Hochwischen geben das Menü und die beiden Knöpfe der Startseite leicht nach, wenn der Inhalt schon vollständig sichtbar ist. Bei reduzierter Bewegung entfällt dieser Effekt.
 
 Dialoge richten sich nach dem sichtbaren Bildschirmausschnitt (`visualViewport`). So bleibt bei eingeblendeter Tastatur Platz unter «Freischalten», auch wenn der Browser die Seite beim Fokussieren verschiebt.
+
+### E-28 Veraltete Tabs, Wiederherstellung und gezählte Besuche
+
+Am 17. Dezember 2026 haben wir die Befunde eines Code-Reviews umgesetzt.
+
+**Veraltete Tabs** schicken bei Dokumenten und Kontakten nur geänderte Felder und dazu den geladenen Stand (`vorher`). [PocketBase](../pb/pb_hooks/cockpit.js) prüft Schutz, Datei, E-Mail und Telefonnummer in derselben Transaktion, in der es die Änderung speichert. Bei einem Konflikt antwortet es mit 409. Umbenennen geht weiterhin und lässt den Schutz stehen. Beim Lager werden Status und Albumlink verglichen. Beim Lagerpasswort verhindert die Prüfung der Zugangskennung, dass eine gleichzeitige Änderung den Anzeigewert vom gültigen Passwort trennt. Wir vergleichen die Werte selbst, weil `kontakte` und `lager` kein Änderungsdatum haben und es sich bei `dokumente` schon beim Sortieren ändert.
+
+**Wiederherstellung:** Sie meldet alle Familien ab, weil das Backup auch früher entzogene Freischaltungen zurückbringt. Die Kennung in `cookie_version` ist deshalb zufällig statt fortlaufend. Dasselbe Passwort nochmals zu speichern, beendet keine Freischaltung. Das Cockpit meldet Erfolg oder Fehlschlag nur, wenn PocketBase ihn bestätigt. Sonst nennt es das Ergebnis unklar und verspricht keine unveränderten Daten. Im Datenvergleich ändert sich nach einer Wiederherstellung die Zeile `lagerpasswort`.
+
+**Statistik:** Ergänzung zu E-06. Nur eine von PocketBase bestätigte Cockpit-Anmeldung nimmt Besuche von der Zählung aus. Lässt sie sich nicht prüfen, zählt der Besuch. Die Aufbewahrung ist gesperrt, solange Statistik oder Einstellungen nicht geladen sind, weil dann die Warnung vor dem Löschen fehlen würde.
+
+**Bewusst nicht umgesetzt:** Die Statistik bleibt im Umfang von E-17 und E-18 und wächst nur bei einem konkreten Bedarf. Wer heute ein Cockpit-Konto hat, darf auch Backups herunterladen und wiederherstellen. Bekommen weitere Personen ein Konto, zuerst die Backup-Rechte von der Inhaltspflege trennen.

@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { blattVersatz } from "@/lib/utils";
 
@@ -17,6 +17,16 @@ export function SiteChrome({
   const pathname = usePathname();
   const admin = pathname === "/admin" || pathname.startsWith("/admin/");
   const start = useRef<React.Touch | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    // Zurück aus einem geschützten Dokument (Back-Forward-Cache) zeigt sonst noch den gesperrten Stand.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) router.refresh();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [router]);
 
   if (admin) return <main className="min-h-dvh bg-sand">{children}</main>;
 

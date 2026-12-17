@@ -13,6 +13,19 @@ export interface BackupStand {
   ort: string;
   laeuft: boolean;
   gestartet: string;
+  /** Name des Backups, aus dem PocketBase zuletzt gestartet ist bzw. das seit dem Start gescheitert ist; sonst leer. */
+  wiederhergestellt: string;
+  fehlgeschlagen: string;
+}
+
+/**
+ * Wie eine ausgelöste Wiederherstellung ausging; null, solange sie läuft. Sicher ist nur, was PocketBase
+ * selbst zu diesem Backup meldet. Ein Neustart allein beweist nichts.
+ */
+export function restoreErgebnis(vorher: BackupStand, jetzt: BackupStand, name: string): "ok" | "fehler" | "unklar" | null {
+  if (jetzt.laeuft) return null;
+  if (jetzt.fehlgeschlagen === name) return vorher.fehlgeschlagen === name ? "unklar" : "fehler";
+  return jetzt.gestartet !== vorher.gestartet && jetzt.wiederhergestellt === name ? "ok" : "unklar";
 }
 
 export type Rhythmus = "aus" | "taeglich" | "woechentlich";

@@ -8,18 +8,21 @@ import { cockpit, speichern } from "@/lib/cockpit";
 import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { reihenfolgeAendern, SaveDialog, SortierPfeile, useSaveAction } from "@/components/edit/save-dialog";
+import { SaveDialog, SortierPfeile, useReihenfolge, useSaveAction } from "@/components/edit/save-dialog";
 import type { KontaktgruppeRecord, KontaktRecord } from "@/lib/pb-types";
 
 /** Gruppen der Kontaktseite: anlegen, umbenennen, sortieren, löschen (nur leere Gruppen). */
-export function GruppenManager({ existing, kontakte }: { existing: KontaktgruppeRecord[]; kontakte: KontaktRecord[] }) {
-  const [items, setItems] = React.useState(existing);
+export function GruppenManager({ items, setItems, kontakte }: {
+  items: KontaktgruppeRecord[];
+  setItems: React.Dispatch<React.SetStateAction<KontaktgruppeRecord[]>>;
+  kontakte: KontaktRecord[];
+}) {
   const [dialog, setDialog] = React.useState<KontaktgruppeRecord | "neu" | null>(null);
   const anzahl = new Map<string, number>();
   for (const { gruppe } of kontakte) anzahl.set(gruppe, (anzahl.get(gruppe) ?? 0) + 1);
 
-  const move = (index: number, delta: -1 | 1) =>
-    reihenfolgeAendern(items, setItems, index, delta, "kontaktgruppen");
+  const reihenfolge = useReihenfolge(items, setItems, "kontaktgruppen");
+  const { run } = useSaveAction();
   const del = async (it: KontaktgruppeRecord) => {
     try {
       // Frisch nachzählen: Kontakte könnten inzwischen verschoben worden sein.
@@ -29,9 +32,8 @@ export function GruppenManager({ existing, kontakte }: { existing: Kontaktgruppe
         return;
       }
       if (!window.confirm(`Gruppe «${it.name}» löschen?`)) return;
-      await cockpit(`kontaktgruppen/${it.id}`, "DELETE");
-      toast.success("Gelöscht");
-      setItems((s) => s.filter((x) => x.id !== it.id));
+      if (await run(() => cockpit(`kontaktgruppen/${it.id}`, "DELETE"), "Löschen fehlgeschlagen", "Gelöscht"))
+        setItems((s) => s.filter((x) => x.id !== it.id));
     } catch (e) {
       toast.error("Löschen fehlgeschlagen");
       console.error(e);
@@ -57,7 +59,7 @@ export function GruppenManager({ existing, kontakte }: { existing: Kontaktgruppe
               </span>
             </span>
             <span className="flex shrink-0 gap-1">
-              <SortierPfeile name={`Gruppe ${it.name}`} index={index} anzahl={items.length} move={move} />
+              <SortierPfeile name={`Gruppe ${it.name}`} index={index} anzahl={items.length} {...reihenfolge} />
               <button onClick={() => setDialog(it)} className={ICON_BUTTON} aria-label={`Gruppe ${it.name} umbenennen`}>
                 <Pencil className="size-4" />
               </button>
@@ -72,7 +74,10 @@ export function GruppenManager({ existing, kontakte }: { existing: Kontaktgruppe
         <GruppeForm
           item={dialog === "neu" ? null : dialog}
           nextSort={Math.max(0, ...items.map((item) => item.sort || 0)) + 1}
-          onSaved={() => { setDialog(null); window.location.reload(); }}
+          onSaved={(gruppe) => {
+            setItems((alt) => [...alt.filter((x) => x.id !== gruppe.id), gruppe].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)));
+            setDialog(null);
+          }}
           onClose={() => setDialog(null)}
         />
       )}
@@ -88,7 +93,7 @@ function GruppeForm({
 }: {
   item: KontaktgruppeRecord | null;
   nextSort: number;
-  onSaved: () => void;
+  onSaved: (gruppe: KontaktgruppeRecord) => void;
   onClose: () => void;
 }) {
   const [name, setName] = React.useState(item?.name || "");
@@ -99,10 +104,9 @@ function GruppeForm({
       toast.error("Bitte einen Namen für die Gruppe eingeben.");
       return;
     }
-    const ok = await run(async () => {
-      await speichern("kontaktgruppen", item?.id, { name: name.trim(), ...(!item && { sort: nextSort }) });
+    await run(async () => {
+      onSaved(await speichern<KontaktgruppeRecord>("kontaktgruppen", item?.id, { name: name.trim(), ...(!item && { sort: nextSort }) }));
     });
-    if (ok) onSaved();
   };
 
   return (

@@ -265,6 +265,19 @@ try {
     assert.equal(await status(internLink), 200);
   });
 
+  await pruefe("Zurück aus einem Dokument (Back-Forward-Cache): die Seite lädt ihren Stand genau einmal neu", async () => {
+    await geh(aktuell);
+    await hydriert("button[aria-label='Menü öffnen'], header button");
+    await js(`(() => { const echt = window.fetch; window.geladen = 0; window.fetch = (ziel, init) => {
+      const h = new Headers(init?.headers);
+      if (h.has('rsc') && !h.has('next-router-prefetch')) window.geladen++;
+      return echt(ziel, init);
+    }; window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); })()`);
+    assert.ok(await bis(() => js("geladen > 0")), "neu geladen");
+    await sleep(1000);
+    assert.equal(await js("geladen"), 1);
+  });
+
   await pruefe("Kontaktseite: Notfallnummer als tel:-Link, kein Statistik-Hinweis (an der GV beschlossen)", async () => {
     await geh("/kontakt");
     assert.ok(await js("!!document.querySelector('a[href^=\"tel:\"]')"), "tel:-Link");
@@ -374,6 +387,75 @@ try {
     await sleep(500);
     if (await js("!!document.querySelector('[role=alertdialog], [role=dialog]')")) await klick("Löschen", "[role=alertdialog] button, [role=dialog] button");
     assert.ok(await bis(async () => !(await js(`fetch(${JSON.stringify(aktuell)}, { cache: 'no-store' }).then((r) => r.text())`)).includes("E2E Testlink"), 10000), "gelöscht");
+  });
+
+  await pruefe("Sortieren: Während des Speicherns ist die Liste gesperrt, nach einem Fehler gilt die alte Reihenfolge", async () => {
+    await geh("/admin/inhaltsseiten/links");
+    await hydriert("main button");
+    // Nicht bis zum Server: Die echte Reihenfolge bleibt, und die Antwort kommt erst auf Kommando.
+    await js(`(() => { const echt = window.fetch; window.anfragen = []; window.fetch = (ziel, init) => String(ziel).endsWith('/sortieren')
+      ? new Promise((r) => window.anfragen.push(() => r(new Response('{}', { status: 500 })))) : echt(ziel, init); })()`);
+    const namen = () => js("[...document.querySelectorAll('main li')].map((li) => li.textContent).join('|')");
+    const hoch = () => js(`[...document.querySelectorAll('main button[aria-label$="nach oben verschieben"]')].at(-1).click()`);
+    const vorher = await namen();
+    await hoch();
+    const getauscht = await namen();
+    assert.notEqual(getauscht, vorher, "sofort sichtbar");
+    await hoch();
+    assert.equal(await js("anfragen.length"), 1, "zweiter Klick ohne zweite Anfrage");
+    assert.equal(await namen(), getauscht);
+    await js("anfragen[0]()");
+    assert.ok(await bis(async () => (await namen()) === vorher), "alte Reihenfolge");
+    await hoch();
+    assert.equal(await js("anfragen.length"), 2, "wieder frei");
+    await js("anfragen[1]()");
+    assert.ok(await bis(async () => (await namen()) === vorher));
+  });
+
+  await pruefe("Kontakte und Gruppen: beide Listen bleiben ohne Neuladen aktuell, die offene Überschrift bleibt stehen", async () => {
+    await geh("/admin/inhaltsseiten/kontakt");
+    await hydriert("#ko-titel");
+    const alt = await js("document.querySelector('#ko-titel').value");
+    await js("window.nichtNeuGeladen = true");
+    await ersetzen("#ko-titel", "E2E offen");
+    const hinzufuegen = (liste) => js(`[...document.querySelectorAll('main button')].filter((b) => b.textContent.trim() === 'Hinzufügen')[${liste}].click()`);
+    const imDialog = async (feld, wert) => {
+      assert.ok(await bis(() => js(`!!document.querySelector('${feld}')`)), feld);
+      await tippen(feld, wert);
+      await klick("Speichern", "[role=dialog] button");
+      assert.ok(await bis(() => js("!document.querySelector('[role=dialog]')")), "Dialog geschlossen");
+    };
+    const zeile = (name) => js(`[...document.querySelectorAll('main li')].find((li) => li.textContent.startsWith(${JSON.stringify(name)}))?.innerText ?? ''`);
+    await hinzufuegen(1);
+    await imDialog("#g-name", "E2E Gruppe");
+    assert.match(await zeile("E2E Gruppe"), /Keine Kontakte/);
+    await hinzufuegen(0);
+    assert.ok(await bis(() => js("!!document.querySelector('#k-gruppe')")));
+    await js(`(() => { const s = document.querySelector('#k-gruppe'); s.value = [...s.options].find((o) => o.text === 'E2E Gruppe').value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await imDialog("#k-name", "E2E Person");
+    assert.match(await zeile("E2E Person"), /E2E Gruppe/);
+    assert.match(await zeile("E2E Gruppe"), /1 Kontakt/);
+    await klick("E2E Person bearbeiten");
+    await imDialog("#k-name", "E2E Umbenannt");
+    assert.match(await zeile("E2E Umbenannt"), /E2E Gruppe/);
+    await klick("Konto", "nav a");
+    assert.ok(await bis(() => js("location.pathname === '/admin/konto' && !document.querySelector('#ko-titel')")));
+    await js("history.back()");
+    assert.ok(await bis(() => js("!!document.querySelector('#ko-titel')")));
+    assert.match(await zeile("E2E Umbenannt"), /E2E Gruppe/, "Zurück-Taste zeigt den gespeicherten Stand");
+    await klick("E2E Umbenannt bearbeiten");
+    assert.ok(await bis(() => js("!!document.querySelector('#k-telefon')")));
+    await tippen("#k-telefon", "079 000 00 00");
+    await klick("Speichern", "[role=dialog] button");
+    assert.ok(await bis(() => js("!document.querySelector('[role=dialog]')")), "nach Zurück nicht als veraltet abgelehnt");
+    await ersetzen("#ko-titel", "E2E offen");
+    await klick("E2E Umbenannt löschen");
+    assert.ok(await bis(async () => /Keine Kontakte/.test(await zeile("E2E Gruppe"))), "Anzahl nach dem Löschen");
+    await klick("Gruppe E2E Gruppe löschen");
+    assert.ok(await bis(async () => !(await zeile("E2E Gruppe"))), "Gruppe gelöscht");
+    assert.equal(await js("document.querySelector('#ko-titel').value"), "E2E offen");
+    assert.equal(await js("window.nichtNeuGeladen"), true);
+    await ersetzen("#ko-titel", alt);
   });
 
   await pruefe("Startseiten-Titel ändern → Startseite zeigt ihn → zurücksetzen", async () => {

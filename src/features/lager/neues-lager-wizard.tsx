@@ -59,7 +59,6 @@ export function NeuesLagerButton() {
       setVon("");
       setBis("");
       router.push(`/admin/lager/${createdId}`);
-      router.refresh();
     }
   };
 

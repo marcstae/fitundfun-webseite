@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Save } from "lucide-react";
 import { cockpit, CockpitFehler } from "@/lib/cockpit";
 import { toast } from "sonner";
@@ -24,20 +25,25 @@ function fieldProblem(error: unknown): string | null {
   if (codes.some((code) => code.includes("file_size"))) return "Datei zu gross – bitte eine kleinere Datei wählen.";
   if (codes.some((code) => code.includes("mime_type"))) return "Dieses Dateiformat ist hier nicht erlaubt.";
   if (codes.includes("validation_not_unique")) return "Dieser Eintrag existiert bereits (z. B. das gleiche Lagerjahr).";
+  // Nur die eigene Prüfung (pb_hooks/cockpit.js) antwortet mit 409.
+  if (error.status === 409) return error.message;
   if (error.status === 401 || error.status === 403) return "Die Anmeldung ist abgelaufen – bitte neu anmelden.";
   return null;
 }
 
-/** Gemeinsames Speichern-Gerüst: saving-State + Fehler-Toast. */
+/** Gemeinsames Gerüst zum Speichern, Sortieren und Löschen: saving-State, Toast und frischer Seiten-Cache. */
 export function useSaveAction() {
+  const router = useRouter();
   const [saving, setSaving] = React.useState(false);
 
   const run = React.useCallback(
-    async (action: () => Promise<void>, errorMessage = "Speichern fehlgeschlagen") => {
+    async (action: () => Promise<void>, errorMessage = "Speichern fehlgeschlagen", erfolg = "Gespeichert ✓") => {
       setSaving(true);
       try {
         await action();
-        toast.success("Gespeichert ✓");
+        toast.success(erfolg);
+        // Sonst zeigt die Zurück-Taste den Stand von vorher, und die nächste Änderung gälte als veraltet.
+        router.refresh();
         return true;
       } catch (e) {
         toast.error(fieldProblem(e) || errorMessage);
@@ -47,7 +53,7 @@ export function useSaveAction() {
         setSaving(false);
       }
     },
-    []
+    [router]
   );
 
   return { saving, run };
@@ -170,18 +176,20 @@ export function SaveDialog({
   );
 }
 
-export function SortierPfeile({ name, index, anzahl, move }: {
+export function SortierPfeile({ name, index, anzahl, move, gesperrt }: {
   name: string;
   index: number;
   anzahl: number;
   move: (index: number, delta: -1 | 1) => void;
+  gesperrt: boolean;
 }) {
+  // Während des Speicherns aria-disabled statt disabled: So bleibt der Tastaturfokus auf dem Pfeil.
   return (
     <>
-      <button type="button" onClick={() => move(index, -1)} disabled={index === 0} className={ICON_BUTTON} aria-label={`${name} nach oben verschieben`}>
+      <button type="button" onClick={() => move(index, -1)} aria-disabled={gesperrt} disabled={index === 0} className={ICON_BUTTON} aria-label={`${name} nach oben verschieben`}>
         <ArrowUp className="size-4" />
       </button>
-      <button type="button" onClick={() => move(index, 1)} disabled={index === anzahl - 1} className={ICON_BUTTON} aria-label={`${name} nach unten verschieben`}>
+      <button type="button" onClick={() => move(index, 1)} aria-disabled={gesperrt} disabled={index === anzahl - 1} className={ICON_BUTTON} aria-label={`${name} nach unten verschieben`}>
         <ArrowDown className="size-4" />
       </button>
     </>
@@ -190,24 +198,26 @@ export function SortierPfeile({ name, index, anzahl, move }: {
 
 /**
  * Nach oben/unten in einer sofort gespeicherten Liste: gleich anzeigen, alle Positionen neu
- * durchnummeriert speichern, bei einem Fehler die alte Reihenfolge zurück.
+ * durchnummeriert speichern, bei einem Fehler die alte Reihenfolge zurück. Je Liste speichert immer
+ * nur eine Änderung, sonst könnte eine ältere zuletzt ankommen und die neuere überschreiben.
  */
-export async function reihenfolgeAendern<T extends { id: string; sort: number }>(
+export function useReihenfolge<T extends { id: string; sort: number }>(
   items: T[],
   setItems: (items: T[]) => void,
-  index: number,
-  delta: -1 | 1,
   sammlung: "dokumente" | "kontakte" | "kontaktgruppen" | "links"
 ) {
-  const getauschteListe = getauscht(items, index, delta);
-  if (getauschteListe === items) return;
-  const next = getauschteListe.map((item, sort) => ({ ...item, sort: sort + 1 }));
-  setItems(next);
-  try {
-    await cockpit("sortieren", "POST", { sammlung, ids: next.map((item) => item.id) });
-    toast.success("Reihenfolge gespeichert");
-  } catch {
-    setItems(items);
-    toast.error("Reihenfolge konnte nicht gespeichert werden.");
-  }
+  const { saving: gesperrt, run } = useSaveAction();
+  const move = async (index: number, delta: -1 | 1) => {
+    const getauschteListe = getauscht(items, index, delta);
+    if (gesperrt || getauschteListe === items) return;
+    const next = getauschteListe.map((item, sort) => ({ ...item, sort: sort + 1 }));
+    setItems(next);
+    const ok = await run(
+      () => cockpit("sortieren", "POST", { sammlung, ids: next.map((item) => item.id) }),
+      "Reihenfolge konnte nicht gespeichert werden.",
+      "Reihenfolge gespeichert"
+    );
+    if (!ok) setItems(items);
+  };
+  return { move, gesperrt };
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -36,7 +35,6 @@ const WAHLEN = [
 type Feld = (typeof WAHLEN)[number]["feld"];
 
 export function AkzentfarbeSettings({ initial }: { initial: EinstellungenRecord | null }) {
-  const router = useRouter();
   const { wert: farben, setWert: setFarben, dirty, alsGespeichert } = useFormular<Record<Feld, string>>({
     akzentfarbe: akzentfarbe(initial?.akzentfarbe) || AKZENT_STANDARD,
     akzentfarbe_dunkel: akzentfarbe(initial?.akzentfarbe_dunkel, DUNKLER_GRUND) || AKZENT_DUNKEL_STANDARD,
@@ -56,7 +54,6 @@ export function AkzentfarbeSettings({ initial }: { initial: EinstellungenRecord 
       );
       await eintragSpeichern("einstellungen", initial?.id, data);
       alsGespeichert(farben);
-      router.refresh();
     });
   };
 

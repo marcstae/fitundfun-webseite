@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { loginHeader } from "@/lib/ip";
 import { pbRequest } from "@/lib/pb";
-import { sitzungskonto } from "./admin-auth";
+import { sitzungskonto } from "./sitzung";
 
 async function sitzungSetzen(token: string) {
   const h = await headers();

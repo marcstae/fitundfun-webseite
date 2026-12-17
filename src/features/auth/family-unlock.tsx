@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { unlockFamilyAccess, type UnlockState } from "./familien-freischalten";
 
@@ -33,7 +32,6 @@ export function FamilyUnlock({
 }) {
   const [open, setOpen] = React.useState(autoOpen && locked);
   const [state, formAction, pending] = React.useActionState(unlockFamilyAccess, {});
-  const router = useRouter();
   const tabRef = React.useRef<Window | null>(null);
   const geoeffnet = React.useRef(false);
 
@@ -62,15 +60,6 @@ export function FamilyUnlock({
     tabRef.current = null;
     setOpen(false);
   }, [state, href, nurFreischalten]);
-
-  React.useEffect(() => {
-    // Zurück aus dem Dokument (Back-Forward-Cache) zeigt sonst noch den gesperrten Stand.
-    const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted) router.refresh();
-    };
-    window.addEventListener("pageshow", onShow);
-    return () => window.removeEventListener("pageshow", onShow);
-  }, [router]);
 
   const link = (
     <a href={href || undefined} target="_blank" rel="noopener noreferrer" className={className}>

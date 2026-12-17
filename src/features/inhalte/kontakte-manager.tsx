@@ -7,26 +7,41 @@ import { cockpit, speichern } from "@/lib/cockpit";
 import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { reihenfolgeAendern, SaveDialog, SortierPfeile, useSaveAction } from "@/components/edit/save-dialog";
+import { SaveDialog, SortierPfeile, useReihenfolge, useSaveAction } from "@/components/edit/save-dialog";
 import { telefonAnzeige } from "@/lib/telefon";
 import type { KontaktgruppeRecord, KontaktRecord } from "@/lib/pb-types";
+import { GruppenManager } from "./gruppen-manager";
+import { Block } from "./inhaltsseiten-editor";
 
-export function KontakteManager({ existing, gruppen }: { existing: KontaktRecord[]; gruppen: KontaktgruppeRecord[] }) {
-  const [items, setItems] = React.useState(existing);
+/** Kontakte und Gruppen teilen sich den Stand: Gruppennamen in der einen, Anzahl Kontakte in der anderen Liste. */
+export function KontaktVerwaltung(initial: { kontakte: KontaktRecord[]; gruppen: KontaktgruppeRecord[] }) {
+  const [kontakte, setKontakte] = React.useState(initial.kontakte);
+  const [gruppen, setGruppen] = React.useState(initial.gruppen);
+  return (
+    <>
+      <Block titel="Kontaktpersonen" text="Name, E-Mail und Telefon, je öffentlich oder nur mit Lagerpasswort. Änderungen hier werden sofort gespeichert.">
+        <KontakteManager items={kontakte} setItems={setKontakte} gruppen={gruppen} />
+      </Block>
+      <Block titel="Gruppen" text="Überschriften über den Kontaktpersonen, in dieser Reihenfolge. Eine Gruppe ohne Kontakte erscheint nicht auf der Seite.">
+        <GruppenManager items={gruppen} setItems={setGruppen} kontakte={kontakte} />
+      </Block>
+    </>
+  );
+}
+
+function KontakteManager({ items, setItems, gruppen }: {
+  items: KontaktRecord[];
+  setItems: React.Dispatch<React.SetStateAction<KontaktRecord[]>>;
+  gruppen: KontaktgruppeRecord[];
+}) {
   const [dialog, setDialog] = React.useState<KontaktRecord | "neu" | null>(null);
 
-  const move = (index: number, delta: -1 | 1) =>
-    reihenfolgeAendern(items, setItems, index, delta, "kontakte");
+  const reihenfolge = useReihenfolge(items, setItems, "kontakte");
+  const { run } = useSaveAction();
   const del = async (it: KontaktRecord) => {
     if (!window.confirm(`«${it.name}» löschen?`)) return;
-    try {
-      await cockpit(`kontakte/${it.id}`, "DELETE");
-      toast.success("Gelöscht");
+    if (await run(() => cockpit(`kontakte/${it.id}`, "DELETE"), "Löschen fehlgeschlagen", "Gelöscht"))
       setItems((s) => s.filter((x) => x.id !== it.id));
-    } catch (e) {
-      toast.error("Löschen fehlgeschlagen");
-      console.error(e);
-    }
   };
 
   return (
@@ -58,7 +73,7 @@ export function KontakteManager({ existing, gruppen }: { existing: KontaktRecord
               )}
             </span>
             <span className="flex shrink-0 gap-1">
-              <SortierPfeile name={it.name} index={index} anzahl={items.length} move={move} />
+              <SortierPfeile name={it.name} index={index} anzahl={items.length} {...reihenfolge} />
               <button onClick={() => setDialog(it)} className={ICON_BUTTON} aria-label={`${it.name} bearbeiten`}>
                 <Pencil className="size-4" />
               </button>
@@ -74,7 +89,10 @@ export function KontakteManager({ existing, gruppen }: { existing: KontaktRecord
           item={dialog === "neu" ? null : dialog}
           gruppen={gruppen}
           nextSort={Math.max(0, ...items.map((item) => item.sort || 0)) + 1}
-          onSaved={() => { setDialog(null); window.location.reload(); }}
+          onSaved={(kontakt) => {
+            setItems((alt) => [...alt.filter((x) => x.id !== kontakt.id), kontakt].sort((a, b) => a.sort - b.sort));
+            setDialog(null);
+          }}
           onClose={() => setDialog(null)}
         />
       )}
@@ -92,7 +110,7 @@ function KontaktForm({
   item: KontaktRecord | null;
   gruppen: KontaktgruppeRecord[];
   nextSort: number;
-  onSaved: () => void;
+  onSaved: (kontakt: KontaktRecord) => void;
   onClose: () => void;
 }) {
   const [name, setName] = React.useState(item?.name || "");
@@ -121,7 +139,7 @@ function KontaktForm({
       toast.error("Bitte eine gültige Telefonnummer eingeben (Ziffern, Leerzeichen, +) oder das Feld leer lassen.");
       return;
     }
-    const ok = await run(async () => {
+    await run(async () => {
       const data = {
         name: name.trim(),
         email: email.trim(),
@@ -130,9 +148,11 @@ function KontaktForm({
         telefon_geschuetzt: telefonGeschuetzt,
         gruppe,
       };
-      await speichern("kontakte", item?.id, { ...data, ...(!item && { sort: nextSort }) });
+      // Beim Bearbeiten nur Geändertes und den geladenen Stand: PocketBase lehnt Veraltetes ab (cockpit.js).
+      const geaendert = Object.entries(data).filter(([feld, wert]) => wert !== item?.[feld as keyof typeof data]);
+      onSaved(await speichern<KontaktRecord>("kontakte", item?.id,
+        item ? { ...Object.fromEntries(geaendert), vorher: JSON.stringify(item) } : { ...data, sort: nextSort }));
     });
-    if (ok) onSaved();
   };
 
   return (

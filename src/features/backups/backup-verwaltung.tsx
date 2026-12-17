@@ -19,6 +19,7 @@ import {
   backupArt,
   cronAusZeitplan,
   groesseText,
+  restoreErgebnis,
   type BackupDatei,
   type BackupStand,
   type Zeitplan,
@@ -39,22 +40,21 @@ function fehlerText(error: unknown, ersatz: string): string {
 
 const backupStand = () => cockpit<BackupStand>("backup", "GET");
 
-/** Nach dem Auslösen: warten, bis PocketBase mit den wiederhergestellten Daten neu gestartet ist. */
-async function warteAufNeustart(vorher: string): Promise<"ok" | "abgemeldet" | "fehler"> {
+/** Nach dem Auslösen: warten, bis PocketBase neu gestartet ist und das Ergebnis meldet. */
+async function warteAufErgebnis(vorher: BackupStand, name: string): Promise<"ok" | "fehler" | "unklar" | "abgemeldet"> {
   const ende = Date.now() + 10 * 60 * 1000;
   while (Date.now() < ende) {
     await new Promise((weiter) => setTimeout(weiter, 1500));
     try {
-      const jetzt = await backupStand();
-      if (jetzt.gestartet !== vorher) return "ok";
-      if (!jetzt.laeuft) return "fehler"; // ohne Neustart beendet: abgebrochen, Daten unverändert
+      const ergebnis = restoreErgebnis(vorher, await backupStand(), name);
+      if (ergebnis) return ergebnis;
     } catch (error) {
-      // Im Backup gibt es dieses Konto nicht oder mit anderem Passwort.
+      // Das Konto hat im Backup ein anderes Passwort oder fehlt, oder die Sitzung ist abgelaufen.
       if ([401, 403].includes((error as { status?: number }).status ?? 0)) return "abgemeldet";
       // sonst: PocketBase startet gerade neu
     }
   }
-  return "fehler";
+  return "unklar";
 }
 
 export function BackupVerwaltung() {
@@ -82,6 +82,7 @@ export function BackupVerwaltung() {
 
   const gesperrt = !!beschaeftigt || !!stand?.laeuft;
   const letztes = stand?.backups[0];
+  const quelle = stand?.backups.find((b) => b.name === stand.wiederhergestellt);
 
   const jetztSichern = async () => {
     setBeschaeftigt("sichern");
@@ -163,25 +164,27 @@ export function BackupVerwaltung() {
     try {
       await cockpit(`backup/${encodeURIComponent(ziel.name)}/wiederherstellen`, "POST");
     } catch (error) {
-      toast.error(fehlerText(error, "Wiederherstellen fehlgeschlagen. Die Daten sind unverändert."));
-      setBeschaeftigt("");
-      return;
+      // 4xx: abgelehnt, bevor etwas geschah. Bei Netzfehler oder 5xx kann sie trotzdem laufen: unten nachsehen.
+      const status = (error as { status?: number }).status ?? 0;
+      if (status >= 400 && status < 500) {
+        toast.error(fehlerText(error, "Wiederherstellen fehlgeschlagen. Die Daten sind unverändert."));
+        setBeschaeftigt("");
+        return;
+      }
     }
     setZiel(null);
-    let ergebnis = await warteAufNeustart(stand.gestartet);
-    if (ergebnis === "ok") {
-      // Gilt das Konto im wiederhergestellten Stand noch? Sonst neu anmelden.
-      ergebnis = (await sitzungErneuern()) ? "ok" : "abgemeldet";
-    }
-    if (ergebnis === "fehler") {
-      toast.error("Wiederherstellen fehlgeschlagen. Die Daten sind unverändert. Ist die Datei ein Backup dieser Website?");
+    const ergebnis = await warteAufErgebnis(stand, ziel.name);
+    if (ergebnis === "fehler" || ergebnis === "unklar") {
+      if (ergebnis === "fehler") toast.error("Wiederherstellen fehlgeschlagen. Die Daten sind unverändert. Ist die Datei ein Backup dieser Website?");
+      else toast.warning("Ob die Wiederherstellung geklappt hat, ist unklar. Bitte zuerst den Stand der Website prüfen und erst dann nochmals versuchen.", { duration: 10000 });
       setBeschaeftigt("");
       await laden();
       return;
     }
-    if (ergebnis === "abgemeldet") {
-      // Ohne gültige Sitzung kein sofortiges Neuladen der Seiten; sie aktualisieren sich nach spätestens 5 Minuten.
-      toast.success("Wiederhergestellt. Bitte mit dem Passwort anmelden, das zum Zeitpunkt des Backups galt.", { duration: 10000 });
+    // Gilt das Konto im wiederhergestellten Stand noch? Sonst neu anmelden.
+    if (ergebnis === "abgemeldet" || !(await sitzungErneuern().catch(() => null))) {
+      if (ergebnis === "ok") toast.success("Wiederhergestellt. Bitte mit dem Passwort anmelden, das zum Zeitpunkt des Backups galt.", { duration: 10000 });
+      else toast.warning("Bitte neu anmelden, nach einer Wiederherstellung mit dem damaligen Passwort. Unter «Backups» steht dann, ob sie geklappt hat.", { duration: 10000 });
       await abmelden();
       router.replace("/login?redirect=/admin/backups");
       router.refresh();
@@ -228,6 +231,12 @@ export function BackupVerwaltung() {
               <dt className="font-bold text-ink">Letztes Backup</dt>
               <dd className="text-muted">{letztes ? `${datumText(letztes.datum)} · ${backupArt(letztes.name)}` : "noch keines"}</dd>
             </div>
+            {stand.wiederhergestellt ? (
+              <div>
+                <dt className="font-bold text-ink">Zuletzt wiederhergestellt</dt>
+                <dd className="text-muted">{quelle ? `Stand vom ${datumText(quelle.datum)} · ${backupArt(quelle.name)}` : stand.wiederhergestellt}</dd>
+              </div>
+            ) : null}
           </dl>
           <div className="mt-6 flex flex-wrap gap-3">
             <Button onClick={jetztSichern} disabled={gesperrt}>
@@ -303,6 +312,7 @@ export function BackupVerwaltung() {
             <li>Die ganze Website geht auf diesen Stand zurück: Inhalte, Dokumente, Einstellungen, Konten und Lagerpasswort. Spätere Änderungen gehen verloren.</li>
             <li>Vorher entsteht automatisch ein Backup des aktuellen Stands («Vor Wiederherstellung»). So lässt sich der Schritt rückgängig machen.</li>
             <li>Die Website ist einige Sekunden nicht erreichbar. Danach gilt das Admin-Passwort aus dem Backup.</li>
+            <li>Alle Familien werden abgemeldet und geben das Lagerpasswort aus dem Backup einmal neu ein. Wurde es seither geändert, danach unter «Konto» wieder das neue setzen.</li>
           </ul>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setZiel(null)} disabled={beschaeftigt === "wiederherstellen"}>

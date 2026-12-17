@@ -1,8 +1,9 @@
 "use server";
 
+import { randomInt } from "node:crypto";
 import { cookies } from "next/headers";
 import { hashLagerpasswort, pruefeLagerpasswortHash } from "./family-access";
-import { istEditor, sitzungskonto } from "./admin-auth";
+import { istEditor, sitzungskonto } from "./sitzung";
 import { pbRequest } from "@/lib/pb";
 import type { LagerpasswortRecord } from "@/lib/pb-types";
 
@@ -32,12 +33,14 @@ export async function lagerpasswortAendern(
     const unveraendert =
       !!current?.password_hash && (await pruefeLagerpasswortHash(password, current.password_hash));
     const data = {
-      password_hash: await hashLagerpasswort(password),
       passwort: password,
-      cookie_version: (current?.cookie_version || 0) + (unveraendert ? 0 : 1),
+      // Zufällig statt hochgezählt: Nach einer Wiederherstellung ergäbe Zählen frühere Kennungen wieder.
+      ...(!unveraendert && { password_hash: await hashLagerpasswort(password), cookie_version: randomInt(1, 2 ** 48 - 1) }),
     };
     if (current) {
-      await pb.collection("lagerpasswort").update(current.id, data);
+      await pb.collection("lagerpasswort").update(current.id, {
+        ...data, vorher: JSON.stringify({ cookie_version: current.cookie_version }),
+      });
     } else {
       await pb.collection("lagerpasswort").create(data);
     }

@@ -11,7 +11,6 @@ interface DropzoneProps {
   /** Lesbare Formatangabe für Fehlermeldungen, z. B. «PDF oder Word (.docx)». */
   formats?: string;
   maxSizeMB?: number;
-  multiple?: false;
   onFile: (file: File) => void;
   currentName?: string | null;
   label?: string;

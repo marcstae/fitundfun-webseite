@@ -7,6 +7,10 @@ onRecordUpdateRequest((e) => {
   require(`${__hooks}/cockpit.js`).passwortSchuetzen(e);
 }, "lagerpasswort");
 
+onRecordUpdateRequest((e) => {
+  require(`${__hooks}/cockpit.js`).standPruefen(e);
+}, "dokumente", "kontakte");
+
 routerAdd("GET", "/api/cockpit/lagerpasswort", (e) => {
   require(`${__hooks}/backup.js`).nurCockpit(e.auth);
   const [record] = $app.findRecordsByFilter("lagerpasswort", "id != ''", "", 1, 0);
@@ -85,14 +89,18 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
   let lager;
   $app.runInTransaction((tx) => {
     lager = tx.findRecordById("lager", id);
+    const [album] = tx.findRecordsByFilter("fotoalben", "lager = {:id}", "", 1, 0, { id });
+    const fotoUrl = album?.getString("url") || "";
+    if (daten.statusVorher !== lager.getString("status") || daten.fotoUrlVorher !== fotoUrl) {
+      throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    }
     if (daten.status === "veroeffentlicht") {
       for (const alt of tx.findRecordsByFilter("lager", 'status = "veroeffentlicht" && id != {:id}', "", 0, 0, { id })) {
         alt.set("status", "archiviert");
         tx.save(alt);
       }
     }
-    const [album] = tx.findRecordsByFilter("fotoalben", "lager = {:id}", "", 1, 0, { id });
-    if (daten.fotoUrl !== (album?.getString("url") || "")) {
+    if (daten.fotoUrl !== fotoUrl) {
       if (!daten.fotoUrl) tx.delete(album);
       else {
         const neu = album || new Record(tx.findCollectionByNameOrId("fotoalben"));

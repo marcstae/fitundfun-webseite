@@ -44,3 +44,19 @@ if grep -q "https://example.invalid/test" "$S/ausfall.html"; then exit 1; fi
 curl -fsS "$W/kontakt" > "$S/kontakt.html"
 grep -q "Kontaktliste ist vorübergehend nicht erreichbar" "$S/kontakt.html"
 echo "✔ Nach einem Neustart bleibt die neue Lagerseite ohne PocketBase verfügbar und das geschützte Album gesperrt"
+
+# Ein Abbruch vor dem geplanten Neustart hinterlässt eine leere Markierung.
+db="$S/pb_data/data.db"
+marke="$S/pb_data/backups/.wiederhergestellt"
+touch "$marke"
+kennung=$(sqlite3 "$db" "select cookie_version from lagerpasswort")
+sqlite3 "$db" "create trigger schreibfehler before update on lagerpasswort begin select raise(abort,'Test-Schreibfehler'); end;"
+start=( "${PB_BIN:-.pb-local/pocketbase}" migrate up --dir "$S/pb_data" --hooksDir pb/pb_hooks --migrationsDir pb/pb_migrations )
+if "${start[@]}" > "$S/abbruch.log" 2>&1; then exit 1; fi
+grep -q Test-Schreibfehler "$S/abbruch.log"
+test -f "$marke"
+sqlite3 "$db" "drop trigger schreibfehler"
+"${start[@]}"
+test ! -e "$marke"
+test "$kennung" != "$(sqlite3 "$db" "select cookie_version from lagerpasswort")"
+echo "✔ Bei Schreibfehler startet PocketBase erst, wenn die alten Freischaltungen ungültig sind"

@@ -45,6 +45,9 @@ async function herunterladen(name) {
   execFileSync("unzip", ["-q", "-o", zip, "-d", ordner]);
   return { zip, ordner };
 }
+/** Eine Wiederherstellung meldet die Familien ab: neue Kennung in lagerpasswort, sonst ist alles gleich. */
+const ohneZugang = (text) => text.replace(/^inhalt lagerpasswort .*$/m, "");
+const passwortHash = (db) => sql("select password_hash, passwort from lagerpasswort", db);
 async function warteAufNeustart(vorher, ms = 90000) {
   const start = Date.now();
   while (Date.now() - start < ms) {
@@ -142,7 +145,10 @@ try {
     const bekannt = new Set(davor.backups.map((b) => b.name));
     assert.equal((await api(`/api/backup/${encodeURIComponent(b1)}/wiederherstellen`, { method: "POST" })).status, 204);
     const neu = await warteAufNeustart(davor.gestartet);
-    assert.equal(datenstand(join(S, "pb_data")), standB1);
+    assert.equal(neu.wiederhergestellt, b1, "PocketBase meldet den Erfolg");
+    assert.equal(ohneZugang(datenstand(join(S, "pb_data"))), ohneZugang(standB1));
+    assert.equal(passwortHash(), passwortHash(join(inhaltB1.ordner, "data.db")), "Lagerpasswort aus dem Backup");
+    assert.notEqual(datenstand(join(S, "pb_data")), standB1, "Familien abgemeldet");
     assert.equal(statistik(), statistikB1);
     assert.equal(sql("select count(*) from links where titel='Link nach dem Backup'"), "0");
     assert.equal(sql("select coalesce(statistik_aufbewahrung, '') from einstellungen"), aufbewahrungB1);
@@ -182,7 +188,7 @@ try {
     const vorher = (await stand()).gestartet;
     assert.equal((await api(`/api/backup/${encodeURIComponent(hochgeladen)}/wiederherstellen`, { method: "POST" })).status, 204);
     await warteAufNeustart(vorher);
-    assert.equal(datenstand(join(S, "pb_data")), standNach);
+    assert.equal(ohneZugang(datenstand(join(S, "pb_data"))), ohneZugang(standNach));
     assert.equal(statistik(), statistikNach);
   });
   await pruefe("Upload ohne .zip → 400; ohne Datei → 400", async () => {
@@ -205,6 +211,7 @@ try {
     while (!readFileSync(join(S, "pb.log"), "utf8").includes(`Wiederherstellung von ${name} fehlgeschlagen`) && Date.now() - start < 30000) await sleep(200);
     assert.ok(readFileSync(join(S, "pb.log"), "utf8").includes(`Wiederherstellung von ${name} fehlgeschlagen`), "Scheitern im PocketBase-Log");
     assert.equal((await fetch(`${P}/api/health`)).status, 200, "PocketBase läuft");
+    assert.equal((await stand()).fehlgeschlagen, name, "PocketBase meldet das Scheitern");
     assert.equal(datenstand(join(S, "pb_data")), vor, "Daten unverändert");
     assert.equal(statistik(), statistikNach);
     assert.equal((await api(`/api/backup/${encodeURIComponent(name)}`, { method: "DELETE" })).status, 204);

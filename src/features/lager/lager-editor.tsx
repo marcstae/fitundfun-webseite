@@ -47,6 +47,7 @@ export function LagerEditor({ initial }: { initial: LoadedData | null }) {
 function LagerFormularEditor({ initial }: { initial: LoadedData }) {
   const router = useRouter();
   const [lager, setLager] = React.useState(initial.lager);
+  const [fotoUrlVorher, setFotoUrlVorher] = React.useState(initial.fotoalbum?.url || "");
   const id = lager.id;
   const { wert: formular, setWert: setFormular, dirty, alsGespeichert } = useFormular(formularAus(lager, initial.fotoalbum));
   const { jahr, titel, von, bis, beschreibung, teilnehmer, aktivitaeten, fotoUrl, videoUrl, quelleUrl, status } = formular;
@@ -90,6 +91,7 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
     const ok = await run(async () => {
       const updated = await cockpit<LagerRecord>(`lager/${id}`, "POST", {
         fotoUrl: fotoUrl.trim(),
+        fotoUrlVorher,
         jahr: numericYear,
         titel: titel.trim(),
         datum_von: von ? new Date(von).toISOString() : "",
@@ -100,14 +102,13 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
         youtube_url: videoUrl.trim(),
         quelle_url: quelleUrl.trim(),
         status,
+        statusVorher: lager.status,
       });
       setLager(updated);
+      setFotoUrlVorher(fotoUrl.trim());
     }, "Speichern fehlgeschlagen — ist das Lagerjahr bereits vorhanden?");
-    if (ok) {
-      // Was beim Klick in den Feldern stand, ist gespeichert; danach Getipptes bleibt ungespeichert.
-      alsGespeichert(abgeschickt);
-      router.refresh();
-    }
+    // Was beim Klick in den Feldern stand, ist gespeichert; danach Getipptes bleibt ungespeichert.
+    if (ok) alsGespeichert(abgeschickt);
   };
 
   const remove = async () => {

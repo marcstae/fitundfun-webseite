@@ -2,6 +2,7 @@ import { ALTE_ADRESSE, herkunft } from "./herkunft.ts";
 import { zuerichTag, saisonJahr } from "./zeitraum.ts";
 
 import { createHash } from "node:crypto";
+import { istEditor, sitzungskonto } from "../auth/sitzung.ts";
 import { clientIp } from "../../lib/ip.ts";
 import { PB_INTERNAL_URL, pbRequest } from "../../lib/pb.ts";
 
@@ -112,8 +113,10 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
   const schluessel = process.env.REVALIDATE_SECRET;
   const ua = headers.get("user-agent") || "";
   if (!schluessel || istBot(ua)) return;
-  // Eigene Besuche aus dem Cockpit (angemeldet) zählen nicht.
-  if (pbRequest(headers.get("cookie") || "").authStore.isValid) return;
+  // Eigene Besuche aus dem Cockpit (angemeldet) zählen nicht. Nur eine von PocketBase bestätigte Sitzung
+  // gilt, sonst könnte sich jemand mit einem erfundenen Cookie vor der Statistik verstecken.
+  const konto = await sitzungskonto(pbRequest(headers.get("cookie") || "")).catch(() => null);
+  if (istEditor(konto)) return;
 
   const tag = zuerichTag();
   const referrer = ereignis.typ === "seite" ? ereignis.referrer : headers.get("referer");

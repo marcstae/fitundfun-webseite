@@ -1,5 +1,3 @@
-export type Rol = "editor" | "familie";
-
 export type LagerPublikationsstatus =
   | "entwurf"
   | "veroeffentlicht"
@@ -71,8 +69,6 @@ export interface KontaktRecord {
   id: string;
   /** Relation auf kontaktgruppen (Migration 28). */
   gruppe: string;
-  /** Altwert der früheren festen Gruppen; nicht mehr verwendet. */
-  rolle?: string;
   name: string;
   email: string;
   telefon?: string;

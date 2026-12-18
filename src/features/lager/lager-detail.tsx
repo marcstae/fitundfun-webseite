@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Images, Lock, MapPin } from "lucide-react";
-import { getSchneehoehe } from "./oeffentlich";
 import { getLinks, getSeite } from "@/features/inhalte/oeffentlich";
 import { getDokumenteForLager } from "@/features/dokumente/queries";
 import { lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
-import { frischeSchneehoehe } from "./schnee";
+import { getSchneehoehe } from "./schnee";
 import { isValidHttpUrl, youtubeId } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
 import type { LagerRecord } from "@/lib/pb-types";
@@ -21,14 +20,13 @@ export async function LagerDetail({ lager, weiter, fotos }: {
   weiter?: string;
   fotos?: string;
 }) {
-  const [documentResult, links, lagerhaus, schneeMessung] = await Promise.all([
+  const [documentResult, links, lagerhaus, schnee] = await Promise.all([
     getDokumenteForLager(lager.id),
     getLinks().catch(() => []),
     getSeite("lagerhaus").catch(() => null),
     // Schnee nur beim aktuellen Lager, nicht im Archiv.
-    lager.status === "archiviert" ? null : getSchneehoehe().catch(() => null),
+    lager.status === "archiviert" ? null : getSchneehoehe(),
   ]);
-  const schnee = frischeSchneehoehe(schneeMessung);
   const haus = lagerhausInhalt(lagerhaus?.daten);
 
   const beschreibung = sanitizeRichText(lager.beschreibung || "");

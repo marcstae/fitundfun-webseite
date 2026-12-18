@@ -1,9 +1,11 @@
-import { ArrowUpRight, CalendarDays, MoonStar, Snowflake, UsersRound } from "lucide-react";
+import { CalendarDays, MoonStar, UsersRound } from "lucide-react";
 import { formatDateRangeWithDays, tageBis } from "@/lib/datum";
 import type { LagerRecord } from "@/lib/pb-types";
+import type { Schneestand } from "./schnee";
+import { Schneeanzeige } from "./schneeanzeige";
 import styles from "./lager-kopf.module.css";
 
-export function LagerKopf({ lager, schnee }: { lager: LagerRecord; schnee: number | null }) {
+export function LagerKopf({ lager, schnee }: { lager: LagerRecord; schnee: Schneestand | null }) {
   const hinweis = countdown(lager);
   return (
     <div className={`${styles.rahmen} mx-auto max-w-2xl px-3 pt-3 sm:px-6 sm:pt-6`}>
@@ -18,35 +20,21 @@ export function LagerKopf({ lager, schnee }: { lager: LagerRecord; schnee: numbe
             </p>
           ) : null}
         </div>
-        {hinweis || lager.teilnehmer || schnee !== null ? (
-          <div className={styles.leiste}>
-            {hinweis ? (
-              <span>
-                <span className={styles.nacht}><MoonStar className="size-[1.22em]" aria-hidden /></span>
-                {hinweis}
-              </span>
-            ) : null}
-            {lager.teilnehmer ? (
-              <span>
-                <UsersRound aria-hidden />
-                {lager.teilnehmer} Teilnehmende
-              </span>
-            ) : null}
-            {schnee !== null ? (
-              // CC BY 4.0: Quelle SLF muss sichtbar und verlinkt sein.
-              <a
-                href="https://www.slf.ch"
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Schneehöhe an der SLF-Messstation Val Miez (2191 m) im Skigebiet Brigels"
-              >
-                <Snowflake aria-hidden />
-                <span>{schnee} cm<span className="sr-only"> Schnee</span></span>
-                <span className={styles.quelle}>· SLF <ArrowUpRight className="size-[1em]" aria-hidden /></span>
-              </a>
-            ) : null}
-          </div>
-        ) : null}
+        <div className={hinweis || lager.teilnehmer || schnee?.messung ? styles.leiste : undefined}>
+          {hinweis ? (
+            <span>
+              <span className={styles.nacht}><MoonStar className="size-[1.22em]" aria-hidden /></span>
+              {hinweis}
+            </span>
+          ) : null}
+          {lager.teilnehmer ? (
+            <span>
+              <UsersRound aria-hidden />
+              {lager.teilnehmer} Teilnehmende
+            </span>
+          ) : null}
+          {schnee && <Schneeanzeige {...schnee} />}
+        </div>
       </header>
     </div>
   );

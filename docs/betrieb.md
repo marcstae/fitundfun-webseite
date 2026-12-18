@@ -99,6 +99,8 @@ Kann PocketBase die Markierung nicht lesen oder die Freischaltungen nicht zurüc
 | Anmeldungen teilen sich ein Limit | Prüfen, ob der Tunnel `CF-Connecting-IP` setzt und der Proxy diesen Wert bis zum Webserver erhält. Direkte Zugriffe am Tunnel vorbei gesperrt lassen. |
 | Mehrere Einträge in `einstellungen` | Vor einer Bereinigung Backup erstellen und die Felder, Dateien und Aufbewahrungsfrist abgleichen. Bei uneindeutiger Frist bleibt das Löschen alter Statistikereignisse ausgesetzt. |
 | Google: «Zugriffsverbot (403)» | Cloudflare-Sicherheitsereignisse für Googlebot ansehen. «Block AI training crawlers» → «Training» muss auf «Allow» stehen; «Nur Schweiz…» → verifizierte Bots müssen ausgenommen sein (E-14). |
+| Google meldet «Seite mit Weiterleitung» | Bei `http` und `www` ist das gewollt (E-13). In der Search Console die Beispiele öffnen und die Zieladresse unter `https://fitund.fun/` prüfen. |
+| Google konnte die Sitemap nicht abrufen | `https://fitund.fun/sitemap.xml` in der URL-Prüfung live testen. Nach erfolgreichem Abruf unter «Sitemaps» erneut einreichen und dort den Status und die erkannten Seiten prüfen. |
 | Plötzlich Besuche aus fernen Ländern | Scanner. Neue Zertifikate erscheinen in den Certificate-Transparency-Logs, Scanner kommen innerhalb von Minuten. Die Länderregel hält sie fern; einzelne Einträge nach E-12 entfernen. |
 | Test-Downloads verfälschen die Statistik | Für Live-Tests `bash tests/produktion.sh` verwenden. Auch bei `HEAD` die Testbot-Kennung aus dem Skript mitsenden, weil Cloudflare daraus einen `GET` machen kann (E-23). |
 

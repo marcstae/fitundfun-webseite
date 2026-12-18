@@ -186,7 +186,10 @@ try {
     assert.match(robots, /Disallow: \/login/);
     assert.match(robots, /User-Agent: Google-Extended\nDisallow: \/\n/);
     const sitemap = await js("fetch('/sitemap.xml').then((r) => r.text())");
-    assert.match(sitemap, /<loc>/);
+    for (const pfad of ["/", "/lager", "/lagerhaus", "/kontakt", ...jahre]) {
+      assert.ok(sitemap.includes(`<loc>${BASIS}${pfad}</loc>`), pfad);
+    }
+    assert.doesNotMatch(sitemap, /<lastmod>/);
   });
 
   // ---------------- Dokumente und Lagerpasswort ----------------

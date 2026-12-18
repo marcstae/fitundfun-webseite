@@ -316,8 +316,16 @@ Am 17. Dezember 2026 haben wir die Befunde eines Code-Reviews umgesetzt.
 
 ### E-29 Gleicher Schneestand auf dem Lagerpass
 
+Der Ort des Quellenlinks wurde in E-30 geändert.
+
 Am 18. Dezember 2026 ergänzen wir E-25. Nach einer Besuchspause lieferte der Server zuerst noch die alte Schneehöhe und erneuerte sie im Hintergrund. Das nächste Gerät sah bereits den neuen Wert. Beim Zurückgehen konnte der Browser wiederum einen früheren Lagerpass anzeigen.
 
 Alle Besuche teilen sich pro Webserver-Prozess für 30 Minuten einen [SLF-Abruf](../src/features/lager/schnee.ts). Nach Ablauf wartet auch der erste Besuch auf das Ergebnis. Beim Zurückgehen und bei erneut sichtbarem Tab prüft der Lagerpass dieselbe Frist. Er gleicht die Geräteuhr dafür mit der Serverzeit ab. Bei einem Ausfall gilt die letzte gültige Messung wie auf der [SLF-Karte](https://www.slf.ch/de/lawinenbulletin-und-schneesituation/messwerte/details-zur-schneemessung/) höchstens 210 Minuten.
 
 Der Pass nennt Messort, Höhe und Schweizer Messzeit. Die [Station Val Miez](https://measurement-api.slf.ch/public/api/imis/station/TUM2/measurements) misst Naturschnee auf 2191 m. Der [Schneebericht der Bergbahnen Brigels](https://snow.myswitzerland.com/schneebericht/bergbahnen-brigels-ag-126/) unterscheidet Dorf und Pisten. Der direkte Abruf bei den Bergbahnen verlangt eine Autorisierung, der [WISPO-Datenbezug](https://www.stnet.ch/de/marketing/digital-marketing/daten-export/export-wintersportbericht-wispo/) eine Vereinbarung. Wir bleiben bei der [öffentlichen Mess-API des SLF](https://www.slf.ch/de/services-und-produkte/slf-datenservice/) und verlinken die Quelle im Pass.
+
+### E-30 Offene Pisten und Anlagen während des Lagers
+
+Am 18. Dezember 2026 ergänzen wir E-25 und E-29. Vom Anreise- bis zum Abreisetag eines veröffentlichten Lagers (Zürcher Kalender) zeigen wir im Platz des Countdowns die offenen Pisten und Anlagen. Beide Zahlen verlinken direkt auf den passenden Abschnitt im [Wintersportbericht von Surselva Tourismus](https://www.surselva.info/de/wintersportbericht/berichte/winterbericht). So passen sie mit der Schneehöhe in eine Zeile. Die Dokumente bleiben gleich darunter. Der [Quellenlink für die Schneehöhe](https://www.slf.ch/de/services-und-produkte/slf-datenservice/) steht gut sichtbar am Ende der Lagerseite.
+
+Der Server liest bei Bedarf alle fünf Minuten die [JSON-Daten des Berichts](https://api.surselva.info/de/wintersportbericht/berichte/winterbericht). Massgeblich sind die Summen für `breil-brigels`. Das Zählen der Pisten pro Lift würde mehrere doppelt erfassen. Ändert sich das Datenformat oder fällt der Bericht aus, bleiben die Links ohne Zahlen stehen. Null zeigen wir nur, wenn der Bericht tatsächlich null offene Pisten oder Anlagen meldet.

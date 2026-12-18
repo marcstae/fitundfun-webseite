@@ -313,3 +313,11 @@ Am 17. Dezember 2026 haben wir die Befunde eines Code-Reviews umgesetzt.
 **Statistik:** Ergänzung zu E-06. Nur eine von PocketBase bestätigte Cockpit-Anmeldung nimmt Besuche von der Zählung aus. Lässt sie sich nicht prüfen, zählt der Besuch. Die Aufbewahrung ist gesperrt, solange Statistik oder Einstellungen nicht geladen sind, weil dann die Warnung vor dem Löschen fehlen würde.
 
 **Bewusst nicht umgesetzt:** Die Statistik bleibt im Umfang von E-17 und E-18 und wächst nur bei einem konkreten Bedarf. Wer heute ein Cockpit-Konto hat, darf auch Backups herunterladen und wiederherstellen. Bekommen weitere Personen ein Konto, zuerst die Backup-Rechte von der Inhaltspflege trennen.
+
+### E-29 Gleicher Schneestand auf dem Lagerpass
+
+Am 18. Dezember 2026 ergänzen wir E-25. Nach einer Besuchspause lieferte der Server zuerst noch die alte Schneehöhe und erneuerte sie im Hintergrund. Das nächste Gerät sah bereits den neuen Wert. Beim Zurückgehen konnte der Browser wiederum einen früheren Lagerpass anzeigen.
+
+Alle Besuche teilen sich pro Webserver-Prozess für 30 Minuten einen [SLF-Abruf](../src/features/lager/schnee.ts). Nach Ablauf wartet auch der erste Besuch auf das Ergebnis. Beim Zurückgehen und bei erneut sichtbarem Tab prüft der Lagerpass dieselbe Frist. Er gleicht die Geräteuhr dafür mit der Serverzeit ab. Bei einem Ausfall gilt die letzte gültige Messung wie auf der [SLF-Karte](https://www.slf.ch/de/lawinenbulletin-und-schneesituation/messwerte/details-zur-schneemessung/) höchstens 210 Minuten.
+
+Der Pass nennt Messort, Höhe und Schweizer Messzeit. Die [Station Val Miez](https://measurement-api.slf.ch/public/api/imis/station/TUM2/measurements) misst Naturschnee auf 2191 m. Der [Schneebericht der Bergbahnen Brigels](https://snow.myswitzerland.com/schneebericht/bergbahnen-brigels-ag-126/) unterscheidet Dorf und Pisten. Der direkte Abruf bei den Bergbahnen verlangt eine Autorisierung, der [WISPO-Datenbezug](https://www.stnet.ch/de/marketing/digital-marketing/daten-export/export-wintersportbericht-wispo/) eine Vereinbarung. Wir bleiben bei der [öffentlichen Mess-API des SLF](https://www.slf.ch/de/services-und-produkte/slf-datenservice/) und verlinken die Quelle im Pass.

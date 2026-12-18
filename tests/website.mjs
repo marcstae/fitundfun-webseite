@@ -265,14 +265,33 @@ try {
     assert.equal(await status(internLink), 200);
   });
 
+  const zaehleSeitenabrufe = () => js(`(() => { const echt = window.fetch; window.geladen = 0; window.fetch = (ziel, init) => {
+    const h = new Headers(init?.headers);
+    if (h.has('rsc') && !h.has('next-router-prefetch')) window.geladen++;
+    return echt(ziel, init);
+  }; })()`);
+
+  await pruefe("Schneehöhe: Zurück nach 31 Minuten erneuert den Lagerpass auch bei nachgehender Uhr", async () => {
+    await geh("/lager");
+    const pass = `main a[href="${aktuell}"]`;
+    await hydriert(pass);
+    await js("const uhr = Date.now; Date.now = () => uhr() - 60 * 60_000");
+    await klick(pass);
+    await hydriert("article header");
+    await klick('article a[href="/lager"]');
+    assert.ok(await bis(async () => (await pfad()) === "/lager"));
+    await zaehleSeitenabrufe();
+    await js("Date.now = () => uhr() - 29 * 60_000; history.back()");
+    assert.ok(await bis(() => js("geladen > 0")), "Lagerpass erneuert");
+    await js("Date.now = uhr");
+    assert.equal(await pfad(), aktuell);
+  });
+
   await pruefe("Zurück aus einem Dokument (Back-Forward-Cache): die Seite lädt ihren Stand genau einmal neu", async () => {
     await geh(aktuell);
     await hydriert("button[aria-label='Menü öffnen'], header button");
-    await js(`(() => { const echt = window.fetch; window.geladen = 0; window.fetch = (ziel, init) => {
-      const h = new Headers(init?.headers);
-      if (h.has('rsc') && !h.has('next-router-prefetch')) window.geladen++;
-      return echt(ziel, init);
-    }; window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); })()`);
+    await zaehleSeitenabrufe();
+    await js("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))");
     assert.ok(await bis(() => js("geladen > 0")), "neu geladen");
     await sleep(1000);
     assert.equal(await js("geladen"), 1);

@@ -1,8 +1,6 @@
 import type PocketBase from "pocketbase";
-import { unstable_cache } from "next/cache";
 import { mitFamilienkonto } from "@/features/auth/family-access";
 import { pickNeustesFotoalbum } from "./auswahl.ts";
-import { letzteSchneemessung } from "./schnee.ts";
 import { pbRequest } from "@/lib/pb";
 import type { FotoalbumRecord, LagerRecord } from "@/lib/pb-types";
 import { publicList } from "@/lib/cache";
@@ -74,19 +72,3 @@ export async function getLagerByJahr(
   const all = await getLager();
   return all.find((l) => l.jahr === jahr) ?? null;
 }
-
-// SLF-Station Val Miez (TUM2, 2191 m) im Skigebiet Brigels, misst alle 30 Minuten. Ein gemeinsamer
-// Cache für alle Besuchenden: höchstens eine SLF-Abfrage pro 30 Minuten, und nur wenn jemand die Seite
-// öffnet. Schlägt sie fehl, wird geworfen, damit der letzte gute Wert stehen bleibt.
-export const getSchneehoehe = unstable_cache(
-  async () => {
-    const res = await fetch("https://measurement-api.slf.ch/public/api/imis/station/TUM2/measurements", {
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) throw new Error(`SLF-Abfrage fehlgeschlagen: ${res.status}`);
-    return letzteSchneemessung(await res.json());
-  },
-  // v2: zwischengespeichert wird der Messwert samt Messzeit, das Alter prüft die Lagerseite.
-  ["schneehoehe-tum2-v2"],
-  { revalidate: 1800 }
-);

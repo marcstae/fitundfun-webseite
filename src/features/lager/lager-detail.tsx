@@ -4,6 +4,7 @@ import { getLinks, getSeite } from "@/features/inhalte/oeffentlich";
 import { getDokumenteForLager } from "@/features/dokumente/queries";
 import { lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
 import { getSchneehoehe } from "./schnee";
+import { getPistenbericht } from "./pisten";
 import { isValidHttpUrl, youtubeId } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
 import type { LagerRecord } from "@/lib/pb-types";
@@ -20,12 +21,13 @@ export async function LagerDetail({ lager, weiter, fotos }: {
   weiter?: string;
   fotos?: string;
 }) {
-  const [documentResult, links, lagerhaus, schnee] = await Promise.all([
+  const [documentResult, links, lagerhaus, schnee, pisten] = await Promise.all([
     getDokumenteForLager(lager.id),
     getLinks().catch(() => []),
     getSeite("lagerhaus").catch(() => null),
     // Schnee nur beim aktuellen Lager, nicht im Archiv.
     lager.status === "archiviert" ? null : getSchneehoehe(),
+    getPistenbericht(lager),
   ]);
   const haus = lagerhausInhalt(lagerhaus?.daten);
 
@@ -50,7 +52,7 @@ export async function LagerDetail({ lager, weiter, fotos }: {
         </div>
       ) : null}
 
-      <LagerKopf lager={lager} schnee={schnee} />
+      <LagerKopf lager={lager} schnee={schnee} pisten={pisten} />
 
       <div className="mx-auto max-w-2xl space-y-8 px-3 pt-3 sm:space-y-10 sm:px-6">
         <section id="dokumente" aria-labelledby="dokumente-titel" className={ANKER}>
@@ -169,6 +171,14 @@ export async function LagerDetail({ lager, weiter, fotos }: {
             <ArrowLeft className="size-4" aria-hidden /> Alle Lager
           </Link>
         </nav>
+        {schnee?.messung && (
+          <p className="text-sm text-muted">
+            Schneehöhe Val Miez (2191 m) ·{" "}
+            <a href="https://www.slf.ch" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+              WSL-Institut für Schnee- und Lawinenforschung SLF
+            </a>
+          </p>
+        )}
       </div>
     </article>
   );

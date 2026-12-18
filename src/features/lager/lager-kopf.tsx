@@ -2,16 +2,21 @@ import { CalendarDays, MoonStar, UsersRound } from "lucide-react";
 import { formatDateRangeWithDays, tageBis } from "@/lib/datum";
 import type { LagerRecord } from "@/lib/pb-types";
 import type { Schneestand } from "./schnee";
-import { Schneeanzeige } from "./schneeanzeige";
+import type { Pistenbericht } from "./pisten";
+import { Bergbericht } from "./bergbericht";
 import styles from "./lager-kopf.module.css";
 
-export function LagerKopf({ lager, schnee }: { lager: LagerRecord; schnee: Schneestand | null }) {
-  const hinweis = countdown(lager);
+export function LagerKopf({ lager, schnee, pisten }: {
+  lager: LagerRecord;
+  schnee: Schneestand | null;
+  pisten: Pistenbericht | null;
+}) {
+  const hinweis = pisten ? "" : countdown(lager);
   return (
     <div className={`${styles.rahmen} mx-auto max-w-2xl px-3 pt-3 sm:px-6 sm:pt-6`}>
       <header className={styles.pass}>
         <div className={styles.bild}>
-          <p className={styles.status}>Brigels · {statusLabel(lager)}</p>
+          <p className={styles.status}>Brigels · {statusLabel(lager, !!pisten)}</p>
           <h1 className="camp-display">Lager {lager.jahr}</h1>
           {lager.datum_von && lager.datum_bis ? (
             <p className={styles.datum}>
@@ -20,27 +25,28 @@ export function LagerKopf({ lager, schnee }: { lager: LagerRecord; schnee: Schne
             </p>
           ) : null}
         </div>
-        <div className={hinweis || lager.teilnehmer || schnee?.messung ? styles.leiste : undefined}>
+        <div className={hinweis || lager.teilnehmer || schnee?.messung || pisten ? styles.leiste : undefined}>
           {hinweis ? (
             <span>
               <span className={styles.nacht}><MoonStar className="size-[1.22em]" aria-hidden /></span>
               {hinweis}
             </span>
           ) : null}
-          {lager.teilnehmer ? (
+          {!pisten && lager.teilnehmer ? (
             <span>
               <UsersRound aria-hidden />
               {lager.teilnehmer} Teilnehmende
             </span>
           ) : null}
-          {schnee && <Schneeanzeige {...schnee} />}
+          {schnee && <Bergbericht schnee={schnee} pisten={pisten} />}
         </div>
       </header>
     </div>
   );
 }
 
-function statusLabel(lager: LagerRecord) {
+function statusLabel(lager: LagerRecord, laeuft: boolean) {
+  if (laeuft) return lager.teilnehmer ? `${lager.teilnehmer} Teilnehmende` : "Das Lager läuft";
   if (lager.status === "entwurf") return "Entwurf";
   if (lager.status === "archiviert") return "Archiv";
   if (lager.datum_bis && tageBis(lager.datum_bis) < 0) return "Letztes Lager";

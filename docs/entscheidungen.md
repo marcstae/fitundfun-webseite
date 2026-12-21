@@ -386,6 +386,12 @@ Unter **Inhalte → Lagerarchiv** bearbeitet die Lagerleitung Überschriften, Ei
 
 ### E-37 Lint-Prüfung parallel ausführen
 
+#### Nachtrag zum [Upgrade auf ESLint 10](https://github.com/marcstae/fitundfun-webseite/issues/22)
+
+Am 21. Dezember 2026 wechseln wir auf ESLint 10.17.0 und entfernen die Dependabot-Ausnahme. [Next.js unterstützt ESLint 10](https://nextjs.org/docs/app/api-reference/config/eslint) seit `eslint-config-next` 16.4.0. Drei Plugins geben weiterhin höchstens ESLint 9 an. Deshalb warnt `npm ci`, `npm ls eslint` meldet einen Konflikt und `npm ci --strict-peer-deps` scheitert. Die reguläre Installation und der Lint-Lauf gelingen ohne Sonderoptionen. In 1’231 Vergleichsfällen bleiben alle 795 Meldungen samt Fundstellen und automatischen Korrekturen erhalten.
+
+#### Ursprünglicher Vergleich mit ESLint 9
+
 Am 21. Dezember 2026 ergänzen wir E-21. Bei `npm run lint` bestimmt ESLint mit [`--concurrency auto`](https://eslint.org/blog/2025/08/multithread-linting/), wie viele Dateien es parallel prüft. In zehn lokalen Vergleichen sank die Laufzeit im Median von 3,89 auf 3,28 Sekunden. Bei 1’231 Prüffällen waren alle 666 Fehler und 129 Warnungen samt Fundstellen identisch.
 
 Mit den bisherigen React-Regeln lief die Kombination aus Oxlint und ESLint langsamer als ESLint allein mit derselben Parallelisierung. Die schnellere Variante nutzte [experimentelle React-Compiler-Regeln](https://oxc.rs/docs/guide/usage/linter/plugins). Wir behalten die Next.js-Regeln und die Importgrenzen aus E-21 bei. Das [Upgrade auf ESLint 10](https://github.com/marcstae/fitundfun-webseite/issues/22) bleibt offen.

@@ -3,16 +3,18 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
-import { KONTAKT_TITEL, notfallKontakt, objekt, telefonGueltig } from "./inhaltsseiten";
+import { geaendert } from "@/lib/cockpit";
+import { KONTAKT_TITEL, notfallKontakt, NOTFALL_STANDARD, telefonGueltig } from "./inhaltsseiten";
 import type { SeiteRecord } from "@/lib/pb-types";
 import { Block, Feld, seiteSpeichern } from "./inhaltsseiten-editor";
 
-export function KontaktEditor({ seite }: { seite: SeiteRecord | null }) {
-  const [id, setId] = React.useState(seite?.id);
-  const { wert, setWert, dirty, nachSpeichern } = useFormular({
-    titel: seite?.titel || KONTAKT_TITEL,
-    notfall: notfallKontakt(seite?.daten),
-  });
+function formularAus(seite: SeiteRecord | null) {
+  return { titel: seite?.titel || KONTAKT_TITEL, notfall: notfallKontakt(seite?.daten) };
+}
+
+export function KontaktEditor({ seite: initial }: { seite: SeiteRecord | null }) {
+  const [seite, setSeite] = React.useState(initial);
+  const { wert, setWert, dirty, nachSpeichern } = useFormular(formularAus(seite));
   const { saving, run } = useSaveAction();
   const setNotfall = (key: "name" | "telefon", value: string) =>
     setWert((w) => ({ ...w, notfall: { ...w.notfall, [key]: value } }));
@@ -20,29 +22,31 @@ export function KontaktEditor({ seite }: { seite: SeiteRecord | null }) {
   const save = async () => {
     const notfall = { name: wert.notfall.name.trim(), telefon: wert.notfall.telefon.trim() };
     if (notfall.telefon && !telefonGueltig(notfall.telefon)) {
-      toast.error("Die Notfallnummer darf nur Ziffern, Leerzeichen und + ( ) / - enthalten.");
+      toast.error("Bitte eine Telefonnummer mit mindestens drei Ziffern eingeben oder das Feld leer lassen.");
       return;
     }
-    const abgeschickt = wert;
-    const neu = { titel: wert.titel.trim() || KONTAKT_TITEL, notfall: notfallKontakt({ notfall }) };
     await run(async () => {
-      // Andere Angaben in seiten.daten bleiben erhalten.
-      const saved = await seiteSpeichern(id, "kontakt", { titel: neu.titel, daten: { ...objekt(seite?.daten), notfall } });
-      setId(saved.id);
-      nachSpeichern(abgeschickt, neu);
+      const neu = { titel: wert.titel.trim() || KONTAKT_TITEL, notfall: notfallKontakt({ notfall }) };
+      const delta = geaendert(seite && formularAus(seite), neu);
+      const saved = await seiteSpeichern(seite, "kontakt", {
+        titel: delta.titel,
+        daten: delta.notfall && { notfall },
+      });
+      setSeite(saved);
+      nachSpeichern(wert, formularAus(saved));
     });
   };
 
   return (
     <div className="space-y-5">
       <Block titel="Seitentext" text="Überschrift oben auf der Kontaktseite.">
-        <Feld id="ko-titel" label="Überschrift" value={wert.titel} onChange={(titel) => setWert((w) => ({ ...w, titel }))} />
+        <Feld id="ko-titel" label="Überschrift" hinweis={`Leer lassen für «${KONTAKT_TITEL}».`} value={wert.titel} onChange={(titel) => setWert((w) => ({ ...w, titel }))} />
       </Block>
       <Block
         titel="Notfall auf der Piste"
         text="Erscheint zuoberst auf der Kontaktseite mit rotem Anruf-Knopf, ohne Lagerpasswort. Telefonnummer leer lassen, um die Karte auszublenden."
       >
-        <Feld id="ko-notfall-name" label="Bezeichnung" value={wert.notfall.name} onChange={(v) => setNotfall("name", v)} />
+        <Feld id="ko-notfall-name" label="Bezeichnung" hinweis={`Leer lassen für «${NOTFALL_STANDARD.name}».`} value={wert.notfall.name} onChange={(v) => setNotfall("name", v)} />
         <Feld
           id="ko-notfall-telefon"
           label="Telefonnummer"

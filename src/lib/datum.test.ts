@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatDateRange, formatDateRangeWithDays, isoToDateInput, tageBis } from "./datum.ts";
+import { formatDateRange, formatDateRangeWithDays, isoToDateInput, lagerzeitFehler, tageBis } from "./datum.ts";
 
 test("isoToDateInput: gespeicherte UTC-Mitternacht bleibt derselbe Kalendertag", () => {
   assert.equal(isoToDateInput("2027-02-06 00:00:00.000Z"), "2027-02-06");
@@ -11,10 +11,21 @@ test("formatDateRange: gleiches Jahr", () => {
   assert.equal(formatDateRange("2026-01-31", "2026-02-07"), "31. Jan – 7. Feb 2026");
 });
 
-test("formatDateRange: Jahreswechsel (bestehendes Format: Endjahr)", () => {
+test("Lagerjahr und Zeitraum stimmen überein, auch bei historischen und jahresübergreifenden Lagern", () => {
+  assert.equal(lagerzeitFehler(1999, "", ""), null);
+  assert.equal(lagerzeitFehler(2027, "2026-12-28", "2027-01-03", true), null);
+  assert.equal(lagerzeitFehler(2026, "2026-12-28", "2027-01-03"), null);
+  assert.ok(lagerzeitFehler(2027.5, "", ""));
+  assert.ok(lagerzeitFehler(2027, "", "", true));
+  assert.ok(lagerzeitFehler(2027, "2027-01-01", ""));
+  assert.ok(lagerzeitFehler(2027, "2027-01-08", "2027-01-01"));
+  assert.ok(lagerzeitFehler(2028, "2027-01-01", "2027-01-08"));
+});
+
+test("formatDateRange: Jahreswechsel mit beiden Jahreszahlen", () => {
   assert.equal(
     formatDateRange("2025-12-28", "2026-01-03"),
-    "28. Dez – 3. Jan 2026"
+    "28. Dez 2025 – 3. Jan 2026"
   );
 });
 

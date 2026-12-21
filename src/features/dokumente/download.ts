@@ -49,7 +49,10 @@ export async function download(req: NextRequest, { params }: RouteParams) {
     const response = await stream(pb, record);
     // Hier, nicht im Browser: Links aus Mails öffnen die Datei, ohne je eine Seite zu laden.
     if (response.ok && zaehltDownload(req.method, req.headers.get("range"))) {
-      after(() => erfassen(req.headers, { typ: "download", sammlung: record.sensibel ? "dokumente_intern" : "dokumente", dokument: record.id, pfad: req.nextUrl.pathname, alt: req.nextUrl.searchParams.has("alt") }));
+      after(() => erfassen(req.headers, {
+        typ: "download", sammlung: record.sensibel ? "dokumente_intern" : "dokumente",
+        dokument: record.id, pfad: req.nextUrl.pathname, alt: req.nextUrl.searchParams.has("alt"),
+      }));
     }
     // Zugang bei jeder Nutzung um die maximale Dauer verlängern: Wer regelmässig Dokumente
     // öffnet, muss das Lagerpasswort erst nach einem Passwortwechsel wieder eingeben.
@@ -59,11 +62,11 @@ export async function download(req: NextRequest, { params }: RouteParams) {
     return response;
   }
 
-  return familyGate(id, req.nextUrl.pathname);
+  return familyGate(id, req.nextUrl);
 }
 
 /** Ohne Freischaltung zur Abfrage des Lagerpassworts; danach geht es direkt zur Datei weiter. */
-async function familyGate(id: string, pathname: string) {
+async function familyGate(id: string, { pathname, searchParams }: NextRequest["nextUrl"]) {
   try {
     const record = await mitFamilienkonto((pb) =>
       pb
@@ -72,9 +75,11 @@ async function familyGate(id: string, pathname: string) {
     );
     const jahr = record.expand?.lager?.jahr;
     if (record.sensibel && jahr) {
+      const params = new URLSearchParams({ weiter: pathname });
+      if (searchParams.has("alt")) params.set("alt", "1");
       return new NextResponse(null, {
         status: 303,
-        headers: { Location: `/lager/${jahr}?weiter=${encodeURIComponent(pathname)}#dokumente` },
+        headers: { Location: `/lager/${jahr}?${params}#dokumente` },
       });
     }
   } catch {

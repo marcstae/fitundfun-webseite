@@ -1,9 +1,8 @@
 import type PocketBase from "pocketbase";
 import { editorPB } from "@/features/auth/admin-auth";
-import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
-import { einstellungenBearbeiten } from "@/features/inhalte/queries";
+import type { DokumentRecord, EinstellungenRecord, LagerRecord } from "@/lib/pb-types";
 import { hinweisListe, type Hinweis } from "./hinweise";
-import type { Auswertung, BesucherDetail, BesuchTag, KurzAuswertung, PasswortTag, Person, Woche } from "./typen";
+import type { Auswertung, BesucherDetail, BesuchTag, PasswortTag, Person, Vergleich, Woche, WochenBeleg } from "./typen";
 import { tagPlus, vergleichsZeitraum, zeitraum, zuerichTag, type Zeitraum } from "./zeitraum";
 
 type GesehenRecord = { id: string; schluessel: string; stand: string; updated: string; expand?: { von?: { name?: string; email?: string } } };
@@ -25,15 +24,20 @@ async function ladeHinweise(pb: PocketBase, dokument = "") {
       console.error("fitundfun: Hinweise nicht lesbar", e);
       return null;
     }),
-    pb.collection("statistik_gesehen").getFullList<GesehenRecord>({ expand: "von" }).catch(() => [] as GesehenRecord[]),
+    pb.collection("statistik_gesehen").getFullList<GesehenRecord>({ expand: "von", fields: "id,schluessel,stand,updated,expand.von.name,expand.von.email" }).catch((e) => {
+      console.error("fitundfun: Bearbeitungsstand der Hinweise nicht lesbar", e);
+      return null;
+    }),
   ]);
-  if (!daten) return null;
+  if (!daten || !gesehen) return null;
   const wer = (g: GesehenRecord) => g.expand?.von?.name || g.expand?.von?.email || "";
   const liste = gesehen.map((g) => ({ id: g.id, schluessel: g.schluessel, stand: g.stand, updated: g.updated, wer: wer(g) }));
   return { ...daten, ...hinweisListe(daten.personen, daten.wochen, liste, undefined, daten.passwortTage) };
 }
 
-export type Dokument = Pick<DokumentRecord, "id" | "name" | "lager" | "created" | "updated" | "sort" | "sensibel">;
+export type Dokument = Pick<DokumentRecord, "id" | "name" | "lager" | "updated" | "sensibel">;
+export type Lager = Pick<LagerRecord, "id" | "jahr" | "datum_von" | "status">;
+export type Aufbewahrung = Pick<EinstellungenRecord, "id" | "statistik_aufbewahrung">;
 
 export async function statistikUebersicht(param?: string) {
   const jetzt = Date.now();
@@ -41,20 +45,22 @@ export async function statistikUebersicht(param?: string) {
   const anfrage = zeitraum(param, heute, jetzt);
   const vergleich = vergleichsZeitraum(anfrage);
   const pb = await editorPB();
-  const auswerten = <T extends KurzAuswertung = Auswertung>(z: Zeitraum, kurz = false) =>
-    pb.send<T>("/api/statistik", { query: { von: z.von, bis: z.bis, ...z.fenster, ...(kurz ? { teil: "kurz" } : {}) } }).catch((e) => {
+  type Daten = { uebersicht: Auswertung; vergleich: Vergleich };
+  const auswerten = <T extends keyof Daten>(z: Zeitraum, teil: T) =>
+    pb.send<Daten[T]>("/api/statistik", { query: { von: z.von, bis: z.bis, ...z.fenster, teil } }).catch((e) => {
       console.error("fitundfun: Statistik nicht lesbar", e);
       return null;
     });
   const [daten, vorher, dokumente, alleLager, einstellungen, hinweise] = await Promise.all([
-    auswerten(anfrage),
+    auswerten(anfrage, "uebersicht"),
     // «Alle» hat keine Vorperiode.
-    anfrage.key === "alle" ? null : auswerten<KurzAuswertung>(vergleich, true),
-    pb.collection("dokumente").getFullList<Dokument>({ fields: "id,name,lager,created,updated,sort,sensibel", sort: "sort" }),
+    anfrage.key === "alle" ? null : auswerten(vergleich, "vergleich"),
+    pb.collection("dokumente").getFullList<Dokument>({ fields: "id,name,lager,updated,sensibel", sort: "sort" }),
     // Mit der Anmeldung lesen: Entwürfe (Lager in Vorbereitung) sind öffentlich nicht sichtbar.
-    pb.collection("lager").getFullList<LagerRecord>({ sort: "-jahr" }).catch(() => [] as LagerRecord[]),
+    pb.collection("lager").getFullList<Lager>({ fields: "id,jahr,datum_von,status", sort: "-jahr" }).catch(() => [] as Lager[]),
     // null: noch keine Einstellungen. undefined: nicht lesbar, dann lässt sich die Aufbewahrung nicht ändern.
-    einstellungenBearbeiten().catch(() => undefined),
+    pb.collection("einstellungen").getList<Aufbewahrung>(1, 1, { fields: "id,statistik_aufbewahrung" })
+      .then(({ items }) => items[0] ?? null).catch(() => undefined),
     ladeHinweise(pb),
   ]);
   const aeltester = daten?.aeltester ?? "";
@@ -107,7 +113,7 @@ export async function belege(offen: Hinweis[]) {
   const [details, wochen] = await Promise.all([
     // Verlauf nur für die ersten 5 Personen (je eine Abfrage); die übrigen über «Alle Einzelheiten».
     Promise.all(offen.map((h) => (h.art === "person" && mitVerlauf.includes(h) ? pb.send<BesucherDetail>(`/api/statistik/besucher/${h.person.besucher}`, {}).catch(() => null) : null))),
-    Promise.all(offen.map((h) => (h.art === "woche" ? pb.send<KurzAuswertung>("/api/statistik", { query: { von: h.woche.montag, bis: tagPlus(h.woche.montag, 6), teil: "kurz" } }).catch(() => null) : null))),
+    Promise.all(offen.map((h) => (h.art === "woche" ? pb.send<WochenBeleg>("/api/statistik", { query: { von: h.woche.montag, bis: tagPlus(h.woche.montag, 6), teil: "woche" } }).catch(() => null) : null))),
   ]);
   return { details, wochen };
 }

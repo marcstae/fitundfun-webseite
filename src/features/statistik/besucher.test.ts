@@ -24,6 +24,9 @@ test("besucheGruppieren, ereignisZeilen und haushalte: eine Zeile je Ereignis, G
     ["seite 1", "seite 1", "freischaltung 1", "download 2", "download 1", "Pause 17", "seite 1"]
   );
   assert.deepEqual(ereignisZeilen([]), []);
+  const download = e("a", "14:00:00", "download", "", "x");
+  assert.equal(ereignisZeilen([download, { ...download, herkunft: "Bluewin Mail" }]).length, 2, "verschiedene Quellen getrennt");
+  assert.equal(ereignisZeilen([{ ...download, herkunft: "appsuite.sunrise.ch" }, { ...download, herkunft: "Sunrise Mail" }]).length, 1, "alte Domain und neuer Dienst ergeben eine Quelle");
   // Haushalt: zwei Geräte auf derselben Seite bleiben zwei Zeilen (jede mit ihrem Gerät).
   assert.equal(ereignisZeilen([e("a", "14:00:00", "seite", "/"), e("c", "14:00:10", "seite", "/")]).length, 2);
   // a und c teilen IP und Kanton (Haushalt), b ist allein; neueste Aktivität zuerst.

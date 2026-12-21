@@ -4,7 +4,7 @@ import { readFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { bis, browser, sleep } from "./browser.mjs";
+import { bis, browser, sleep, UA } from "./browser.mjs";
 
 // Arbeitsordner der Testumgebung (tests/umgebung.sh): Datenkopie, Wegwerf-Konten, Logs, Screenshots.
 const S = process.env.TEST_DIR ?? fileURLToPath(new URL("../.test", import.meta.url));
@@ -23,7 +23,8 @@ try {
   const ok = (name) => log("✔", name);
   const shot = (name, breite, hoehe) => b.shot(join(S, name), breite, hoehe);
   // Wie hinter Cloudflare: Jede Anfrage trägt die Besucher-IP, den Standort und das Netz (Transform Rule).
-  await send("Network.setExtraHTTPHeaders", { headers: { "CF-Connecting-IP": "198.51.100.77", "CF-IPCountry": "CH", "CF-Region-Code": "GR", "CF-IPCity": "Chur", "X-Client-ASN": "3303" } });
+  const headers = { "CF-Connecting-IP": "198.51.100.77", "CF-IPCountry": "CH", "CF-Region-Code": "GR", "CF-IPCity": "Chur", "X-Client-ASN": "3303" };
+  await send("Network.setExtraHTTPHeaders", { headers });
 
   sql("delete from statistik_gesehen");
 
@@ -48,10 +49,11 @@ try {
   const [INTERN, INTERN_NAME] = dokument("dokumente_intern");
   assert.ok(PUB && INTERN, `Die Datenkopie braucht im Lager ${jahr} ein öffentliches und ein geschütztes Dokument`);
 
-  await geh("/kontakt", "http://www.google.ch/"); // HTTPS→HTTP liesse Chrome den Referrer weg
+  await geh("/kontakt?test=1#telefon", "http://www.google.ch/"); // HTTPS→HTTP liesse Chrome den Referrer weg
   assert.equal(await anzahl("seite"), 3);
   assert.equal(sql("select herkunft from statistik where pfad='/kontakt'"), "Google");
-  ok("Aufruf von Google: Herkunft «Google»");
+  assert.equal(await js("location.search + location.hash"), "?test=1#telefon");
+  ok("Herkunft Google, andere Parameter und Sprungziel bleiben");
 
   // Geschütztes Dokument vor dem Freischalten: Passwortabfrage, kein Download
   const vorher = await js(`fetch('/api/download/dokumente_intern/${INTERN}/x.pdf', { redirect: 'manual' }).then((r) => r.type + ':' + r.status)`);
@@ -59,8 +61,11 @@ try {
   ok("Geschütztes Dokument ohne Passwort: kein Download gezählt");
 
   // Freischalten mit dem Lagerpasswort (geschütztes Dokument auf der Lagerseite)
-  await geh(lagerPfad.split("#")[0]);
+  await geh("/dokumente", "http://email.bluewin.ch/appsuite/");
   assert.equal(await anzahl("seite"), 4);
+  assert.equal(sql("select herkunft from statistik order by rowid desc limit 1"), "Bluewin Mail");
+  assert.equal(await js("location.pathname + location.search + location.hash"), `/lager/${jahr}#dokumente`);
+  ok("Bluewin Mail über /dokumente erkannt, Sprungziel erhalten");
   await hydriert("main button");
   const knopf = `[...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(INTERN_NAME)}))`;
   assert.ok(await js(`!!${knopf}`), `Knopf zum geschützten Dokument «${INTERN_NAME}»`);
@@ -82,11 +87,15 @@ try {
   ok("Drei falsche Lagerpasswörter als Fehlversuche, richtiges als Freischaltung; mit IP, Ort, Netz und Browser");
 
   // Downloads im Browser
-  assert.equal(await js(`fetch('/api/download/dokumente/${PUB}/x.pdf').then((r) => r.status)`), 200);
+  assert.equal(await js(`fetch('/api/download/dokumente/${PUB}/x.pdf', { referrerPolicy: 'no-referrer' }).then((r) => r.status)`), 200);
   assert.equal(await js(`fetch('/api/download/dokumente_intern/${INTERN}/x.pdf').then((r) => r.status)`), 200);
   assert.equal(await anzahl("download"), 2, "zwei Downloads");
-  assert.equal(await js(`fetch('/api/download/dokumente/${PUB}/x.pdf').then((r) => r.status)`), 200);
+  assert.equal(sql("select count(*) from statistik where typ='download' and herkunft != ''"), "0", "interne Downloads auch ohne Referrer");
+  const direkt = await fetch(`${BASIS}/api/download/dokumente/${PUB}/x.pdf`, { headers: { ...headers, "User-Agent": UA, Referer: "https://web.whatsapp.com/" } });
+  assert.equal(direkt.status, 200);
+  await direkt.arrayBuffer();
   assert.equal(await anzahl("download"), 3, "Rohdaten: drei Abrufe");
+  assert.equal(sql("select herkunft from statistik where typ='download' order by rowid desc limit 1"), "WhatsApp");
   ok("Öffentlich und geschützt (nach Freischaltung) gezählt; Wiederholung gespeichert");
 
   // --- Als Lagerleitung ---
@@ -97,6 +106,14 @@ try {
   await js("document.querySelector('form button[type=submit]').click()");
   assert.ok(await bis(async () => (await pfad()) === "/admin", 20000), "angemeldet");
   ok("Anmeldung im Cockpit");
+
+  const lagerId = sql(`select id from lager where jahr = ${jahr}`);
+  await geh("/admin/lager/" + lagerId);
+  await hydriert('button[title="Link kopieren"]');
+  await js("Object.defineProperty(navigator, 'clipboard', {value: {writeText: async url => {window.kopiert = url}}})");
+  const original = await js(`document.querySelector('button[title="Link kopieren"]').click(); window.kopiert`);
+  assert.match(original, /^http:\/\/localhost:3100\/api\/download\/[^?]+$/);
+  ok("Dokumentlink mit einem Klick ohne zusätzliche Parameter kopiert");
 
   const seitenVorher = await anzahl("seite");
   const dlVorher = await anzahl("download");
@@ -133,7 +150,11 @@ try {
   const seiten = await js("[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Seiten').innerText");
   assert.match(seiten, /Startseite/);
   assert.match(seiten, /Kontakt/);
-  const herkunft = await js("[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Herkunft').innerText");
+  const bereich = "[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Herkunft')";
+  await js(`${bereich}.querySelectorAll("details").forEach((d) => { d.open = true; })`);
+  const herkunft = await js(`${bereich}.innerText`);
+  assert.match(herkunft, /Bluewin Mail/);
+  assert.match(herkunft, /WhatsApp/);
   assert.match(herkunft, /Google/);
   assert.match(herkunft, /Direkt/);
   ok("Ranglisten Seiten (lesbare Namen) und Herkunft");
@@ -154,7 +175,17 @@ try {
   const kennzahlen = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].slice(0, 4).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
   assert.deepEqual(kennzahlen, { "Neue Hinweise": "1", Besuche: "1", "Über die alte Adresse": "0 %", "Falsche Lagerpasswörter": "3" });
   ok(`Hinweise: Kennzahlen ${JSON.stringify(kennzahlen)}, aufgeklappter Hinweis mit Einschätzung, Einordnung, Einstieg und letzten Schritten`);
-  await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  const markieren = () => js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  // Nur in der Testkopie einen Schreibfehler auslösen. Der nächste Klick muss wieder funktionieren.
+  sql("create trigger test_hinweis before insert on statistik_gesehen begin select raise(abort, 'Test'); end");
+  try {
+    await markieren();
+    assert.ok(await bis(async () => (await js("document.body.innerText")).includes("Markierung nicht gespeichert")), "sichtbarer Schreibfehler");
+    assert.equal(sql("select count(*) from statistik_gesehen"), "0");
+  } finally {
+    sql("drop trigger test_hinweis");
+  }
+  await markieren();
   assert.ok(await bis(async () => (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "gesehen");
   assert.equal(sql("select count(*) || '|' || (von = (select id from users where email = 'test-cockpit@example.invalid')) from statistik_gesehen"), "1|1");
   assert.deepEqual(await reiter(), ["Übersicht", "Besucher", "Hinweise"]);
@@ -162,7 +193,7 @@ try {
   await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Wieder als neu')).click()");
   assert.ok(await bis(async () => (await js("document.body.innerText")).includes("1 neu")), "wieder als neu");
   assert.equal(sql("select count(*) from statistik_gesehen"), "0");
-  await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  await markieren();
   assert.ok(await bis(async () => (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "wieder gesehen");
   await geh("/admin/statistik");
   assert.equal(await js("!!document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4')"), false, "Zeile weg");
@@ -274,6 +305,15 @@ try {
   await geh("/kontakt");
   await shot("kontakt-handy.png", 375, 812);
   ok("Desktop und Handy ohne seitliches Scrollen; Screenshots gespeichert");
+  await send("Network.clearBrowserCookies");
+  const geschuetzt = `/api/download/dokumente_intern/${INTERN}/x.pdf`;
+  await geh(geschuetzt + "?privat=weg", "http://email.bluewin.ch/appsuite/");
+  await hydriert("input[name=password]");
+  assert.equal(await anzahl("seite"), seitenVorher + 1);
+  assert.equal(sql("select herkunft from statistik order by rowid desc limit 1"), "Bluewin Mail");
+  assert.equal(await js("location.search"), "?" + new URLSearchParams({ weiter: geschuetzt }));
+  assert.equal(await js("location.hash"), "#dokumente");
+  ok("Bluewin Mail über den Passwortschutz, Weiterleitung behält nur das Dokument");
   log("ALLE TESTS BESTANDEN");
 } catch (e) {
   log("✘", e.message);

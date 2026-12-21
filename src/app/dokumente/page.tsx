@@ -3,10 +3,10 @@ import { getAktuellesLager } from "@/features/lager/oeffentlich";
 
 export const dynamic = "force-dynamic";
 
-export default async function DokumenteRedirect() {
+export default async function DokumenteRedirect({ searchParams }: {
+  searchParams: Promise<{ alt?: string | string[] }>;
+}) {
   const lager = await getAktuellesLager();
-  if (lager) {
-    redirect(`/lager/${lager.jahr}#dokumente`);
-  }
-  redirect("/lager");
+  const query = (await searchParams).alt !== undefined ? "?alt=1" : "";
+  redirect(lager ? `/lager/${lager.jahr}${query}#dokumente` : `/lager${query}`);
 }

@@ -1,3 +1,5 @@
+import type { Auswertung } from "./typen.ts";
+
 /** Die alte Adresse der Website; leitet mit ?alt=1 auf fitund.fun weiter. */
 export const ALTE_ADRESSE = "fitundfun.marcstaeuble.ch";
 /** Ganze URL eines Ereignisses aus Host und Pfad; ohne Host leer. */
@@ -5,68 +7,89 @@ export const adresse = (host: string, pfad: string) => (host && pfad ? `https://
 /** Einstieg zum Anzeigen: ganze URL; ohne gespeicherten Host (vor E-18) der Pfad oder der Name des Dokuments. */
 export const einstiegText = (host = "", pfad = "", sonst = "") => adresse(host, pfad) || pfad || sonst;
 
-// Erkennbare Dienste mit Namen (und Favicon, siehe herkunftDomain). Android meldet Apps als
-// android-app://com.google.android.gm. Unbekannte Webmail: «E-Mail»; Unbekanntes sonst: die Domain.
-const QUELLEN: [RegExp, string][] = [
-  [/^mail\.google\.|^com\.google\.android\.gm$/, "Gmail"],
-  [/^outlook\.(live|office|office365)\.com$|^com\.microsoft\.office\.outlook$/, "Outlook"],
-  [/(^|\.)bluewin\.ch$/, "Bluewin"],
-  [/(^|\.)gmx\.(ch|de|net|at)$/, "GMX"],
-  [/(^|\.)web\.de$/, "Web.de"],
-  [/(^|\.)icloud\.com$/, "iCloud Mail"],
-  [/^mail\./, "E-Mail"],
-  [/^teams\.(microsoft|live)\.com$|^teams\.[a-z.]*\.microsoft$|^com\.microsoft\.teams$/, "Microsoft Teams"],
-  [/whatsapp/, "WhatsApp"],
-  [/(^|\.)google\./, "Google"],
-  [/(^|\.)bing\.com$/, "Bing"],
-  [/duckduckgo\.com$/, "DuckDuckGo"],
-  [/ecosia\.org$/, "Ecosia"],
-  [/(^|\.)facebook\.com$|^fb\.me$/, "Facebook"],
-  [/instagram\.com$/, "Instagram"],
-];
-/** Ohne Herkunft: Mail-Apps (iPhone), Lesezeichen, eingetippte Adresse. */
+/** Direktaufruf, Lesezeichen oder eine App, die keine Herkunft übermittelt. */
 export const DIREKT = "Direkt";
 
-// Domain für den Icon-Dienst von DuckDuckGo; ein Pfad (/icons/…) ist ein eigenes Icon. Gmail: DuckDuckGo
-// liefert für gmail.com dasselbe «G» wie für Google, darum das Gmail-Logo aus Simple Icons (CC0).
-const FAVICON: Record<string, string> = {
-  Gmail: "/icons/gmail.svg",
-  Outlook: "outlook.com",
-  Bluewin: "bluewin.ch",
-  GMX: "gmx.ch",
-  "Web.de": "web.de",
-  "iCloud Mail": "icloud.com",
-  "Microsoft Teams": "teams.microsoft.com",
-  WhatsApp: "whatsapp.com",
-  Google: "google.com",
-  Bing: "bing.com",
-  DuckDuckGo: "duckduckgo.com",
-  Ecosia: "ecosia.org",
-  Facebook: "facebook.com",
-  Instagram: "instagram.com",
-};
-/** Bildadresse fürs Favicon einer Herkunft; null für «Direkt» und «E-Mail» (eigenes Symbol). */
-export function herkunftIcon(name: string): string | null {
-  if (name === DIREKT || name === "E-Mail") return null;
-  // Nur eigene Einträge: «constructor» als Herkunft (Referrer frei wählbar) träfe sonst Object.prototype.
-  const ziel = Object.hasOwn(FAVICON, name) ? FAVICON[name] : /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(name) ? name : null;
-  if (!ziel) return null;
-  return ziel.startsWith("/") ? ziel : `https://icons.duckduckgo.com/ip3/${ziel}.ico`;
+type Kategorie = "E-Mail" | "Messenger" | "Suchmaschinen" | "Social Media" | "Websites" | "Apps" | "Direkt / unbekannt";
+
+// Die gleichen Regeln gelten beim Erfassen, bei früher als Domain gespeicherten Diensten und in den Hinweisen.
+// Exakte Domains und Paketnamen: Das Newsportal von Bluewin ist kein Beleg für einen Mail-Klick.
+const DIENSTE: [name: string, gruppe: Kategorie, domain: RegExp, app?: RegExp][] = [
+  ["Bluewin Mail", "E-Mail", /^(email|webmail|mail)\.bluewin\.ch$/],
+  ["Sunrise Mail", "E-Mail", /^(appsuite|webmail|mail)\.sunrise\.ch$/],
+  ["Proton Mail", "E-Mail", /^mail\.(proton\.me|protonmail\.com)$/, /^ch\.protonmail\.android$/],
+  ["Gmail", "E-Mail", /^mail\.google\.com$/, /^com\.google\.android\.gm$/],
+  ["Outlook", "E-Mail", /^outlook\.(live|office|office365)\.com$|^outlook\.cloud\.microsoft$/, /^com\.microsoft\.office\.outlook$/],
+  ["GMX", "E-Mail", /^(3c|mail|webmail|navigator)\.gmx\.(ch|de|net|at)$/],
+  ["Web.de", "E-Mail", /^(3c|mail|webmail|navigator)\.web\.de$/],
+  ["iCloud Mail", "E-Mail", /^mail\.icloud\.com$/],
+  ["E-Mail", "E-Mail", /^(webmail|mail)\./],
+  ["Microsoft Teams", "Messenger", /^teams\.(microsoft\.com|live\.com|(?:[a-z.]+\.)?microsoft)$/, /^com\.microsoft\.teams$/],
+  ["WhatsApp", "Messenger", /(^|\.)whatsapp\.com$|^wa\.me$/, /^com\.whatsapp(?:\.w4b)?$/],
+  ["Telegram", "Messenger", /^(web\.telegram\.org|t\.me)$/, /^org\.telegram\.messenger$/],
+  ["Messenger", "Messenger", /(^|\.)messenger\.com$|^m\.me$/, /^com\.facebook\.orca$/],
+  ["Google", "Suchmaschinen", /^google\.(com|ch|de|at|fr|it|li|co\.uk)$/, /^com\.google\.android\.googlequicksearchbox$/],
+  ["Bing", "Suchmaschinen", /(^|\.)bing\.com$/],
+  ["DuckDuckGo", "Suchmaschinen", /(^|\.)duckduckgo\.com$/],
+  ["Ecosia", "Suchmaschinen", /(^|\.)ecosia\.org$/],
+  ["Facebook", "Social Media", /(^|\.)facebook\.com$|^fb\.me$/, /^com\.facebook\.katana$/],
+  ["Instagram", "Social Media", /(^|\.)instagram\.com$/, /^com\.instagram\.android$/],
+];
+
+const gruppen = new Map(DIENSTE.map(([name, gruppe]) => [name, gruppe]));
+
+function webdienst(host: string) {
+  return DIENSTE.find(([, , domain]) => domain.test(host))?.[0];
 }
 
-/** Woher jemand kam; "" für Wechsel innerhalb der Website. Ohne Referrer: Link aus Mail, App oder Lesezeichen. */
-export function herkunft(referrer: string | null | undefined, eigenerHost: string): string {
-  if (!referrer) return DIREKT;
-  let host: string;
-  try {
-    host = new URL(referrer).hostname.replace(/^www\./, "");
-  } catch {
-    return DIREKT;
+/** Leere Herkunft bei interner Navigation. */
+export function herkunft(referrer: string | null | undefined, eigenerHost: string, ua = ""): string {
+  const ziel = referrer && URL.parse(referrer);
+  if (ziel && ziel.hostname) {
+    const host = ziel.hostname.toLowerCase().replace(/\.$/, "");
+    if (ziel.protocol === "http:" || ziel.protocol === "https:") {
+      const domain = host.replace(/^www\./, "");
+      if (domain === eigenerHost.replace(/^www\./, "").replace(/:\d+$/, "")) return "";
+      return webdienst(domain) ?? domain.slice(0, 100);
+    }
+    if (ziel.protocol === "android-app:") {
+      const app = DIENSTE.find(([, , , muster]) => muster?.test(host));
+      if (app) return app[0];
+      if (host === "ch.swisscom.bluewin") return "blue News & E-Mail";
+    }
   }
-  if (!host) return DIREKT;
-  // Der Host-Header kann einen Port tragen (localhost:3100), hostname nie.
-  if (host === eigenerHost.replace(/^www\./, "").replace(/:\d+$/, "")) return "";
-  return QUELLEN.find(([muster]) => muster.test(host))?.[1] ?? host.slice(0, 100);
+  if (/FBAN\/(MessengerForiOS|Orca-Android)|FB_IAB\/MESSENGER/.test(ua)) return "Messenger";
+  if (/\bInstagram\b/.test(ua)) return "Instagram";
+  if (/FBAN\/|FB_IAB\/FB/.test(ua)) return "Facebook";
+  return DIREKT;
+}
+
+export function herkunftName(wert = "") {
+  if (wert === DIREKT) return "Direkt / unbekannt";
+  if (wert === "Bluewin") return "Bluewin (Dienst unbekannt)";
+  return wert.includes(".") ? webdienst(wert) ?? wert : wert;
+}
+
+export function kategorie(name: string): Kategorie {
+  if (name === "Direkt / unbekannt") return name;
+  if (name === "blue News & E-Mail") return "Apps";
+  return gruppen.get(name) ?? "Websites";
+}
+
+/** SQLite zählt gleiche Kombinationen zusammen. Pro Person zählen Dienst und Kategorie jeweils nur einmal. */
+export function herkunftGruppen(zeilen: Auswertung["herkunft"]) {
+  const summen = new Map<Kategorie, number>();
+  const dienste = new Map<string, number>();
+  for (const { quellen, anzahl } of zeilen) {
+    const namen = new Set((JSON.parse(quellen) as string[]).map(herkunftName));
+    for (const name of namen) dienste.set(name, (dienste.get(name) ?? 0) + anzahl);
+    for (const gruppe of new Set([...namen].map(kategorie))) summen.set(gruppe, (summen.get(gruppe) ?? 0) + anzahl);
+  }
+  const sortiert = <T extends string>(werte: Map<T, number>) => [...werte]
+    .map(([name, anzahl]) => ({ name, anzahl }))
+    .sort((a, b) => b.anzahl - a.anzahl || a.name.localeCompare(b.name, "de-CH"));
+  const details = Map.groupBy(sortiert(dienste), (d) => kategorie(d.name));
+  return sortiert(summen).map((gruppe) => ({ ...gruppe, dienste: details.get(gruppe.name) ?? [] }));
 }
 
 const BROWSER: [RegExp, string][] = [

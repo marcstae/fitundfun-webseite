@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ChevronRight, Home, LogIn, TriangleAlert, Wifi } from "lucide-react";
 import { haushalte } from "../besucher";
 import { STUNDE, UHR, geraetName, herkunftOrt, pbZeit, personTitel, zeitspanne } from "../formatierung";
-import { einstiegText, ALTE_ADRESSE, browser } from "../herkunft";
+import { einstiegText, ALTE_ADRESSE, browser, herkunftName } from "../herkunft";
 import { anbieter } from "../hinweise";
 import { cn } from "@/lib/utils";
 
@@ -102,7 +102,7 @@ export function Haushalt({ haus, info, hinweis }: { haus: Haus; info: Map<string
     <article className="rounded-2xl border border-ink/10 p-4">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+          <p className="flex flex-wrap items-center gap-2 wrap-anywhere font-semibold text-ink">
             {mitglieder.length > 1 ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-900 ring-1 ring-sky-200">
                 <Home className="size-3" aria-hidden /> Haushalt
@@ -127,6 +127,7 @@ export function Haushalt({ haus, info, hinweis }: { haus: Haus; info: Map<string
           {einstieg ? (
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
               <LogIn className="size-3" aria-hidden /> Einstieg <span className="break-all font-mono text-ink">{einstiegText(einstieg.host, einstieg.pfad, einstieg.name || "Gelöschtes Dokument")}</span>
+              {einstieg.herkunft && <span className="break-all">{herkunftName(einstieg.herkunft)}</span>}
               {einstieg.host === ALTE_ADRESSE ? <span className="rounded-md bg-orange-50 px-1.5 py-0.5 font-bold text-orange-800 ring-1 ring-orange-200">alte Adresse, weitergeleitet</span> : null}
             </p>
           ) : null}

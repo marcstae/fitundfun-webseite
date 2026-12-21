@@ -15,7 +15,7 @@ export async function bis(fn, ms = 15000) {
 // Headless Chrome nennt sich «HeadlessChrome»; die Statistik zählt Bots zu Recht nicht.
 export const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 export const CHROME = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
-const LAERM = /favicon|icons\.duckduckgo|ERR_ABORTED/;
+const LAERM = /favicon|ERR_ABORTED/;
 
 /**
  * Startet Chrome (Desktop 1280×900, normale Browser-Kennung) für die Website unter «basis».

@@ -32,7 +32,7 @@ function Themenbild({ icon, foto }: { icon?: IconKey; foto?: string }) {
 export default async function LagerhausPage() {
   const seite = await getSeite("lagerhaus");
   const haus = lagerhausInhalt(seite?.daten);
-  const einleitung = sanitizeRichText(seite?.inhalt || LAGERHAUS_EINLEITUNG);
+  const einleitung = sanitizeRichText(seite?.inhalt ?? LAGERHAUS_EINLEITUNG);
   const foto = seite?.bilder?.[0] ? publicFileUrl("seiten", seite.id, seite.bilder[0]) : undefined;
   const ersteInfo = haus.infos.findIndex(({ titel, text }) => titel && text);
 
@@ -73,8 +73,8 @@ export default async function LagerhausPage() {
       <div className={styles.infos}>
         <Themenbild foto={foto} />
         <div>
-          {haus.infos.length > 0 && <h2>{haus.infosTitel}</h2>}
-          <div className="richtext my-5" dangerouslySetInnerHTML={{ __html: einleitung }} />
+          {haus.infos.length > 0 && haus.infosTitel && <h2>{haus.infosTitel}</h2>}
+          {einleitung && <div className="richtext my-5" dangerouslySetInnerHTML={{ __html: einleitung }} />}
           {haus.infos.map(({ icon, titel, text }, index) => {
             const Icon = INHALT_ICONS[icon];
             const label = <><Icon className="size-5 shrink-0" aria-hidden />{titel || text}</>;

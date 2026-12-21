@@ -3,8 +3,8 @@
 import * as React from "react";
 import { aufbewahrungsWarnung } from "../zeitraum";
 import { toast } from "sonner";
-import { speichern as eintragSpeichern } from "@/lib/cockpit";
-import type { EinstellungenRecord } from "@/lib/pb-types";
+import { CockpitFehler, speichern as eintragSpeichern } from "@/lib/cockpit";
+import type { Aufbewahrung } from "../queries";
 
 // Abgeschlossene Saisons zusätzlich zur laufenden; der Standard zeigt immer zwei vollständige.
 const AUFBEWAHRUNG = [
@@ -15,10 +15,11 @@ const AUFBEWAHRUNG = [
 ];
 
 export function AufbewahrungWahl({ initial, aeltester, heute }: {
-  initial: EinstellungenRecord | null;
+  initial: Aufbewahrung | null;
   aeltester: string;
   heute: string;
 }) {
+  const [record, setRecord] = React.useState(initial);
   const [wert, setWert] = React.useState(initial?.statistik_aufbewahrung || "2");
   const [speichert, setSpeichert] = React.useState(false);
 
@@ -30,11 +31,15 @@ export function AufbewahrungWahl({ initial, aeltester, heute }: {
     setWert(neu);
     setSpeichert(true);
     try {
-      await eintragSpeichern("einstellungen", initial?.id, { statistik_aufbewahrung: neu === "2" ? "" : neu });
+      const saved = await eintragSpeichern<Aufbewahrung>("einstellungen", record?.id, {
+        statistik_aufbewahrung: neu === "2" ? "" : neu,
+        vorher: JSON.stringify(record ?? {}),
+      });
+      setRecord(saved);
       toast.success("Aufbewahrung gespeichert.");
-    } catch {
+    } catch (e) {
       setWert(vorher);
-      toast.error("Nicht gespeichert. Bitte nochmals versuchen.");
+      toast.error(e instanceof CockpitFehler && e.status === 409 ? e.message : "Nicht gespeichert. Bitte nochmals versuchen.");
     } finally {
       setSpeichert(false);
     }

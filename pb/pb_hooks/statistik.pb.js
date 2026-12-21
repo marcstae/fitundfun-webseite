@@ -34,7 +34,7 @@ routerAdd("GET", "/api/statistik", (e) => {
         ende - ab !== 96 * minuten * 60000 || ab % (minuten * 60000)) throw new BadRequestError("Ungültiges Zeitfenster.");
     fenster = { minuten, ab: new Date(ab).toISOString().replace("T", " "), ende: new Date(ende).toISOString().replace("T", " ") };
   }
-  return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis, q.get("teil") === "kurz", fenster));
+  return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis, q.get("teil"), fenster));
 }, $apis.requireAuth("users"));
 
 // Alle Ereignisse eines Tages fürs Cockpit (/admin/statistik/besuche).

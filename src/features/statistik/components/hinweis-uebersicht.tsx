@@ -1,7 +1,7 @@
 import type { ART } from "./hinweise";
 import { DreissigTage, PasswortTage } from "./hinweis-diagramme";
 import { Kennzahl } from "./kennzahlen";
-import { Kasten, StatistikFehler } from "./kasten";
+import { Kasten } from "./kasten";
 import { Eintrag } from "./hinweis-eintrag";
 import { belege, hinweisUebersicht } from "../queries";
 import { Bell, Check, KeyRound, LogIn, Users } from "lucide-react";
@@ -19,13 +19,7 @@ import { tagPlus, zuerichTag } from "../zeitraum";
 export async function HinweisUebersicht() {
   const heute = zuerichTag();
   const { daten, jahreAlle } = await hinweisUebersicht();
-  if (!daten)
-    return (
-      <div>
-        <StatistikKopf aktiv="hinweise" offen={0} />
-        <StatistikFehler />
-      </div>
-    );
+  if (!daten) return <StatistikKopf aktiv="hinweise" />;
 
   const offen = daten.offen;
   const { details, wochen } = await belege(offen);
@@ -54,7 +48,7 @@ export async function HinweisUebersicht() {
         {daten.gekuerzt ? ` Es sind nur die ${daten.personen.length} zuletzt aktiven Personen mit Lagerpasswort berücksichtigt.` : ""}
       </p>
 
-      <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="mt-6 grid gap-3 min-[28rem]:grid-cols-2 lg:grid-cols-4">
         <Kennzahl icon={Bell} titel="Neue Hinweise" wert={offen.length} unter={offen.length ? "unten zum Ansehen" : "alles angeschaut"} kachel={offen.length ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"} />
         <Kennzahl icon={Users} titel="Besuche" wert={besuche} unter="letzte 30 Tage, je Person und Tag" kachel="bg-sky-100 text-sky-800" />
         <Kennzahl

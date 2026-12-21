@@ -71,7 +71,7 @@ test("gruende und dafuer: verständliche Titel; der Fall vom 10.12.2026 mit alle
   ]);
   // Person 2: über das Sunrise-Webmail, gezielt eine Liste.
   assert.deepEqual(dafuer({ ...vorfall, einstieg: "/", einstiegHerkunft: "appsuite.sunrise.ch", asn: "6730" }).slice(1), [
-    "Kam über einen Link in einer E-Mail (appsuite.sunrise.ch)",
+    "Kam über einen Link in einer E-Mail (Sunrise Mail)",
     "Internetanschluss bei Sunrise, wie bei Familien üblich",
   ]);
   const rater = { ...vorfall, fehlversuche: 7, freischaltungen: 0, dokumente: 0, jahre: "", asn: "24940", land: "DE", einstieg: "/lager/2026" };

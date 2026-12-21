@@ -1,9 +1,8 @@
 import { Kasten } from "./kasten";
 import { Balkenzeile, Leer } from "./ranglisten";
 import Link from "next/link";
-import { type Dokument } from "../queries";
+import type { Dokument, Lager } from "../queries";
 import { CircleAlert, Lock } from "lucide-react";
-import type { LagerRecord } from "@/lib/pb-types";
 import { type Auswertung } from "../typen";
 import { kurzDatum, zuerichTag } from "../zeitraum";
 
@@ -15,7 +14,7 @@ const pbTag = (zeit: string | undefined) => (zeit ? zuerichTag(new Date(zeit.rep
 const personenLink = (id: string) => `/admin/statistik/besucher?dokument=${id}`;
 
 /** Dokumente des Lagers, auch nie geöffnete: Personen im Zeitraum und seit der letzten Änderung. */
-export function DokumenteLager({ daten, lager, dokumente }: { daten: Auswertung; lager: LagerRecord | null; dokumente: Dokument[] }) {
+export function DokumenteLager({ daten, lager, dokumente }: { daten: Auswertung; lager: Lager | null; dokumente: Dokument[] }) {
   const seit = new Map(daten.dokumentSeit.map((d) => [d.dokument, d.personen]));
   const personen = new Map(daten.dokumente.map((d) => [d.dokument, d.personen]));
   const zeilen = dokumente.map((d) => ({ ...d, imZeitraum: personen.get(d.id) ?? 0 })).sort((a, b) => b.imZeitraum - a.imZeitraum);

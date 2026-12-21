@@ -5,7 +5,7 @@ import { Kasten } from "./kasten";
 import Link from "next/link";
 import { Clock, Compass, Download, Eye, Files, Home, KeyRound, Lock, LogIn, MapPin, Monitor, Network, Wifi, type LucideIcon } from "lucide-react";
 import { UHR, LAENDER, geraetName, ortText, passwortText, pbZeit, personTitel, zeitspanne } from "../formatierung";
-import { ALTE_ADRESSE, browser, DIREKT, einstiegText } from "../herkunft";
+import { ALTE_ADRESSE, browser, DIREKT, einstiegText, herkunftName } from "../herkunft";
 import { anbieter, dafuer, einschaetzung, gruende } from "../hinweise";
 import { type BesucherDetail, type Spur } from "../typen";
 import { saisonJahr, zuerichTag } from "../zeitraum";
@@ -20,7 +20,8 @@ export function PersonDetail({ daten: { person: p, ereignisse, gleicheIp }, jahr
   // IP-Adressen löscht der Server am Saisonende (salzAufraeumen); Browser und Netz fehlen nur bei Einträgen vor E-17.
   const ipGeloescht = !p.ip && saisonJahr(zuerichTag(pbZeit(p.letzter))) < saisonJahr(zuerichTag());
   const lueckenhaft = (!p.ip && !ipGeloescht) || !p.ua || !p.asn;
-  const woher = p.einstiegHerkunft === DIREKT ? "direkt, etwa Link aus einer Mail-App" : p.einstiegHerkunft ? `über ${p.einstiegHerkunft}` : "";
+  const weitereQuellen = new Set(ereignisse.filter((e) => e.herkunft && e.herkunft !== DIREKT).map((e) => herkunftName(e.herkunft)));
+  weitereQuellen.delete(herkunftName(p.einstiegHerkunft));
   // Dokumente: je Dokument wie oft und wann, nach Lagerjahr (neueste zuerst).
   const proDokument = new Map<string, { spur: Spur; zeiten: string[] }>();
   for (const d of ereignisse.filter((e) => e.typ === "download")) {
@@ -44,7 +45,7 @@ export function PersonDetail({ daten: { person: p, ereignisse, gleicheIp }, jahr
             <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted">
               <LogIn className="size-4" aria-hidden /> Einstieg{" "}
               <span className="break-all font-mono text-ink">{einstiegText(p.einstiegHost, p.einstiegPfad, p.einstieg)}</span>
-              {woher ? <span>{woher}</span> : null}
+              {p.einstiegHerkunft && <span className="break-all">{herkunftName(p.einstiegHerkunft)}</span>}
               {p.einstiegHost === ALTE_ADRESSE ? (
                 <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-bold text-orange-800 ring-1 ring-orange-200">
                   alte Adresse, weitergeleitet
@@ -52,6 +53,9 @@ export function PersonDetail({ daten: { person: p, ereignisse, gleicheIp }, jahr
               ) : null}
             </p>
           ) : null}
+          {weitereQuellen.size > 0 && (
+            <p className="mt-1 break-words text-sm text-muted">Weitere Quellen im Verlauf · {[...weitereQuellen].join(", ")}</p>
+          )}
         </div>
       </div>
 
@@ -61,7 +65,7 @@ export function PersonDetail({ daten: { person: p, ereignisse, gleicheIp }, jahr
         </div>
       ) : null}
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="mt-5 grid gap-3 min-[28rem]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
         {/* Aus der Datenbank, nicht aus dem Verlauf: Der zeigt höchstens die neuesten 2000 Ereignisse. */}
         <Kennzahl icon={Eye} titel="Seiten angeschaut" wert={p.seiten} kachel="bg-slate-100 text-slate-700" />
         <Kennzahl icon={Download} titel="Downloads" wert={p.alleDownloads} unter="je Dokument und Tag" kachel="bg-blue-100 text-blue-800" />

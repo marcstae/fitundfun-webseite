@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Eye, KeyRound, LogIn, Users, X } from "lucide-react";
 import { besucheGruppieren, haushalte } from "../besucher";
 import { STUNDE, TAG_LANG, passwortText, pbZeit, personTitel, zeitspanne } from "../formatierung";
-import { einstiegText, ALTE_ADRESSE, browser } from "../herkunft";
+import { einstiegText, ALTE_ADRESSE, browser, herkunftName } from "../herkunft";
 import { anbieter, einschaetzung } from "../hinweise";
 import { type BesuchTag, type Person, type Spur } from "../typen";
 import { kurzDatum } from "../zeitraum";
@@ -49,7 +49,7 @@ export function Besuchertag({ daten, heute, stunde, mitHinweis }: { daten: Besuc
         ) : null}
       </nav>
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <dl className="mt-5 grid gap-3 min-[28rem]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
         <Kennzahl icon={Users} titel="Besucher" wert={besucher.length} unter={besucherHaeuser < besucher.length ? `in ${besucherHaeuser} Haushalten` : undefined} kachel="bg-sky-100 text-sky-800" />
         <Kennzahl icon={Eye} titel="Seitenaufrufe" wert={alle.filter((e) => e.typ === "seite").length} kachel="bg-slate-100 text-slate-700" />
         <Kennzahl icon={Download} titel="Downloads" wert={new Set(alle.filter((e) => e.typ === "download").map((e) => `${e.besucher}|${e.dokument}`)).size} unter="je Person und Dokument" kachel="bg-blue-100 text-blue-800" />
@@ -107,8 +107,8 @@ export function DokumentPersonen({ personen, gekuerzt, name }: { personen: Perso
                   <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">
                     {personTitel(p)} {p.dokumente || p.freischaltungen || p.fehlversuche ? <StufePill stufe={einschaetzung(p)} klein /> : null}
                   </span>
-                  <span className="block text-xs text-muted">
-                    {[zeitspanne(p.erster, p.letzter), p.asn ? anbieter(p.asn) : "", browser(p.ua), `Lagerpasswort ${passwortText(p)}`, p.einstieg ? `Einstieg ${einstiegText(p.einstiegHost, p.einstiegPfad, p.einstieg)}` : ""].filter(Boolean).join(" · ")}
+                  <span className="block break-words text-xs text-muted">
+                    {[zeitspanne(p.erster, p.letzter), p.asn ? anbieter(p.asn) : "", browser(p.ua), `Lagerpasswort ${passwortText(p)}`, p.einstieg ? `Einstieg ${einstiegText(p.einstiegHost, p.einstiegPfad, p.einstieg)}` : "", herkunftName(p.einstiegHerkunft)].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />

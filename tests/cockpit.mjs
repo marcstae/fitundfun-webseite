@@ -11,10 +11,16 @@ const P = "http://127.0.0.1:8091";
 const lies = (datei) => readFileSync(join(S, datei), "utf8").trim();
 const sql = (q) => execFileSync("sqlite3", ["-readonly", join(S, "pb_data/data.db"), q], { encoding: "utf8" }).trim();
 const headers = { Cookie: lies("ed-cookie"), Origin: W, "X-Cockpit": "1", "Content-Type": "application/json" };
+const lesen = async (sammlung, id) => {
+  const r = await fetch(`${P}/api/collections/${sammlung}/records/${id}`, { headers: { Authorization: lies("ed-token") } });
+  assert.equal(r.status, 200);
+  return r.json();
+};
 const senden = (ziel, daten, extra = {}) => fetch(W + "/api/cockpit/" + ziel, {
   headers: { ...headers, ...extra }, method: "POST", body: JSON.stringify(daten),
 });
 
+const aendern = (ziel, daten) => fetch(W + "/api/cockpit/" + ziel, { method: "PATCH", headers, body: JSON.stringify(daten) });
 assert.equal((await senden("sortieren", {}, { Cookie: "" })).status, 401);
 assert.equal((await senden("sortieren", {}, { Origin: "https://example.invalid" })).status, 403);
 assert.equal((await senden("sortieren", {}, { Origin: "https://example.invalid", "X-Forwarded-Host": "example.invalid" })).status, 403);
@@ -40,7 +46,44 @@ if (process.env.TEST_DATEN === "synthetisch") {
   assert.ok(JSON.parse(titel).hero_poster);
   assert.equal(JSON.parse(titel).hero_titel, "Winterlager");
   assert.equal(sql("select hero_titel,akzentfarbe,statistik_aufbewahrung from einstellungen"), "Winterlager|#225599|5");
-  console.log("✔ Gemeinsame Einstellungen bei gleichzeitiger Erstanlage, veralteten Formularen und internem Host");
+  const stand = JSON.parse(titel);
+  const ziel = "einstellungen/" + stand.id;
+  const vorher = JSON.stringify(stand);
+  const gleichzeitig = await Promise.all([
+    aendern(ziel, { akzentfarbe: "#226677", vorher }),
+    aendern(ziel, { akzentfarbe_dunkel: "#ffcd44", vorher }),
+  ]);
+  assert.deepEqual(gleichzeitig.map((r) => r.status), [200, 200]);
+  assert.equal(sql("select akzentfarbe,akzentfarbe_dunkel from einstellungen"), "#226677|#ffcd44");
+  assert.equal((await aendern(ziel, { akzentfarbe: "#225599", vorher })).status, 409);
+  assert.equal((await aendern(ziel, { hero_titel: "Veraltetes Formular" })).status, 409);
+  assert.equal((await senden("einstellungen", { hero_titel: "Ohne ID" })).status, 409);
+  const link = await (await senden("links", { titel: "Testlink", url: "https://example.invalid" })).json();
+  const linkZiel = "links/" + link.id;
+  const aendereLink = (werte) => aendern(linkZiel, { ...werte, vorher: JSON.stringify(link) });
+  assert.equal((await aendereLink({ titel: "Neuer Titel" })).status, 200);
+  assert.equal((await aendereLink({ url: "https://example.invalid/neu" })).status, 200);
+  assert.equal((await aendereLink({ titel: "Alter Tab" })).status, 409);
+  assert.equal((await lesen("links", link.id)).titel, "Neuer Titel");
+  const haus = await lesen("seiten", sql("select id from seiten where slug='lagerhaus'"));
+  const seite = (daten) => aendern("seiten/" + haus.id, { daten, vorher: JSON.stringify(haus) });
+  assert.equal((await seite({ name: "Haus A" })).status, 200);
+  assert.equal((await seite({ hinweis: "Zweiter Tab" })).status, 200);
+  const { daten } = await lesen("seiten", haus.id);
+  assert.deepEqual([daten.name, daten.hinweis], ["Haus A", "Zweiter Tab"]);
+  assert.equal((await seite({ name: "Haus B" })).status, 409);
+  for (const [ziel, feld, record] of [["einstellungen/" + stand.id, "hero_poster", stand], ["seiten/" + haus.id, "bilder", haus]]) {
+    const datei = new FormData();
+    datei.set("vorher", JSON.stringify(record));
+    datei.set(feld, new Blob(["kein Bild"], { type: "image/jpeg" }), "bild.jpg");
+    const r = await fetch(W + "/api/cockpit/" + ziel, {
+      method: "PATCH", headers: { Cookie: headers.Cookie, Origin: W, "X-Cockpit": "1" }, body: datei,
+    });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).data[feld].code, /mime_type/);
+  }
+  assert.equal((await lesen("einstellungen", stand.id)).hero_poster, stand.hero_poster);
+  console.log("✔ Einstellungen und Seiten erhalten fremde Änderungen und lehnen ungültige Bilder ab");
 }
 
 const passwort = P + "/api/cockpit/lagerpasswort";
@@ -83,7 +126,6 @@ const neu = await upload.json();
 const link = W + "/api/download/dokumente/" + neu.id + "/test.pdf";
 const status = async () => (await fetch(link, { method: "HEAD", redirect: "manual" })).status;
 assert.equal(await status(), 200);
-const aendern = (ziel, daten) => fetch(W + "/api/cockpit/" + ziel, { method: "PATCH", headers, body: JSON.stringify(daten) });
 let dokument = neu;
 for (const sensibel of [true, false]) {
   const r = await aendern("dokumente/" + neu.id, { sensibel, vorher: JSON.stringify(dokument) });
@@ -115,6 +157,7 @@ assert.equal(ersetzt.status, 200);
 assert.notEqual((await ersetzt.json()).datei, umbenannt.datei);
 assert.equal(await status(), 303);
 
+assert.equal((await senden("kontakte", { name: "Ungültige Nummer", telefon: "------", gruppe: sql("select id from kontaktgruppen limit 1") })).status, 400);
 const kontakt = await (await senden("kontakte", { name: "Testkontakt", telefon: "079 000 00 00", telefon_geschuetzt: true,
   gruppe: sql("select id from kontaktgruppen limit 1"), sort: 99 })).json();
 assert.ok((await aendern("kontakte/" + kontakt.id, { telefon_geschuetzt: false, vorher: JSON.stringify(kontakt) })).ok);
@@ -150,9 +193,14 @@ const alt = aktiv();
 const entwurf = sql("select id from lager where status='entwurf' limit 1");
 const album = () => sql("select url from fotoalben where lager='" + entwurf + "'");
 const altesAlbum = album();
+for (const falsch of [{ jahr: 2028.5 }, { teilnehmer: "abc" }, { teilnehmer: -1 }, { teilnehmer: 1.5 }, { datum_von: "2033-01-04" },
+  { datum_von: "2033-02-30", datum_bis: "2033-02-31" }, { datum_von: "2033-01-10", datum_bis: "2033-01-09" }, { datum_von: "2034-01-01", datum_bis: "2034-01-09" }]) {
+  assert.equal((await senden("lager", { jahr: 2033, titel: "Test", status: "entwurf", ...falsch })).status, 400);
+}
+const vorherLager = JSON.stringify(await lesen("lager", entwurf));
 const daten = { jahr: Number(alt.split("|")[1]), titel: "Test", fotoUrl: "https://example.invalid/test",
   datum_von: "2027-01-01", datum_bis: "2027-01-08", beschreibung: "", aktivitaeten: [],
-  teilnehmer: 0, youtube_url: "", quelle_url: "", status: "veroeffentlicht", statusVorher: "entwurf", fotoUrlVorher: altesAlbum };
+  teilnehmer: 0, youtube_url: "", quelle_url: "", status: "veroeffentlicht", vorher: vorherLager, fotoUrlVorher: altesAlbum };
 assert.equal((await senden("lager/" + entwurf, daten)).status, 400);
 assert.equal(aktiv(), alt);
 assert.ok(album() === altesAlbum);
@@ -165,13 +213,23 @@ assert.ok(redirect.headers.get("location")?.includes("/lager/" + daten.jahr));
 console.log("✔ Archivierung, Album und Veröffentlichung sind atomar und erneuern den Cache");
 
 // Ein Tab mit dem bisherigen Lager, das inzwischen archiviert ist, veröffentlicht es nicht wieder.
-assert.equal((await senden("lager/" + alt.split("|")[0], { ...daten, jahr: Number(alt.split("|")[1]), fotoUrl: "", fotoUrlVorher: "", statusVorher: "veroeffentlicht" })).status, 409);
+assert.equal((await senden("lager/" + alt.split("|")[0], { ...daten, jahr: Number(alt.split("|")[1]), fotoUrl: "", fotoUrlVorher: "", vorher: JSON.stringify({ status: "veroeffentlicht" }) })).status, 409);
 assert.equal(aktiv(), entwurf + "|" + daten.jahr);
-daten.statusVorher = daten.status;
+daten.vorher = JSON.stringify(await lesen("lager", entwurf));
 assert.equal((await senden("lager/" + entwurf, { ...daten, fotoUrl: "" })).status, 409, "alter Tab löscht kein neues Album");
 assert.equal(album(), daten.fotoUrl);
 daten.fotoUrlVorher = daten.fotoUrl;
 console.log("✔ Ein veralteter Tab veröffentlicht kein archiviertes Lager");
+
+const speichern = (felder) => senden("lager/" + entwurf, { fotoUrl: daten.fotoUrl, fotoUrlVorher: daten.fotoUrl, vorher: daten.vorher, ...felder });
+for (const falsch of [{ jahr: daten.jahr + 1 }, { teilnehmer: -1 }, { teilnehmer: 0.5 }, { datum_bis: "" }]) {
+  assert.equal((await speichern(falsch)).status, 400);
+}
+assert.equal((await speichern({ titel: "Vom Desktop" })).status, 200);
+assert.equal((await speichern({ teilnehmer: 81 })).status, 200);
+assert.equal((await speichern({ titel: "Aus altem Tab" })).status, 409);
+assert.equal(sql("select titel,teilnehmer from lager where status='veroeffentlicht'"), "Vom Desktop|81");
+console.log("✔ Regeln für neue und bestehende Lager, disjunkte Änderungen und Konflikte");
 
 // Ohne Statistik ist der älteste Eintrag unbekannt, und die Warnung vor dem Löschen fehlte.
 const aufbewahrung = async () => (await (await fetch(W + "/admin/statistik", { headers })).text()).includes('id="statistik-aufbewahrung"');
@@ -187,6 +245,18 @@ for (const name of ["statistik", "einstellungen"]) {
 }
 assert.equal(await aufbewahrung(), true);
 console.log("✔ Aufbewahrung lässt sich nur mit geladener Statistik und geladenen Einstellungen ändern");
+
+tabelle("statistik_gesehen", "statistik_gesehen_weg");
+try {
+  for (const pfad of ["", "/besucher", "/hinweise"]) {
+    const html = await (await fetch(W + "/admin/statistik" + pfad, { headers })).text();
+    assert.match(html, /Stand der Hinweise ist momentan nicht verfügbar/);
+    assert.doesNotMatch(html, /Keine neuen Hinweise\./);
+  }
+} finally {
+  tabelle("statistik_gesehen_weg", "statistik_gesehen");
+}
+console.log("✔ Nicht lesbare Markierungen sind kein leerer Bearbeitungsstand");
 
 const gesperrt = await fetch(W + "/fotos", { redirect: "manual" });
 assert.equal(gesperrt.status, 200);
@@ -234,5 +304,4 @@ assert.ok(!existsSync(join(S, "pb_data/backups/.wiederhergestellt")), "keine Mar
 console.log("✔ Wiederherstellen meldet Erfolg und Fehlschlag und lässt entzogene Familienzugänge entzogen");
 
 // Vor dem nächsten Lesen startet der Webserver neu (integration.sh).
-const aktualisiert = { ...daten, beschreibung: "Aktualisierte Lagerbeschreibung" };
-assert.equal((await senden("lager/" + entwurf, aktualisiert)).status, 200);
+assert.equal((await speichern({ beschreibung: "Aktualisierte Lagerbeschreibung" })).status, 200);

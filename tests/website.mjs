@@ -218,7 +218,7 @@ try {
   await pruefe("Geschützter Link ohne Passwort (z. B. aus einer Mail) → Passwortabfrage auf der Lagerseite", async () => {
     assert.ok(internLink, "geschützter Link im HTML");
     assert.equal(await status(internLink), "umleitung");
-    await geh(internLink);
+    await geh(internLink, "http://email.bluewin.ch/appsuite/");
     assert.match(await pfad(), new RegExp(`^${aktuell}\\?weiter=`));
     assert.ok(await bis(() => js("!!document.querySelector('input[name=password]')")), "Passwortfeld öffnet sich von selbst");
   });
@@ -358,6 +358,20 @@ try {
     });
   }
 
+  await pruefe("Kurzes Desktopfenster: Fokus erreicht den letzten Navigationsknopf", async () => {
+    await b.groesse(1024, 600);
+    try {
+      assert.ok(await js(`(() => {
+        const knopf = [...document.querySelectorAll("aside button")].find((b) => b.textContent.trim() === "Abmelden");
+        knopf.focus();
+        const r = knopf.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= 600;
+      })()`));
+    } finally {
+      await desktop();
+    }
+  });
+
   await pruefe("Kontakt-Überschrift ändern → öffentlich sichtbar → zurücksetzen", async () => {
     await geh("/admin/inhaltsseiten/kontakt");
     await hydriert("#ko-titel");
@@ -455,7 +469,8 @@ try {
     assert.ok(await bis(() => js("!!document.querySelector('#k-gruppe')")));
     await js(`(() => { const s = document.querySelector('#k-gruppe'); s.value = [...s.options].find((o) => o.text === 'E2E Gruppe').value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await imDialog("#k-name", "E2E Person");
-    assert.match(await zeile("E2E Person"), /E2E Gruppe/);
+    assert.match(await zeile("E2E Person"), /E2E Gruppe · 1 von 1/);
+    assert.equal(await js(`["oben","unten"].every((r) => document.querySelector('[aria-label="E2E Person nach ' + r + ' verschieben"]').disabled)`), true, "Kein Verschieben über die Gruppe hinaus");
     assert.match(await zeile("E2E Gruppe"), /1 Kontakt/);
     await klick("E2E Person bearbeiten");
     await imDialog("#k-name", "E2E Umbenannt");
@@ -494,15 +509,33 @@ try {
     assert.ok(await bis(async () => !(await js("fetch('/', { cache: 'no-store' }).then((r) => r.text())")).includes("E2E Titel"), 10000), "zurück");
   });
 
-  await pruefe("Lager-Titel ändern und zurücksetzen", async () => {
+  await pruefe("Lager-Titel in der Vorschau prüfen und zurücksetzen", async () => {
     await geh("/admin/lager");
-    const editor = await js("document.querySelector('main a[href^=\"/admin/lager/\"]')?.getAttribute('href')");
+    const editor = await js(`(document.querySelector('main li:has(a[href$="?vorschau=1"])') ?? document.querySelector('main'))
+      .querySelector('a[href^="/admin/lager/"]')?.getAttribute('href')`);
     assert.ok(editor, "Lager im Cockpit");
+    await geh(editor);
+    await hydriert("#lager-titel");
+    const vorschau = () => js(`document.querySelector('a[target="_blank"][href^="/lager/"]').getAttribute("href")`);
+    const gespeichert = await vorschau();
+    await js(`(() => {
+      const s = document.querySelector("#lager-status");
+      s.value = s.value === "entwurf" ? "veroeffentlicht" : "entwurf";
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+    assert.equal(await vorschau(), gespeichert, "Vorschau verwendet gespeicherten Status");
     await geh(editor);
     await hydriert("#lager-titel");
     const alt = await js("document.querySelector('#lager-titel').value");
     await ersetzen("#lager-titel", `${alt} E2E`);
     await speichern();
+    await geh(gespeichert);
+    assert.ok(await bis(() => js("document.title.includes(' E2E') && document.querySelector('main').innerText.includes(' E2E')")), "Titel auf der Seite und im Browser-Tab");
+    if (gespeichert.includes("?vorschau=1")) {
+      const gast = await fetch(BASIS + gespeichert);
+      assert.equal(gast.status, 404);
+      assert.doesNotMatch(await gast.text(), / E2E/, "Gast sieht auch im Browser-Tab keinen Entwurfstitel");
+    }
     assert.ok(await bis(async () => { await geh(editor); return (await js("document.querySelector('#lager-titel')?.value")) === `${alt} E2E`; }, 15000), "gespeichert");
     await hydriert("#lager-titel");
     await ersetzen("#lager-titel", alt);
@@ -565,6 +598,7 @@ try {
       assert.ok(titel.includes(t), t);
     }
     assert.ok(titel.some((t) => t.startsWith("Dokumente")), "Dokumente des Lagers");
+    assert.ok((await text()).includes("Bluewin Mail"), "Webmail über die Passwortabfrage erkannt");
     assert.ok(Number(await js("document.querySelector('dl dd').textContent")) >= 1, "mindestens ein Besucher (dieser Test)");
     // Saison-Knöpfe hängen nicht vom gewählten Zeitraum ab; genau ein Knopf ist gewählt.
     const saisons = () => js("[...document.querySelectorAll('[role=group][aria-label=Saison] a')].map((a) => a.textContent).join(',')");

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MediaField } from "./hero-settings";
-import { Dropzone, useDateiUrl } from "@/components/edit/dropzone";
+import { BILDFORMATE, Dropzone, useDateiUrl } from "@/components/edit/dropzone";
 import { MinimalEditor } from "@/components/edit/minimal-editor";
 import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
 import { INHALT_ICONS } from "./inhalt-icons";
@@ -20,6 +20,8 @@ import {
   lagerhausInhalt,
 } from "./inhaltsseiten";
 import { publicFileUrl, isValidHttpUrl } from "@/lib/url";
+import { geaendert } from "@/lib/cockpit";
+import { sanitizeRichText } from "@/lib/sanitize";
 import { getauscht } from "@/lib/utils";
 import type { SeiteRecord } from "@/lib/pb-types";
 import { Block, Feld, seiteSpeichern } from "./inhaltsseiten-editor";
@@ -30,21 +32,23 @@ const FELD =
 const ohneLeere = (eintraege: Eintrag[]) =>
   eintraege.map((e) => ({ ...e, titel: e.titel.trim(), text: e.text.trim() })).filter((e) => e.titel || e.text);
 
-export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
-  const [id, setId] = React.useState(seite?.id);
-  const [bildName, setBildName] = React.useState(seite?.bilder?.[0] || "");
+function formularAus(seite: SeiteRecord | null) {
+  return {
+    titel: seite?.titel || LAGERHAUS_TITEL,
+    einleitung: sanitizeRichText(seite?.inhalt ?? LAGERHAUS_EINLEITUNG),
+    haus: lagerhausInhalt(seite?.daten),
+  };
+}
+
+export function LagerhausEditor({ seite: initial }: { seite: SeiteRecord | null }) {
+  const [seite, setSeite] = React.useState(initial);
+  const bildName = seite?.bilder?.[0] || "";
+  const geladen = React.useMemo(() => formularAus(seite), [seite]);
   const [bild, setBild] = React.useState<File | null>(null);
   const [bildEntfernen, setBildEntfernen] = React.useState(false);
-  const { wert, setWert, dirty, nachSpeichern } = useFormular(
-    {
-      titel: seite?.titel || LAGERHAUS_TITEL,
-      einleitung: seite?.inhalt || LAGERHAUS_EINLEITUNG,
-      haus: lagerhausInhalt(seite?.daten),
-    },
-    !!bild || bildEntfernen
-  );
+  const { wert, setWert, dirty, nachSpeichern } = useFormular(geladen, !!bild || bildEntfernen);
   const neuesBildUrl = useDateiUrl(bild);
-  const bildUrl = neuesBildUrl || (!bildEntfernen && bildName && id ? publicFileUrl("seiten", id, bildName) : "");
+  const bildUrl = neuesBildUrl || (!bildEntfernen && bildName && seite ? publicFileUrl("seiten", seite.id, bildName) : "");
   const { saving, run } = useSaveAction();
   const haus = wert.haus;
   const setHaus = <K extends keyof LagerhausInhalt>(key: K, value: LagerhausInhalt[K]) =>
@@ -62,7 +66,7 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
     const abgeschickt = wert;
     const neu = {
       titel: wert.titel.trim() || LAGERHAUS_TITEL,
-      einleitung: wert.einleitung,
+      einleitung: sanitizeRichText(wert.einleitung),
       haus: {
         ...haus,
         name: haus.name.trim(),
@@ -75,46 +79,47 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
       },
     };
     await run(async () => {
-      const saved = await seiteSpeichern(id, "lagerhaus", {
-        titel: neu.titel,
-        inhalt: neu.einleitung,
-        daten: neu.haus,
+      const saved = await seiteSpeichern(seite, "lagerhaus", {
+        titel: !seite || neu.titel !== geladen.titel ? neu.titel : undefined,
+        inhalt: !seite || neu.einleitung !== geladen.einleitung ? neu.einleitung : undefined,
+        daten: geaendert(seite ? geladen.haus : null, neu.haus),
         ...(bild ? { bilder: [bild] } : bildEntfernen ? { bilder: [] } : {}),
       });
-      setId(saved.id);
-      setBildName(saved.bilder?.[0] || "");
+      setSeite(saved);
       setBild(null);
       setBildEntfernen(false);
-      nachSpeichern(abgeschickt, neu);
+      nachSpeichern(abgeschickt, formularAus(saved));
     });
   };
 
   return (
     <div className="space-y-5">
       <Block titel="Winterplakat" text="Name und Adresse stehen auf dem Plakat. Das Hausbild erscheint, wenn alle Hinweise zugeklappt sind. Ohne Foto sieht man die Anreise.">
-        <MediaField
-          label="Eigenes Hausbild"
-          current={bildEntfernen ? "" : bild?.name || bildName}
-          removeLabel="Eigenes Bild entfernen"
-          onRemove={() => {
-            setBild(null);
-            setBildEntfernen(true);
-          }}
-        >
-          <Dropzone
-            accept="image/*"
-            formats="ein Bild (JPG, PNG oder WebP)"
-            maxSizeMB={5}
-            currentName={bildEntfernen ? null : bild?.name || bildName}
-            preview={bildUrl}
-            label="Bild wählen"
-            hint="JPG, PNG oder WebP bis 5 MB hierher ziehen oder"
-            onFile={(file) => {
-              setBild(file);
-              setBildEntfernen(false);
+        <fieldset disabled={saving} className="min-w-0">
+          <MediaField
+            label="Eigenes Hausbild"
+            current={bildEntfernen ? "" : bild?.name || bildName}
+            removeLabel="Eigenes Bild entfernen"
+            onRemove={() => {
+              setBild(null);
+              setBildEntfernen(true);
             }}
-          />
-        </MediaField>
+          >
+            <Dropzone
+              accept={BILDFORMATE}
+              formats="ein Bild (JPG, PNG oder WebP)"
+              maxSizeMB={5}
+              currentName={bildEntfernen ? null : bild?.name || bildName}
+              preview={bildUrl}
+              label="Bild wählen"
+              hint="JPG, PNG oder WebP bis 5 MB hierher ziehen oder"
+              onFile={(file) => {
+                setBild(file);
+                setBildEntfernen(false);
+              }}
+            />
+          </MediaField>
+        </fieldset>
         <Feld id="lh-name" label="Name des Hauses" value={haus.name} onChange={(v) => setHaus("name", v)} />
         <Feld
           id="lh-adresse"
@@ -142,7 +147,7 @@ export function LagerhausEditor({ seite }: { seite: SeiteRecord | null }) {
       </Block>
 
       <Block titel="Abschnitt mit Infos" text="Einträge mit Titel und Text lassen sich aufklappen. Die Symbole Anreise, Essen, Bett und Spiele zeigen eigene Illustrationen. Die übrigen zeigen das Hausbild.">
-        <Feld id="lh-infos-titel" label="Überschrift" value={haus.infosTitel} onChange={(v) => setHaus("infosTitel", v)} />
+        <Feld id="lh-infos-titel" label="Überschrift" hinweis="Leer lassen, um die Überschrift auszublenden." value={haus.infosTitel} onChange={(v) => setHaus("infosTitel", v)} />
         <EintragListe name="Info" eintraege={haus.infos} onChange={(v) => setHaus("infos", v)} />
       </Block>
 

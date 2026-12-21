@@ -7,39 +7,30 @@ import { pbRequest } from "@/lib/pb";
 
 const SCHLUESSEL = /^[a-z0-9-]{3,60}$/;
 
-async function konto() {
-  const pb = pbRequest((await cookies()).toString());
-  const k = await sitzungskonto(pb);
-  return istEditor(k) ? { pb, id: k!.id } : null;
-}
-
-/** Hinweis als gesehen markieren, bis zum Stand von jetzt (Person: Zahlen hinter den Gründen, siehe hinweisStand). */
-export async function alsGesehen(formData: FormData): Promise<void> {
+/** Erst nach einem erfolgreichen Abruf entscheiden, ob die Markierung neu ist. */
+export async function hinweisMarkieren(_vorher: string, formData: FormData): Promise<string> {
   const schluessel = String(formData.get("schluessel") ?? "");
-  const stand = String(formData.get("stand") ?? "").slice(0, 40);
-  const k = SCHLUESSEL.test(schluessel) ? await konto() : null;
-  if (!k) return;
-  const daten = { schluessel, stand, von: k.id };
+  const aktion = formData.get("aktion");
+  if (!SCHLUESSEL.test(schluessel) || (aktion !== "gesehen" && aktion !== "oeffnen")) return "Ungültiger Hinweis.";
   try {
-    const vorhanden = await k.pb.collection("statistik_gesehen").getFirstListItem(k.pb.filter("schluessel = {:s}", { s: schluessel })).catch(() => null);
-    if (vorhanden) await k.pb.collection("statistik_gesehen").update(vorhanden.id, daten);
-    else await k.pb.collection("statistik_gesehen").create(daten);
+    const pb = pbRequest((await cookies()).toString());
+    const konto = await sitzungskonto(pb);
+    if (!konto || !istEditor(konto)) return "Bitte erneut im Cockpit anmelden.";
+    const liste = pb.collection("statistik_gesehen");
+    const { items: [bisher] } = await liste.getList(1, 1, {
+      filter: pb.filter("schluessel = {:s}", { s: schluessel }), fields: "id",
+    });
+    if (aktion === "oeffnen") {
+      if (bisher) await liste.delete(bisher.id);
+    } else {
+      const daten = { schluessel, stand: String(formData.get("stand") ?? "").slice(0, 40), von: konto.id };
+      if (bisher) await liste.update(bisher.id, daten);
+      else await liste.create(daten);
+    }
   } catch (e) {
-    console.error("fitundfun: Hinweis nicht als gesehen gespeichert", e);
+    console.error("fitundfun: Hinweis nicht gespeichert", e);
+    return "Markierung nicht gespeichert. Bitte nochmals versuchen.";
   }
   revalidatePath("/admin/statistik", "layout");
-}
-
-/** Hinweis wieder als neu zeigen. */
-export async function wiederOeffnen(formData: FormData): Promise<void> {
-  const schluessel = String(formData.get("schluessel") ?? "");
-  const k = SCHLUESSEL.test(schluessel) ? await konto() : null;
-  if (!k) return;
-  try {
-    const vorhanden = await k.pb.collection("statistik_gesehen").getFirstListItem(k.pb.filter("schluessel = {:s}", { s: schluessel }));
-    await k.pb.collection("statistik_gesehen").delete(vorhanden.id);
-  } catch (e) {
-    console.error("fitundfun: Hinweis nicht wieder geöffnet", e);
-  }
-  revalidatePath("/admin/statistik", "layout");
+  return "";
 }

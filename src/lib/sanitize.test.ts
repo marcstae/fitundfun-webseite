@@ -9,6 +9,11 @@ test("Editor-Markup (div/b/i) bleibt als Absatz, Fett und Kursiv erhalten", () =
   );
 });
 
+test("Absätze ohne sichtbaren Text zählen als leer", () => {
+  assert.equal(sanitizeRichText("<p><br></p>"), "");
+  assert.equal(richTextToPlainText("<div>&nbsp; </div>"), "");
+});
+
 test("Rich-Text wird zu lesbarem, sicherem Klartext", () => {
   assert.equal(
     richTextToPlainText("<p>fit&fun</p><script>alert(1)</script><p>Brigels &lt;3</p>"),

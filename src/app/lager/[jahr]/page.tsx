@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getLagerByJahr } from "@/features/lager/oeffentlich";
@@ -6,52 +7,39 @@ import { LagerDetail } from "@/features/lager/lager-detail";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({
-  params,
-}: {
+type Props = {
   params: Promise<{ jahr: string }>;
-}) {
-  const { jahr: jahrParam } = await params;
-  const jahr = Number(jahrParam);
-  const lager = await getLagerByJahr(jahr).catch(() => null);
-  const titel = lager?.titel || `Lager ${jahr}`;
-  const beschreibung =
-    richTextToPlainText(lager?.beschreibung || "").slice(0, 160) ||
-    `Informationen und Dokumente zum fit&fun Lager ${jahr} in Brigels.`;
+  searchParams: Promise<{ fotos?: string; vorschau?: string; weiter?: string }>;
+};
+
+// Browser-Tab und Seite teilen sich nur innerhalb dieser Anfrage dieselbe Sicht auf den Entwurf.
+const ladeLager = cache(async (jahr: number, vorschau: boolean) => {
+  if (!jahr) notFound();
+  const lager = await getLagerByJahr(jahr, vorschau ? (await cookies()).toString() : "");
+  if (!lager || (lager.status === "entwurf" && !vorschau)) notFound();
+  return lager;
+});
+
+export async function generateMetadata({ params, searchParams }: Props) {
+  const lager = await ladeLager(Number((await params).jahr), (await searchParams).vorschau === "1");
+  const title = lager.titel || `Lager ${lager.jahr}`;
+  if (lager.status === "entwurf") return { title, robots: { index: false } };
   return {
-    title: titel,
-    description: beschreibung,
+    title,
+    description: richTextToPlainText(lager.beschreibung || "").slice(0, 160) ||
+      `Informationen und Dokumente zum fit&fun Lager ${lager.jahr} in Brigels.`,
   };
 }
 
-export default async function LagerPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ jahr: string }>;
-  searchParams?: Promise<{
-    fotos?: string;
-    vorschau?: string;
-    weiter?: string;
-  }>;
-}) {
-  const { jahr: jahrParam } = await params;
-  const jahr = Number(jahrParam);
-  if (!jahr) notFound();
-
+export default async function LagerPage({ params, searchParams }: Props) {
   const search = await searchParams;
-  const lager = await getLagerByJahr(
-    jahr,
-    search?.vorschau === "1" ? (await cookies()).toString() : ""
-  );
-  if (!lager) notFound();
-  if (lager.status === "entwurf" && search?.vorschau !== "1") notFound();
+  const lager = await ladeLager(Number((await params).jahr), search.vorschau === "1");
 
   return (
     <LagerDetail
       lager={lager}
-      weiter={search?.weiter}
-      fotos={search?.fotos}
+      weiter={search.weiter}
+      fotos={search.fotos}
     />
   );
 }

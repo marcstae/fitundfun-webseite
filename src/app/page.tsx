@@ -28,11 +28,11 @@ export default async function HomePage() {
 
   return (
       <section
-        className="camp-hero relative h-dvh min-h-[36rem] overflow-hidden"
+        className="camp-hero relative"
         aria-labelledby="hero-headline"
       >
         {/* Randlos bis an den Bildschirmrand, auf dem Handy auch hinter die Statusleiste. */}
-        <div className="relative isolate h-full overflow-hidden bg-navy-900">
+        <div className="relative isolate overflow-hidden bg-navy-900">
           <HeroVideo
             videoUrl={heroVideoUrl}
             posterUrl={heroPosterUrl}
@@ -41,7 +41,7 @@ export default async function HomePage() {
           <div aria-hidden className="camp-hero-wash pointer-events-none absolute inset-0 z-[1]" />
           <div aria-hidden className="camp-hero-grain pointer-events-none absolute inset-0 z-[4]" />
 
-          <div className="relative z-10 mx-auto flex h-full w-full max-w-[97.5rem] flex-col px-6 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] pt-[calc(6rem+env(safe-area-inset-top))] sm:px-[3.25rem] sm:pb-[3.25rem] sm:pt-[8.75rem] lg:px-[3.75rem] lg:pb-[3.75rem] xl:pt-12">
+          <div className="relative z-10 mx-auto flex min-h-[max(36rem,100dvh)] w-full max-w-[97.5rem] flex-col px-6 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] pt-[calc(6rem+env(safe-area-inset-top))] sm:px-[3.25rem] sm:pb-[3.25rem] sm:pt-[8.75rem] lg:px-[3.75rem] lg:pb-[3.75rem]">
 
             <div className="mt-auto w-full max-xl:contents xl:grid xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:items-end xl:gap-x-8">
               {/* Datum: auf dem Handy ausgeblendet (wenig Platz); ab md mittig über den Knöpfen, ab xl links über dem Titel. */}
@@ -54,16 +54,16 @@ export default async function HomePage() {
                 </span>
               </div>
 
-              <div className="order-1 xl:col-start-1 xl:mb-5 xl:row-start-2">
+              <div className="@container order-1 xl:col-start-1 xl:mb-5 xl:row-start-2">
                 <h1
                   id="hero-headline"
-                  className="camp-hero-title max-w-[11ch] font-display text-[clamp(3.4rem,10vw,8.75rem)] leading-[0.8] tracking-[-0.02em] text-[#fffaf0]"
+                  className="camp-hero-title max-w-[11ch] wrap-anywhere hyphens-auto font-display text-[clamp(3.4rem,10vw,8.75rem)] leading-[0.8] tracking-[-0.02em] text-[#fffaf0]"
                 >
                   {renderHeroTitel(heroTitel)}
                 </h1>
               </div>
 
-              <div className="camp-hero-bottom order-3 flex justify-center max-md:mt-auto xl:col-start-2 xl:min-w-0 xl:row-start-2 xl:justify-end">
+              <div className="camp-hero-bottom order-3 flex justify-center max-md:mt-auto max-md:pt-6 xl:col-start-2 xl:min-w-0 xl:row-start-2 xl:justify-end">
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                   <Button
                     asChild
@@ -111,7 +111,7 @@ function renderHeroTitel(titel: string) {
     );
   }
 
-  return <span className="block">{renderHeroLine(titel)}</span>;
+  return <span className="block text-[min(1em,16cqw)] leading-none">{renderHeroLine(titel)}</span>;
 }
 
 function renderHeroLine(line: string) {

@@ -129,16 +129,18 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
     return;
   }
   const eigenerHost = (headers.get("x-forwarded-host") || headers.get("host") || "").toLowerCase();
-  const alt = (ereignis.typ === "seite" || ereignis.typ === "download") && ereignis.alt;
+  const einstieg = ereignis.typ === "seite" || ereignis.typ === "download";
+  // Die Dokumentlinks der Lagerseite öffnen mit rel="noreferrer". Das ist kein neuer Direkteinstieg.
+  const intern = ereignis.typ === "download" && headers.get("sec-fetch-site") === "same-origin";
   const pfad = ereignis.pfad ?? "";
   const daten = {
     tag,
     typ: ereignis.typ,
     pfad: /^\/[^?#\s]*$/.test(pfad) ? pfad.slice(0, 300) : "",
-    host: alt ? ALTE_ADRESSE : /^[a-z0-9.:-]{1,100}$/.test(eigenerHost) ? eigenerHost : "",
+    host: einstieg && ereignis.alt ? ALTE_ADRESSE : /^[a-z0-9.:-]{1,100}$/.test(eigenerHost) ? eigenerHost : "",
     sammlung: ereignis.typ === "download" ? ereignis.sammlung : "",
     dokument: ereignis.typ === "download" ? ereignis.dokument : "",
-    herkunft: ereignis.typ === "seite" || ereignis.typ === "download" ? herkunft(referrer, eigenerHost) : "",
+    herkunft: einstieg && !intern ? herkunft(referrer, eigenerHost, ua) : "",
     geraet: geraet(ua),
     system: system(ua),
     ...standort(headers),

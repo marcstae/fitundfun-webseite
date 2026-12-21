@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
-import { speichern as eintragSpeichern } from "@/lib/cockpit";
+import { geaendert, speichern as eintragSpeichern } from "@/lib/cockpit";
 import { AKZENT_DUNKEL_STANDARD, AKZENT_STANDARD, akzentfarbe, DUNKLER_GRUND, kontrast } from "@/lib/farben";
 import type { EinstellungenRecord } from "@/lib/pb-types";
 
@@ -34,11 +35,16 @@ const WAHLEN = [
 ] as const;
 type Feld = (typeof WAHLEN)[number]["feld"];
 
+function farbenAus(record: EinstellungenRecord | null): Record<Feld, string> {
+  return {
+    akzentfarbe: akzentfarbe(record?.akzentfarbe) || AKZENT_STANDARD,
+    akzentfarbe_dunkel: akzentfarbe(record?.akzentfarbe_dunkel, DUNKLER_GRUND) || AKZENT_DUNKEL_STANDARD,
+  };
+}
+
 export function AkzentfarbeSettings({ initial }: { initial: EinstellungenRecord | null }) {
-  const { wert: farben, setWert: setFarben, dirty, alsGespeichert } = useFormular<Record<Feld, string>>({
-    akzentfarbe: akzentfarbe(initial?.akzentfarbe) || AKZENT_STANDARD,
-    akzentfarbe_dunkel: akzentfarbe(initial?.akzentfarbe_dunkel, DUNKLER_GRUND) || AKZENT_DUNKEL_STANDARD,
-  });
+  const [record, setRecord] = useState(initial);
+  const { wert: farben, setWert: setFarben, dirty, nachSpeichern } = useFormular(farbenAus(initial));
   const { saving, run } = useSaveAction();
   const alleLesbar = WAHLEN.every((w) => akzentfarbe(farben[w.feld], w.gegen));
 
@@ -49,11 +55,13 @@ export function AkzentfarbeSettings({ initial }: { initial: EinstellungenRecord 
     }
     await run(async () => {
       // Standardfarben als leeres Feld speichern, damit künftige Anpassungen der Vorgabe greifen.
+      const delta = geaendert(farbenAus(record), farben);
       const data = Object.fromEntries(
-        WAHLEN.map((w) => [w.feld, farben[w.feld].toLowerCase() === w.standard ? "" : farben[w.feld].toLowerCase()])
+        WAHLEN.filter((w) => w.feld in delta).map((w) => [w.feld, farben[w.feld].toLowerCase() === w.standard ? "" : farben[w.feld].toLowerCase()])
       );
-      await eintragSpeichern("einstellungen", initial?.id, data);
-      alsGespeichert(farben);
+      const saved = await eintragSpeichern<EinstellungenRecord>("einstellungen", record?.id, { ...data, vorher: JSON.stringify(record ?? {}) });
+      setRecord(saved);
+      nachSpeichern(farben, farbenAus(saved));
     });
   };
 

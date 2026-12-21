@@ -1,15 +1,15 @@
 import { IconKachel, StufePill, GeraetIcon, Einordnung, Beleg, JahreStreifen } from "./hinweise";
 import { EreignisListe } from "./ereignisse";
-import { WochenSaeulen, SegmentBalken, MeterListe, PasswortTage } from "./hinweis-diagramme";
+import { WochenSaeulen, MeterListe, PasswortTage } from "./hinweis-diagramme";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { hinweisTitel } from "./kopf";
 import { passwortText, pbZeit, personTitel, seitenName, zeitspanne } from "../formatierung";
-import { einstiegText, ALTE_ADRESSE, browser } from "../herkunft";
+import { einstiegText, ALTE_ADRESSE, browser, herkunftGruppen, herkunftName } from "../herkunft";
 import { anbieter, dafuer, einschaetzung, ratenText, wochenText, type Hinweis } from "../hinweise";
-import { type KurzAuswertung, type BesucherDetail, type Gesehen, type Person, type Woche } from "../typen";
+import { type WochenBeleg, type BesucherDetail, type Gesehen, type Person, type Woche } from "../typen";
 import { kurzDatum, tagPlus, zuerichTag } from "../zeitraum";
-import { alsGesehen, wiederOeffnen } from "../actions";
+import { HinweisMarkierung } from "./hinweis-markierung";
 
 const GESEHEN = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zurich" });
 
@@ -36,7 +36,7 @@ export function Eintrag({
   offen?: boolean;
   gesehen?: Gesehen;
   detail?: BesucherDetail | null;
-  woche?: KurzAuswertung | null;
+  woche?: WochenBeleg | null;
   jahreAlle: number[];
   alleWochen: Woche[];
   tage: Parameters<typeof PasswortTage>[0]["tage"];
@@ -67,22 +67,7 @@ export function Eintrag({
         <div className="sm:hidden">{stufe}</div>
         {h.art === "person" ? <PersonInhalt h={h} detail={detail ?? null} jahreAlle={jahreAlle} /> : h.art === "woche" ? <WochenInhalt h={h} woche={woche ?? null} alleWochen={alleWochen} /> : <RatenInhalt h={h} tage={tage} personen={personen} />}
         <div className="flex flex-wrap items-center gap-2">
-          {gesehen ? (
-            <form action={wiederOeffnen}>
-              <input type="hidden" name="schluessel" value={h.schluessel} />
-              <button type="submit" className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-bold text-ink ring-1 ring-ink/10 hover:bg-ink/5">
-                <RotateCcw className="size-4" aria-hidden /> Wieder als neu
-              </button>
-            </form>
-          ) : (
-            <form action={alsGesehen}>
-              <input type="hidden" name="schluessel" value={h.schluessel} />
-              <input type="hidden" name="stand" value={h.stand} />
-              <button type="submit" className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-bold text-white hover:bg-ink/90">
-                <Check className="size-4" aria-hidden /> Gesehen
-              </button>
-            </form>
-          )}
+          <HinweisMarkierung schluessel={h.schluessel} stand={h.stand} gesehen={!!gesehen} />
           {h.art === "person" ? <Knopf href={`/admin/statistik/besucher/${h.person.besucher}`}>Alle Einzelheiten</Knopf> : null}
           <Knopf href={`/admin/statistik/besucher?tag=${h.art === "person" ? zuerichTag(pbZeit(h.person.letzter)) : h.art === "woche" ? h.woche.montag : h.tag.tag}${h.art === "person" ? `#b-${h.person.besucher}` : ""}`}>Am Tag ansehen</Knopf>
         </div>
@@ -107,6 +92,7 @@ function PersonInhalt({ h, detail, jahreAlle }: { h: Extract<Hinweis, { art: "pe
             {p.einstieg ? (
               <p className="mt-1.5 text-xs text-muted">
                 Einstieg <span className="break-all font-mono text-ink">{einstiegText(p.einstiegHost, p.einstiegPfad, p.einstieg)}</span>
+                {p.einstiegHerkunft && <span className="ml-1.5 break-all">{herkunftName(p.einstiegHerkunft)}</span>}
                 {p.einstiegHost === ALTE_ADRESSE ? <span className="ml-1.5 rounded-md bg-orange-50 px-1.5 py-0.5 font-bold text-orange-800 ring-1 ring-orange-200">alte Adresse</span> : null}
               </p>
             ) : null}
@@ -128,10 +114,10 @@ function PersonInhalt({ h, detail, jahreAlle }: { h: Extract<Hinweis, { art: "pe
   );
 }
 
-function WochenInhalt({ h, woche, alleWochen }: { h: Extract<Hinweis, { art: "woche" }>; woche: KurzAuswertung | null; alleWochen: Woche[] }) {
+function WochenInhalt({ h, woche, alleWochen }: { h: Extract<Hinweis, { art: "woche" }>; woche: WochenBeleg | null; alleWochen: Woche[] }) {
   const text = wochenText(h.woche, h.ueblich);
-  const herkunft = woche?.herkunft ?? [];
-  const summe = herkunft.reduce((s, x) => s + x.anzahl, 0);
+  const herkunft = herkunftGruppen(woche?.herkunft ?? []);
+  const summe = woche?.summen.besucher ?? 0;
   const anteil = summe ? Math.round(((herkunft.find((x) => x.name === "E-Mail")?.anzahl ?? 0) / summe) * 100) : 0;
   const top = woche?.seiten[0];
   return (
@@ -139,7 +125,7 @@ function WochenInhalt({ h, woche, alleWochen }: { h: Extract<Hinweis, { art: "wo
       <Einordnung
         gruende={[{ art: "woche", titel: text.titel, text: text.text }]}
         dafuer={[
-          anteil >= 40 ? `${anteil} % kamen über einen Link in einer E-Mail, wie nach einer Mail an die Familien` : "",
+          anteil >= 40 ? `${anteil} % der Besucher kamen über E-Mail` : "",
           top && /^\/lager\/\d{4}$/.test(top.name) ? `Am meisten angeschaut: «${seitenName(top.name)}»` : "",
         ].filter(Boolean)}
         dafuerTitel="Was für einen gewöhnlichen Anlass spricht"
@@ -152,7 +138,7 @@ function WochenInhalt({ h, woche, alleWochen }: { h: Extract<Hinweis, { art: "wo
         <div className="space-y-5">
           {herkunft.length ? (
             <Beleg titel="Woher die Besucher kamen">
-              <SegmentBalken teile={herkunft} />
+              <MeterListe zeilen={herkunft} />
             </Beleg>
           ) : null}
           {woche?.seiten.length ? (

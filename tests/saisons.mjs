@@ -1,4 +1,4 @@
-// Mehrere Saisons: Knöpfe, Zeitraum, Zahlen, Herkunft mit Favicons, Regionen, Aufbewahrung mit Rückfrage,
+// Mehrere Saisons: Knöpfe, Zeitraum, Zahlen, Herkunft je Dienst, Regionen, Aufbewahrung mit Rückfrage,
 // nächtliches Löschen ganzer Saisons. Gegen next start (:3100) und Test-PocketBase (:8091) mit Datenkopie.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, writeSync } from "node:fs";
@@ -63,13 +63,13 @@ const b = await browser(B, { dialog: () => antwort });
 const { send, js, geh, dialoge } = b;
 try {
   const shot = async (name, breite) => { await b.shot(join(S, name), breite); await b.groesse(1280, 900); };
-  const ausschnitt = async (name, titel) => {
-    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 2, mobile: false });
+  const ausschnitt = async (name, titel, breite = 1280) => {
+    await b.groesse(breite, 900, 2);
     await js(`[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === ${JSON.stringify(titel)}).scrollIntoView({ block: 'center' })`);
     await sleep(1200);
     const r = await js(`(() => { const b = [...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === ${JSON.stringify(titel)}).getBoundingClientRect(); return { x: b.x + scrollX - 8, y: b.y + scrollY - 8, width: b.width + 16, height: b.height + 16 }; })()`);
     writeFileSync(join(S, name), Buffer.from((await send("Page.captureScreenshot", { format: "png", clip: { ...r, scale: 1 } })).result.data, "base64"));
-    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await b.groesse(1280, 900);
   };
   await geh("/login");
   await bis(() => js("!!Object.keys(document.querySelector('input[type=email]') || {}).find((k) => k.startsWith('__react'))"));
@@ -113,28 +113,33 @@ try {
     await js(`${grafik}.querySelector('summary').click()`);
     assert.ok(await bis(() => js(`${grafik}.querySelectorAll('tbody tr').length >= 1000`)), "Tage ab Januar 2024");
   });
-  await pruefe("Herkunft: Webmail als eine Zeile «E-Mail» mit den Favicons der Dienste, Person über zwei Dienste zählt einmal", async () => {
-    // Eine Person kommt an einem Tag über Gmail, an einem anderen über Bluewin: eine Person unter «E-Mail».
+  await pruefe("Herkunft: Dienste aufklappbar, Besucher je Kategorie einmal, ohne externe Bilder", async () => {
+    // Dieselbe Person über mehrere Maildienste. Auch die früher gespeicherte Domain zählt für Sunrise nur einmal.
     sql(`insert into statistik (id, tag, typ, pfad, sammlung, dokument, herkunft, geraet, system, land, region, besucher, created) values
       ('${id()}','2025-11-05','seite','/','','','Gmail','handy','iOS','CH','CH-GR','mailtest00000001','2025-11-05 12:00:00.000Z'),
-      ('${id()}','2026-01-12','seite','/','','','Bluewin','handy','iOS','CH','CH-GR','mailtest00000001','2026-01-12 12:00:00.000Z')`);
+      ('${id()}','2025-11-06','seite','/','','','appsuite.sunrise.ch','handy','iOS','CH','CH-GR','mailtest00000001','2025-11-06 12:00:00.000Z'),
+      ('${id()}','2025-11-07','seite','/','','','Sunrise Mail','handy','iOS','CH','CH-GR','mailtest00000001','2025-11-07 12:00:00.000Z'),
+      ('${id()}','2026-01-12','seite','/','','','Bluewin Mail','handy','iOS','CH','CH-GR','mailtest00000001','2026-01-12 12:00:00.000Z')`);
     await geh("/admin/statistik?zeitraum=saison-2025");
-    const zeilen = await js(`[...[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Herkunft').querySelectorAll('li')].map((li) => ({
-      name: li.querySelector('p > span:last-child').textContent, anzahl: Number(li.querySelector('.tabular-nums').textContent),
-      bilder: [...li.querySelectorAll('img')].map((i) => i.getAttribute('src').split('/').pop()), svg: !!li.querySelector('p svg'), titel: li.querySelector('[title]')?.title ?? '' }))`);
-    const z = Object.fromEntries(zeilen.map((x) => [x.name, x]));
-    log("    " + zeilen.map((x) => `${x.name} ${x.anzahl} [${x.bilder.join(" ")}]`).join(" | "));
-    // Je Tag 10 Besucher, davon 3 über Webmail (Gmail, Outlook, E-Mail ohne Dienst), plus die Person oben.
-    assert.equal(z["E-Mail"]?.anzahl, 4 * 3 + 1, "E-Mail");
-    assert.deepEqual(z["E-Mail"].bilder, ["bluewin.ch.ico", "gmail.svg", "outlook.com.ico"]);
-    assert.equal(z["E-Mail"].titel, "Bluewin, Gmail, Outlook");
-    assert.ok(!z.Gmail && !z.Outlook && !z.Bluewin, "keine eigenen Zeilen für Webmail");
-    assert.equal(zeilen[0].name, "E-Mail", "meiste Besucher zuerst");
-    assert.ok(z.Direkt?.svg && z.Direkt.anzahl === 12, "Direkt mit eigenem Symbol");
-    assert.ok(z["Microsoft Teams"] && z["github.com"]?.bilder[0] === "github.com.ico", "Teams und Domains bleiben eigene Zeilen");
-    await sleep(1500);
-    const geladen = await js(`[...document.querySelectorAll('li img')].filter((i) => i.complete && i.naturalWidth > 0).length`);
-    log(`    Favicons geladen: ${geladen}`);
+    const kasten = "[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Herkunft')";
+    const details = (name) => `[...${kasten}.querySelectorAll('details')].find((d) => d.querySelector('summary').textContent.includes('${name}'))`;
+    const mail = details("E-Mail");
+    assert.ok(await js(`${mail}.open`), "E-Mail direkt sichtbar");
+    assert.equal(await js(`${mail}.querySelector('summary .tabular-nums').textContent`), "13");
+    const zahlen = await js(`Object.fromEntries([...${mail}.querySelectorAll('li')].map(d => [d.firstElementChild.textContent, Number(d.querySelector('.tabular-nums').textContent)]))`);
+    assert.deepEqual(zahlen, { Gmail: 5, Outlook: 4, "Anbieter unbekannt": 4, "Bluewin Mail": 1, "Sunrise Mail": 1 });
+    assert.equal(sql("select count(*) from statistik where herkunft='appsuite.sunrise.ch'"), "1", "Ursprüngliche Domain bleibt gespeichert");
+    assert.equal(await js(`${kasten}.querySelectorAll("img").length`), 0);
+    assert.match(await js(`${kasten}.innerText`), /Direkt \/ unbekannt\s*12/);
+    for (const [name, quelle] of [["Messenger", "Microsoft Teams"], ["Websites", "github.com"]]) {
+      const d = details(name);
+      assert.ok(!await js(`${d}.open`), name);
+      await js(`${d}.querySelector('summary').click()`);
+      assert.ok((await js(`${d}.innerText`)).includes(quelle), quelle);
+    }
+    await b.groesse(320, 640);
+    assert.ok(await js(`${kasten}.scrollWidth <= ${kasten}.clientWidth`), "320 px ohne Überlauf");
+    await b.groesse(1280, 900);
   });
   await pruefe("Regionen: Kantone ausgeschrieben, Karte nur mit Daten", async () => {
     assert.equal(await js("document.querySelector('details:has(section)').open"), false);
@@ -145,6 +150,7 @@ try {
     assert.match(r, /Deutschland \(BY\)/);
   });
   await ausschnitt("vorschau-herkunft.png", "Herkunft");
+  await ausschnitt("vorschau-herkunft-handy.png", "Herkunft", 375);
   await geh("/admin/statistik?zeitraum=saison-2024");
   await js("document.querySelector('details:has(section) summary').click()");
   await ausschnitt("vorschau-regionen.png", "Regionen");

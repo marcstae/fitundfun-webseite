@@ -9,7 +9,7 @@ onRecordUpdateRequest((e) => {
 
 onRecordUpdateRequest((e) => {
   require(`${__hooks}/cockpit.js`).standPruefen(e);
-}, "dokumente", "kontakte");
+}, "dokumente", "kontakte", "links", "kontaktgruppen", "seiten", "einstellungen");
 
 routerAdd("GET", "/api/cockpit/lagerpasswort", (e) => {
   require(`${__hooks}/backup.js`).nurCockpit(e.auth);
@@ -38,18 +38,42 @@ onRecordCreateRequest((e) => {
     if (rows.length > 1) throw new BadRequestError("Mehrere Einstellungen vorhanden");
     record = rows[0] || e.record;
     if (rows.length) {
-      for (const key of ["hero_titel", "hero_willkommen", "akzentfarbe", "akzentfarbe_dunkel", "statistik_aufbewahrung"]) {
-        if (key in body) record.set(key, e.record.get(key));
-      }
-      for (const key of ["hero_video", "hero_poster"]) {
-        const [file] = e.record.getUnsavedFiles(key);
-        if (file) record.set(key, file);
+      const { EINZELN, GEAENDERT } = require(`${__hooks}/cockpit.js`);
+      for (const key of EINZELN.einstellungen) {
+        const file = e.record.getUnsavedFiles(key)?.[0];
+        if (!file && !(key in body)) continue;
+        if (record.getString(key)) throw new ApiError(409, GEAENDERT);
+        record.set(key, file || e.record.get(key));
       }
     }
     tx.save(record);
   });
   return e.json(200, record);
 }, "einstellungen");
+
+function lagerAnfrage(e) {
+  // requestInfo() enthält hier bereits die von PocketBase in Zahlen und Datumswerte umgewandelten Felder.
+  const daten = new DynamicModel({ jahr: 0, teilnehmer: 0, datum_von: "", datum_bis: "" });
+  try {
+    e.bindBody(daten);
+  } catch {
+    throw new BadRequestError("Ungültige Lagerangaben.");
+  }
+  require(`${__hooks}/cockpit.js`).lagerPruefen(e.record, daten);
+  e.next();
+}
+onRecordCreateRequest(lagerAnfrage, "lager");
+onRecordUpdateRequest(lagerAnfrage, "lager");
+
+onRecordValidate((e) => {
+  const cockpit = require(`${__hooks}/cockpit.js`);
+  const name = e.record.collection().name;
+  if (name === "kontakte") cockpit.telefonPruefen(e.record.getString("telefon"));
+  if (name === "seiten" && e.record.getString("slug") === "kontakt") {
+    cockpit.telefonPruefen(JSON.parse(e.record.getString("daten") || "null")?.notfall?.telefon);
+  }
+  e.next();
+}, "kontakte", "seiten");
 
 routerAdd("POST", "/api/cockpit/sortieren", (e) => {
   require(`${__hooks}/backup.js`).nurCockpit(e.auth);
@@ -80,10 +104,7 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
   const id = e.request.pathValue("id");
   const daten = e.requestInfo().body;
   if (!/^[a-z0-9]{15}$/.test(id) || typeof daten.fotoUrl !== "string" ||
-      (daten.fotoUrl && !/^https?:\/\//i.test(daten.fotoUrl)) ||
-      !Number.isInteger(daten.jahr) || daten.jahr < 1900 || daten.jahr > 2100 ||
-      (daten.status === "veroeffentlicht" && (!daten.datum_von || !daten.datum_bis)) ||
-      (daten.datum_von && daten.datum_bis && daten.datum_von > daten.datum_bis)) {
+      (daten.fotoUrl && !/^https?:\/\//i.test(daten.fotoUrl))) {
     throw new BadRequestError("Ungültiges Lager");
   }
   let lager;
@@ -91,9 +112,16 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
     lager = tx.findRecordById("lager", id);
     const [album] = tx.findRecordsByFilter("fotoalben", "lager = {:id}", "", 1, 0, { id });
     const fotoUrl = album?.getString("url") || "";
-    if (daten.statusVorher !== lager.getString("status") || daten.fotoUrlVorher !== fotoUrl) {
-      throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    const { stand, vergleichen, lagerPruefen, GEAENDERT } = require(`${__hooks}/cockpit.js`);
+    const vorher = stand(daten);
+    const aktuell = JSON.parse(JSON.stringify(lager));
+    if (vorher.status !== aktuell.status || daten.fotoUrlVorher !== fotoUrl) throw new ApiError(409, GEAENDERT);
+    for (const feld of ["jahr", "titel", "datum_von", "datum_bis", "beschreibung", "teilnehmer", "aktivitaeten", "youtube_url", "quelle_url", "status"]) {
+      if (!(feld in daten)) continue;
+      vergleichen(vorher, aktuell, feld);
+      lager.set(feld, daten[feld]);
     }
+    lagerPruefen(lager, daten);
     if (daten.status === "veroeffentlicht") {
       for (const alt of tx.findRecordsByFilter("lager", 'status = "veroeffentlicht" && id != {:id}', "", 0, 0, { id })) {
         alt.set("status", "archiviert");
@@ -108,10 +136,6 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
         neu.set("url", daten.fotoUrl);
         tx.save(neu);
       }
-    }
-    for (const feld of ["jahr", "titel", "datum_von", "datum_bis", "beschreibung", "teilnehmer", "aktivitaeten", "youtube_url", "quelle_url", "status"]) {
-      if (!(feld in daten)) throw new BadRequestError("Unvollständiges Lager");
-      lager.set(feld, daten[feld]);
     }
     tx.save(lager);
   });

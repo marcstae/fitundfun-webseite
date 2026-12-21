@@ -10,10 +10,10 @@ export function Kennzahl({ icon: Icon, titel, wert, unter, kachel }: { icon: Luc
       <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", kachel)} aria-hidden>
         <Icon className="size-5" />
       </span>
-      <div className="min-w-0">
+      <div className="min-w-0 wrap-anywhere hyphens-auto">
         <dt className="text-sm font-semibold text-muted">{titel}</dt>
         <dd className="text-2xl font-bold tabular-nums text-ink">{wert}</dd>
-        {unter ? <dd className="text-xs text-muted [overflow-wrap:anywhere]">{unter}</dd> : null}
+        {unter ? <dd className="text-xs text-muted">{unter}</dd> : null}
       </div>
     </div>
   );
@@ -28,7 +28,7 @@ export function Kachel({ titel, wert, vorher, vergleich, href }: {
 }) {
   const delta = vorher === undefined ? null : veraenderung(wert, vorher);
   return (
-    <div className={cn("relative rounded-[1.25rem] border border-ink/10 bg-white p-3.5 tabular-nums sm:p-5", href && "transition hover:border-ink/25")}>
+    <div className={cn("relative wrap-anywhere rounded-[1.25rem] border border-ink/10 bg-white p-3.5 tabular-nums sm:p-5", href && "transition hover:border-ink/25")}>
       <dt className="text-sm font-semibold text-muted">
         {href ? (
           <Link href={href} className="flex items-center justify-between after:absolute after:inset-0 after:rounded-[1.25rem] hover:text-ink">

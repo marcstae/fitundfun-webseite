@@ -20,6 +20,8 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Folgen:** Im Cockpit «Fassung hochladen, Link behalten». Links nie umbauen; bei einem Domainwechsel die alte Domain dauerhaft mit Pfad weiterleiten (siehe E-13).
 
 ### E-03 Inhalte von Jimdo übernommen
+Den Nachimport der Galerien und weiteren Archivunterlagen regelt E-36.
+
 - **Datum:** 2026-11-12, ergänzt 2026-12-08
 - **Entscheid:** Die Migration `1700000017_import_jimdo.js` übernimmt beim ersten Start 110 Dokumente von 2011–2026. Teilnehmerlisten, Zimmerpläne und «Infos Leitende» kommen als geschützte Dokumente. Dazu kommen 11 Sponsorenlogos, die später entfernt wurden. Seit dem 8.12.2026 ist `fitund.fun` die Hauptseite. Die Jimdo-Seite läuft noch eine Weile parallel.
 - **Begründung:** Alles soll auf einer eigenen, gepflegten Seite liegen.
@@ -371,3 +373,13 @@ Am 21. Dezember 2026 erweitern wir E-28. Beim Bearbeiten von Lagern, Seiten, Web
 Das Lagerjahr liegt zwischen 1900 und 2100 und entspricht dem Start- oder Endjahr. Bei einem Jahreswechsel zeigen die Daten beide Jahre. Für Entwürfe und das Archiv darf der ganze Zeitraum fehlen. Die Vorschau zeigt den gespeicherten Stand. Eine leere Teilnehmerzahl und 0 bedeuten beide «keine Angabe», da PocketBase dafür denselben Wert speichert. Bei der Einleitung des Lagerhauses und der Infoüberschrift bleibt bewusst gelöschter Text leer.
 
 [Migration 49](../pb/pb_migrations/1700000049_website_bilder.js) beschränkt neue Haus- und Vorschaubilder auf JPEG, PNG oder WebP bis 5 MiB. Vorhandene Bilder bleiben unverändert. Die Reihenfolge der Kontakte wird innerhalb jeder Gruppe bearbeitet. Ein Gruppenwechsel erfolgt über das Auswahlfeld. Ist der Bearbeitungsstand der Statistikhinweise unbekannt, zeigt das Cockpit eine Fehlermeldung und verzichtet auf die Anzahl neuer Hinweise.
+
+### E-36 Geschützte Archivfotos und bearbeitbare Lagerübersicht
+
+Am 21. Dezember 2026 ergänzen wir E-03 und E-26. Alte Jimdo-Galerien sollen auch nach dem Ende der früheren Website verfügbar bleiben. [Migration 50](../pb/pb_migrations/1700000050_archivfotos.js) erlaubt lokale Fotos nur für archivierte Lager bis einschliesslich 2026. Für neue Jahrgänge und den direkten Einstieg über `/fotos` bleibt Immich zuständig. Das Cockpit zeigt bei einem bestehenden Immich-Album ohne lokale Bilder keinen zusätzlichen Upload.
+
+Jedes Bild hat einen eigenen geschützten Datensatz. Die Website prüft bei jeder Vorschau und jedem grossen Bild den Familienzugang oder die Cockpit-Sitzung. So kann die Lagerleitung ein Bild löschen, ohne andere Uploads zu überschreiben. Der Jimdo-Quelllink bleibt im Cockpit, weil die alte Website Teilnehmerlisten und Fotos frei zeigt. Die Dateien und der einmalige Import liegen ausserhalb des öffentlichen Repos (E-04).
+
+Beim [Abgleich mit Jimdo](https://github.com/marcstae/fitundfun-webseite/issues/25) passten alle 110 unterschiedlichen Downloads bytegenau zum Bestand. Ein Download von 2026 und ein Foto von 2009 kamen doppelt vor. Für 2007 bis 2010 bleiben 255 einzelne Fotos. Die 51 Bilder ohne Jahresangabe ordnen wir aufgrund der abgebildeten Urkunden und des Uploads im November 2015 dem Lager 2015 zu. Die beiden Picasa-Links von 2011 und 2012 führten auf Fehlerseiten. Aus drei Teilnehmerlisten, zwei Blogbeiträgen samt Kommentaren und einem Rückblick auf die frühere Seite entstanden sechs geschützte Dokumente.
+
+Unter **Inhalte → Lagerarchiv** bearbeitet die Lagerleitung Überschriften, Einleitung und Kartentexte von `/lager`. Die Zeitspanne ergibt sich aus den Lagern. Eine Beschreibung beim einzelnen Jahr hat Vorrang vor dem allgemeinen Kartentext.

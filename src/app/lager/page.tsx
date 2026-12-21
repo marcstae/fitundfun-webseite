@@ -1,46 +1,53 @@
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, Play, UsersRound } from "lucide-react";
 import { getLager } from "@/features/lager/oeffentlich";
+import { archivTexte } from "@/features/inhalte/inhaltsseiten";
+import { getSeite } from "@/features/inhalte/oeffentlich";
 import { formatDateRange } from "@/lib/datum";
 import { richTextToPlainText } from "@/lib/sanitize";
 import type { LagerRecord } from "@/lib/pb-types";
 
-export const metadata = {
-  title: "Lager-Archiv",
-  description: "Alle fit&fun Familienlager in Brigels seit 2007.",
-};
+export async function generateMetadata() {
+  const seite = await getSeite("archiv");
+  return {
+    title: seite?.titel.trim() || "Lager-Archiv",
+    description: seite?.inhalt.trim().slice(0, 160) || "Alle fit&fun Familienlager in Brigels seit 2007.",
+  };
+}
 
 export default async function ArchivPage() {
-  const lager = await getLager();
+  const [lager, seite] = await Promise.all([getLager(), getSeite("archiv")]);
+  const texte = archivTexte(seite);
   const aktuelleLager = lager.filter((eintrag) => eintrag.status === "veroeffentlicht");
   const vergangeneLager = lager.filter((eintrag) => eintrag.status === "archiviert");
   const erstesJahr = lager.at(-1)?.jahr;
   const letztesJahr = lager[0]?.jahr;
 
   return (
-    <div className="bg-sand">
+    <div className="wrap-anywhere bg-sand">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <header className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">
             {erstesJahr && letztesJahr ? `${erstesJahr} – ${letztesJahr}` : "Archiv"}
           </p>
           <h1 className="camp-display mt-4 text-4xl leading-none text-ink sm:text-6xl">
-            Alle Lagerjahre
+            {texte.titel}
           </h1>
-          <p className="mt-5 max-w-2xl text-base font-semibold leading-relaxed text-muted">
-            Termine, Programme, Dokumente und Erinnerungen aus fast zwei Jahrzehnten
-            fit&amp;fun in Brigels.
-          </p>
+          {texte.inhalt && (
+            <p className="mt-5 max-w-2xl whitespace-pre-line text-base font-semibold leading-relaxed text-muted">
+              {texte.inhalt}
+            </p>
+          )}
         </header>
 
         {aktuelleLager.length > 0 ? (
           <section className="mt-12 sm:mt-16">
             <div className="mb-5 flex items-end justify-between gap-4">
-              <h2 className="font-display text-xl uppercase text-ink">Aktuelles Lager</h2>
+              <h2 className="font-display text-xl uppercase text-ink">{texte.aktuell}</h2>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {aktuelleLager.map((eintrag) => (
-                <CurrentCampCard key={eintrag.id} lager={eintrag} />
+                <CurrentCampCard key={eintrag.id} lager={eintrag} text={texte.aktuellText} />
               ))}
             </div>
           </section>
@@ -50,17 +57,15 @@ export default async function ArchivPage() {
           <section className="mt-16 sm:mt-20">
             <div className="mb-6 flex items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted">
-                  Rückblick
-                </p>
+                {texte.rueckblick && <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted">{texte.rueckblick}</p>}
                 <h2 className="camp-display mt-2 text-3xl text-ink sm:text-4xl">
-                  Vergangene Lager
+                  {texte.vergangen}
                 </h2>
               </div>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               {vergangeneLager.map((eintrag) => (
-                <ArchivedCampCard key={eintrag.id} lager={eintrag} />
+                <ArchivedCampCard key={eintrag.id} lager={eintrag} ersatztext={texte.ersatztext} />
               ))}
             </div>
           </section>
@@ -76,7 +81,7 @@ export default async function ArchivPage() {
   );
 }
 
-function CurrentCampCard({ lager }: { lager: LagerRecord }) {
+function CurrentCampCard({ lager, text }: { lager: LagerRecord; text: string }) {
   return (
     <Link
       href={`/lager/${lager.jahr}`}
@@ -91,15 +96,14 @@ function CurrentCampCard({ lager }: { lager: LagerRecord }) {
           <CalendarDays className="size-4 text-accent-light" />
           {formatDateRange(lager.datum_von, lager.datum_bis)}
         </span>
-        <p className="mt-3 text-sm leading-relaxed text-white/60">
-          Alle Informationen und Dokumente zu diesem Lager.
-        </p>
+        {text && <p className="mt-3 text-sm leading-relaxed text-white/60">{text}</p>}
       </div>
     </Link>
   );
 }
 
-function ArchivedCampCard({ lager }: { lager: LagerRecord }) {
+function ArchivedCampCard({ lager, ersatztext }: { lager: LagerRecord; ersatztext: string }) {
+  const beschreibung = richTextToPlainText(lager.beschreibung || "") || ersatztext;
   const zeitraum =
     lager.datum_von && lager.datum_bis
       ? formatDateRange(lager.datum_von, lager.datum_bis)
@@ -129,9 +133,11 @@ function ArchivedCampCard({ lager }: { lager: LagerRecord }) {
         ) : null}
       </div>
 
-      <p className="mt-3 line-clamp-2 text-sm font-semibold leading-relaxed text-muted sm:mt-5 sm:line-clamp-3">
-        {richTextToPlainText(lager.beschreibung || "") || "Dokumente und Erinnerungen aus diesem Lagerjahr."}
-      </p>
+      {beschreibung && (
+        <p className="mt-3 line-clamp-2 text-sm font-semibold leading-relaxed text-muted sm:mt-5 sm:line-clamp-3">
+          {beschreibung}
+        </p>
+      )}
 
       <div className="mt-auto flex items-center gap-3 pt-3 text-xs font-bold text-ink/60 sm:pt-6">
         {lager.youtube_url ? (

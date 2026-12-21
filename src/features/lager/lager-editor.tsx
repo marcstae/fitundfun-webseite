@@ -9,18 +9,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EditableDokumentList } from "@/features/dokumente/dokument-editor";
+import { BILDFORMATE } from "@/components/edit/dropzone";
 import { MinimalEditor } from "@/components/edit/minimal-editor";
-import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
+import { DirtySaveBar, useFormular, useLeaveGuard, useSaveAction } from "@/components/edit/save-dialog";
 import { cockpit, geaendert } from "@/lib/cockpit";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { isoToDateInput, lagerzeitFehler } from "@/lib/datum";
 import { isValidHttpUrl } from "@/lib/url";
-import type { DokumentRecord, FotoalbumRecord, LagerPublikationsstatus, LagerRecord } from "@/lib/pb-types";
+import type { Archivfoto, DokumentRecord, FotoalbumRecord, LagerPublikationsstatus, LagerRecord } from "@/lib/pb-types";
+import { hatFotoarchiv } from "./auswahl";
+import { Fotogalerie } from "./fotogalerie";
 
 interface LoadedData {
   lager: LagerRecord;
   dokumente: DokumentRecord[];
   fotoalbum: FotoalbumRecord | null;
+  fotos: Archivfoto[];
 }
 
 /** Felder des Formulars, so wie sie in den Eingaben stehen. */
@@ -120,7 +124,7 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
 
   const remove = async () => {
     const answer = window.prompt(
-      `Dieses Lager und alle zugehörigen Dokumente werden endgültig gelöscht. Zum Bestätigen ${lager.jahr} eingeben:`
+      `Dieses Lager samt Dokumenten und Archivfotos endgültig löschen? Zum Bestätigen ${lager.jahr} eingeben:`
     );
     if (answer !== String(lager.jahr)) return;
     try {
@@ -221,13 +225,20 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
           </Field>
           <Field label="Link zur alten Lagerseite (optional)" htmlFor="lager-quelle">
             <Input id="lager-quelle" type="url" inputMode="url" value={quelleUrl} onChange={(event) => change("quelleUrl", event.target.value)} placeholder="https://…" />
+            {quelleUrl.startsWith("https://fitundfun.jimdofree.com/") && <p className="text-xs text-muted">Der Jimdo-Link bleibt als Quelle im Cockpit.</p>}
           </Field>
         </Section>
+
+        {hatFotoarchiv(lager) && (!fotoUrlVorher || initial.fotos.length > 0) && (
+          <Section title="Archivfotos" description="Nur mit Lagerpasswort sichtbar. Fotos werden sofort gespeichert. Zum Löschen das Foto öffnen.">
+            <Fotoverwaltung lager={lager} fotos={initial.fotos} />
+          </Section>
+        )}
 
         <section className="rounded-[1.5rem] border border-red-200 bg-red-50 p-5 sm:p-8">
           <h2 className="font-display text-xl text-red-900">Lager löschen</h2>
           <p className="mt-2 max-w-2xl text-sm font-semibold leading-relaxed text-red-800">
-            Normalerweise genügt der Status «Archiviert». Löschen entfernt auch alle Dokumente und den Fotoalbum-Link dieses Lagers endgültig.
+            Normalerweise genügt der Status «Archiviert». Löschen entfernt auch alle Dokumente, Archivfotos und den Fotoalbum-Link dieses Lagers endgültig.
           </p>
           <Button type="button" variant="outline" onClick={remove} className="mt-5 border-red-300 text-red-700 hover:bg-red-100">
             <Trash2 className="size-4" /> Lager endgültig löschen
@@ -236,6 +247,56 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
       </div>
 
       <DirtySaveBar dirty={dirty} saving={saving} onSave={save} />
+    </div>
+  );
+}
+
+function Fotoverwaltung({ lager, fotos }: { lager: LagerRecord; fotos: Archivfoto[] }) {
+  const router = useRouter();
+  const { saving, run } = useSaveAction();
+  const [fortschritt, setFortschritt] = React.useState("");
+  useLeaveGuard(!!fortschritt);
+  const hochladen = async (dateien: File[]) => {
+    if (!dateien.length) return;
+    const ungueltig = dateien.find((f) => !BILDFORMATE.split(",").includes(f.type) || f.size > 5 * 1024 * 1024);
+    if (ungueltig) {
+      toast.error(`${ungueltig.name} kann nicht hochgeladen werden. Bitte JPEG, PNG oder WebP bis 5 MB wählen.`);
+      return;
+    }
+    let fertig = 0;
+    const ok = await run(async () => {
+      for (const datei of dateien) {
+        setFortschritt(`Lade Foto ${fertig + 1} von ${dateien.length}…`);
+        const bild = await createImageBitmap(datei);
+        bild.close();
+        const form = new FormData();
+        form.set("lager", lager.id);
+        form.set("bild", datei);
+        await cockpit("archivfotos", "POST", form);
+        fertig++;
+      }
+    }, "Das Foto konnte nicht gespeichert werden.", dateien.length === 1 ? "Foto hinzugefügt" : "Fotos hinzugefügt");
+    setFortschritt("");
+    if (!ok) {
+      if (dateien.length > 1) toast.error(`${fertig} von ${dateien.length} Fotos bestätigt. Bitte vor dem nächsten Upload die Galerie prüfen.`);
+      router.refresh();
+    }
+  };
+  const loeschen = async (id: string) => {
+    if (saving || !window.confirm(`Dieses Foto aus dem Lager ${lager.jahr} endgültig löschen?`)) return false;
+    return run(() => cockpit(`archivfotos/${id}`, "DELETE"), "Löschen fehlgeschlagen.", "Foto gelöscht");
+  };
+  return (
+    <div className="space-y-4">
+      <Label htmlFor="archivfotos">Fotos hinzufügen (JPEG, PNG oder WebP bis 5 MB pro Bild)</Label>
+      <input id="archivfotos" type="file" multiple accept={BILDFORMATE} disabled={saving}
+        className="block w-full truncate text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-xl file:bg-accent file:px-4 file:font-bold file:text-white"
+        onChange={(e) => {
+          void hochladen(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }} />
+      <p role="status" className="text-sm text-muted">{fortschritt || `${fotos.length} ${fotos.length === 1 ? "Foto" : "Fotos"}`}</p>
+      <Fotogalerie fotos={fotos} jahr={lager.jahr} loeschen={loeschen} />
     </div>
   );
 }

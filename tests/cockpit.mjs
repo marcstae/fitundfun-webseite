@@ -284,6 +284,54 @@ const wiederherstellen = async (name) => {
 };
 const entzogen = freischaltung(kennung());
 assert.equal(await geschuetzt(entzogen), 200);
+
+if (process.env.TEST_DATEN === "synthetisch") {
+  const archiv = await senden("seiten", { slug: "archiv", titel: "Unsere Winter", inhalt: "Schnee und Sonne", daten: { vergangen: "Damals" } });
+  assert.ok(archiv.ok);
+  const archivseite = await archiv.json();
+  const inhalt = await (await fetch(W + "/lager")).text();
+  for (const wort of ["Unsere Winter", "Schnee und Sonne", "Damals"]) assert.ok(inhalt.includes(wort));
+  const leeren = { inhalt: "", vorher: JSON.stringify(archivseite) };
+  assert.ok((await aendern("seiten/" + archivseite.id, leeren)).ok);
+  assert.ok(!(await (await fetch(W + "/lager")).text()).includes("Schnee und Sonne"));
+  console.log("✔ Archivtexte erscheinen nach dem Speichern, eine gelöschte Einleitung bleibt leer");
+
+  const hochladen = (lager) => {
+    const body = new FormData();
+    body.set("lager", lager);
+    body.set("bild", new Blob([readFileSync("public/hero-poster.jpg")], { type: "image/jpeg" }), "test.jpg");
+    return fetch(W + "/api/cockpit/archivfotos", {
+      method: "POST", headers: { Cookie: headers.Cookie, Origin: W, "X-Cockpit": "1" }, body,
+    });
+  };
+  const neu = await (await senden("lager", { jahr: 2033, titel: "Neues Lager", status: "archiviert" })).json();
+  assert.ok(neu.id);
+  assert.equal((await hochladen(neu.id)).status, 400, "neue Lager bleiben auch archiviert bei Immich");
+  assert.equal((await hochladen(entwurf)).status, 400, "kein Upload beim aktiven Lager");
+  const jahr2009 = sql("select id from lager where jahr=2009");
+  const bild = await (await hochladen(jahr2009)).json();
+  assert.ok(bild.id);
+  assert.ok((await lesen("lager", jahr2009)).quelle_url.includes("jimdofree.com"));
+  assert.ok(!(await (await fetch(P + "/api/collections/lager/records/" + jahr2009)).json()).quelle_url);
+  const gast = await (await fetch(W + "/lager/2009")).text();
+  assert.ok(gast.includes("Lagerfotos ansehen") && !gast.includes(bild.id) && !gast.includes("jimdofree.com"));
+  const familie = { headers: { Cookie: entzogen } };
+  const url = W + "/api/archivfoto/" + bild.id;
+  for (const klein of [false, true]) {
+    const ziel = url + (klein ? "?klein" : "");
+    const direkt = P + "/api/files/archivfotos/" + bild.id + "/" + bild.bild + (klein ? "?thumb=320x240" : "");
+    assert.equal((await fetch(direkt)).status, 404);
+    assert.equal((await fetch(ziel)).status, 404);
+    const foto = await fetch(ziel, familie);
+    assert.equal(foto.status, 200);
+    assert.match(foto.headers.get("cache-control"), /private, no-store/);
+    assert.equal((await fetch(ziel, { headers })).status, 200);
+  }
+  assert.equal((await fetch(W + "/api/cockpit/archivfotos/" + bild.id, { method: "DELETE", headers })).status, 204);
+  assert.equal((await fetch(url, familie)).status, 404);
+  console.log("✔ Archivfotos nur in alten Lagern, auch Vorschauen geschützt und gelöschte Bilder nicht mehr abrufbar");
+}
+
 const { name: backup } = await (await senden("backup", {})).json();
 // Zwei Passwortwechsel später: Der alte Zugang ist entzogen, das Backup kennt ihn noch.
 execFileSync("sqlite3", [join(S, "pb_data/data.db"), "update lagerpasswort set cookie_version = 123456789012345"]);

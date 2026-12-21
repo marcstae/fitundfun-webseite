@@ -1,4 +1,5 @@
 import { editorPB } from "@/features/auth/admin-auth";
+import { archivfotos } from "./archivfotos";
 import type { DokumentRecord, LagerRecord, FotoalbumRecord } from "@/lib/pb-types";
 
 export async function lagerListe() {
@@ -26,5 +27,6 @@ export async function lagerBearbeiten(id: string) {
     pb.collection("dokumente").getFullList<DokumentRecord>({ filter, sort: "sort,name" }),
     pb.collection("fotoalben").getList<FotoalbumRecord>(1, 1, { filter }),
   ]);
-  return { lager, dokumente, fotoalbum: albums.items[0] ?? null };
+  const { bilder } = await archivfotos(pb, lager, true);
+  return { lager, dokumente, fotoalbum: albums.items[0] ?? null, fotos: bilder };
 }

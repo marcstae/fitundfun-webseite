@@ -1,4 +1,4 @@
-import type { KontaktRecord } from "../../lib/pb-types.ts";
+import type { KontaktRecord, SeiteRecord } from "../../lib/pb-types.ts";
 import { telefonLink } from "../../lib/telefon.ts";
 import { isValidHttpUrl } from "../../lib/url.ts";
 
@@ -94,6 +94,19 @@ function text(wert: unknown, standard: string): string {
   return typeof wert === "string" ? wert.trim() : standard;
 }
 
+export function archivTexte(seite: Pick<SeiteRecord, "titel" | "inhalt" | "daten"> | null) {
+  const d = objekt(seite?.daten);
+  return {
+    titel: seite?.titel.trim() || "Alle Lagerjahre",
+    inhalt: text(seite?.inhalt, "Termine, Programme, Dokumente und Erinnerungen aus fast zwei Jahrzehnten fit&fun in Brigels."),
+    aktuell: text(d.aktuell, "") || "Aktuelles Lager",
+    aktuellText: text(d.aktuellText, "Alle Informationen und Dokumente zu diesem Lager."),
+    rueckblick: text(d.rueckblick, "Rückblick"),
+    vergangen: text(d.vergangen, "") || "Vergangene Lager",
+    ersatztext: text(d.ersatztext, "Dokumente und Erinnerungen aus diesem Lagerjahr."),
+  };
+}
+
 function eintraege(wert: unknown, standard: Eintrag[]): Eintrag[] {
   if (!Array.isArray(wert)) return standard;
   return wert.flatMap((roh) => {
@@ -166,6 +179,7 @@ export function sichtbarerKontakt(kontakt: KontaktRecord, zugang: boolean) {
 
 /** Eigene Punkte der Cockpit-Navigation unter /admin/inhaltsseiten/<key> (Reihenfolge = Navigation). */
 export const INHALTSSEITEN_BEREICHE = [
+  { key: "archiv", label: "Lagerarchiv", text: "Texte der Übersicht «Alle Lagerjahre». Die Jahreszahlen und Lagerkarten folgen den veröffentlichten und archivierten Lagern.", seite: "/lager" },
   { key: "links", label: "Nützliche Links", text: "Erscheinen auf jeder Lagerseite unter «Nützliche Links».", seite: null },
   { key: "lagerhaus", label: "Lagerhaus", text: "Hausbild, Adresse, Kurzfakten und Infos fürs Lager.", seite: "/lagerhaus" },
   { key: "kontakt", label: "Kontakt", text: "Überschrift, Kontaktpersonen und Gruppen.", seite: "/kontakt" },

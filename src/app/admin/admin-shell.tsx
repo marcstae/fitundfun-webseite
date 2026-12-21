@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Archive,
   CalendarDays,
   ChartColumn,
   DatabaseBackup,
@@ -40,7 +41,7 @@ const gruppen: { titel: string; punkte: Punkt[] }[] = [
       ...INHALTSSEITEN_BEREICHE.map((b) => ({
         href: `/admin/inhaltsseiten/${b.key}`,
         label: b.label,
-        icon: { kontakt: Mail, links: Link2, lagerhaus: House }[b.key],
+        icon: { archiv: Archive, kontakt: Mail, links: Link2, lagerhaus: House }[b.key],
       })),
     ],
   },

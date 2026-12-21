@@ -1,7 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LAGERHAUS_STANDARD, lagerhausInhalt, mapsUrl, NOTFALL_STANDARD, notfallKontakt, sichtbarerKontakt } from "./inhaltsseiten.ts";
+import { archivTexte, LAGERHAUS_STANDARD, lagerhausInhalt, mapsUrl, NOTFALL_STANDARD, notfallKontakt, sichtbarerKontakt } from "./inhaltsseiten.ts";
 import type { KontaktRecord } from "../../lib/pb-types.ts";
+
+test("Archiv: nur fehlende Texte und leere Überschriften erhalten den Standard", () => {
+  const standard = archivTexte(null);
+  assert.equal(standard.titel, "Alle Lagerjahre");
+  const archiv = archivTexte({ titel: " Unsere Lager ", inhalt: "", daten: { aktuell: " ", rueckblick: "", vergangen: "Damals", ersatztext: 4 } });
+  assert.deepEqual(archiv, { ...standard, titel: "Unsere Lager", inhalt: "", rueckblick: "", vergangen: "Damals" });
+});
 
 test("lagerhausInhalt: ohne Daten die bisherigen Texte, gespeicherte Werte geprüft", () => {
   assert.deepEqual(lagerhausInhalt(null), LAGERHAUS_STANDARD);

@@ -105,7 +105,7 @@ function GruppeForm({
       return;
     }
     await run(async () => {
-      onSaved(await speichern<KontaktgruppeRecord>("kontaktgruppen", item?.id, { name: name.trim(), ...(!item && { sort: nextSort }) }));
+      onSaved(await speichern<KontaktgruppeRecord>("kontaktgruppen", item?.id, { name: name.trim(), ...(item ? { vorher: JSON.stringify(item) } : { sort: nextSort }) }));
     });
   };
 

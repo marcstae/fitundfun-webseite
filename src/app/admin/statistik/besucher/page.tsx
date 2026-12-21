@@ -22,10 +22,10 @@ export default async function BesucherPage({ searchParams }: { searchParams: Pro
 
   return (
     <div>
-      <StatistikKopf aktiv="besucher" offen={hinweise?.offen.length ?? 0} />
+      <StatistikKopf aktiv="besucher" offen={hinweise?.offen.length} />
       <AnkerOeffnen />
       {dokument ? (
-        <DokumentPersonen personen={hinweise?.dokument ?? []} gekuerzt={!!hinweise?.dokumentGekuerzt} name={name} />
+        hinweise && <DokumentPersonen personen={hinweise.dokument ?? []} gekuerzt={!!hinweise.dokumentGekuerzt} name={name} />
       ) : !daten ? (
         <StatistikFehler />
       ) : (

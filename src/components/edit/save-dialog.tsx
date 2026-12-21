@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formularOffen, VERWERFEN } from "./leave-guard";
-import { getauscht } from "@/lib/utils";
+import { formularNachSpeichern, getauscht } from "@/lib/utils";
 
 /** Verständlicher Grund aus einer PocketBase-Validierung, sonst null. */
 function fieldProblem(error: unknown): string | null {
@@ -74,7 +74,7 @@ export function useFormular<T>(start: T, sonstGeaendert = false) {
   const alsGespeichert = React.useCallback((neu: T) => setGespeichert(JSON.stringify(neu)), []);
   // Nach dem Speichern den bereinigten Stand zeigen, ausser es wurde seit dem Klick weitergetippt (bleibt ungespeichert).
   const nachSpeichern = React.useCallback((abgeschickt: T, neu: T) => {
-    setWert((w) => (w === abgeschickt ? neu : w));
+    setWert((w) => formularNachSpeichern(abgeschickt, w, neu));
     setGespeichert(JSON.stringify(neu));
   }, []);
   return { wert, setWert, dirty, alsGespeichert, nachSpeichern };
@@ -151,7 +151,7 @@ export function SaveDialog({
     if (open) setBeruehrt(false);
   }, [open]);
   const schliessen = (next: boolean) => {
-    if (!next && beruehrt && !saving && !window.confirm(VERWERFEN)) return;
+    if (!next && (saving || (beruehrt && !window.confirm(VERWERFEN)))) return;
     onOpenChange(next);
   };
 
@@ -162,7 +162,7 @@ export function SaveDialog({
           <DialogTitle>{title}</DialogTitle>
           {description ? <DialogDescription className="mt-1">{description}</DialogDescription> : null}
         </DialogHeader>
-        <div className="space-y-4" onInput={() => setBeruehrt(true)}>{children}</div>
+        <fieldset disabled={saving} className="min-w-0 space-y-4" onInput={() => setBeruehrt(true)}>{children}</fieldset>
         <DialogFooter>
           <Button variant="ghost" onClick={() => schliessen(false)} disabled={saving}>
             Abbrechen

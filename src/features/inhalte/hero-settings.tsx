@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dropzone, useDateiUrl } from "@/components/edit/dropzone";
+import { BILDFORMATE, Dropzone, useDateiUrl } from "@/components/edit/dropzone";
 import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
 import { publicFileUrl } from "@/lib/url";
 import { speichern } from "@/lib/cockpit";
@@ -41,7 +41,8 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
     const abgeschickt = title;
     await run(async () => {
       const form = new FormData();
-      form.set("hero_titel", title.trim());
+      form.set("vorher", JSON.stringify(record ?? {}));
+      if (title.trim() !== (record?.hero_titel || HERO_TITEL)) form.set("hero_titel", title.trim());
       if (video) form.set("hero_video", video);
       if (poster) form.set("hero_poster", poster);
       if (removeVideo && record?.hero_video) form.append("hero_video-", record.hero_video);
@@ -68,7 +69,7 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
           <Label htmlFor="hero-title">Titel auf der Startseite</Label>
           <Input id="hero-title" value={title} onChange={(event) => setTitle(event.target.value)} />
         </div>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <fieldset disabled={saving} className="grid min-w-0 gap-6 lg:grid-cols-2">
           <MediaField
             label="Hintergrundvideo"
             current={removeVideo ? "" : video?.name || record?.hero_video}
@@ -94,7 +95,7 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
             onRemove={() => { setPoster(null); setRemovePoster(true); }}
           >
             <Dropzone
-              accept="image/*"
+              accept={BILDFORMATE}
               formats="ein Bild (JPG, PNG oder WebP)"
               maxSizeMB={5}
               currentName={(removePoster ? null : poster?.name || record?.hero_poster) || "Standardbild"}
@@ -104,7 +105,7 @@ export function HeroSettings({ initial }: { initial: EinstellungenRecord | null 
               onFile={(file) => { setPoster(file); setRemovePoster(false); }}
             />
           </MediaField>
-        </div>
+        </fieldset>
         <p className="text-xs font-semibold text-muted">
           Ohne eigenes Video oder Bild werden die mitgelieferten Standardmedien verwendet.
         </p>
@@ -129,7 +130,7 @@ export function MediaField({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex min-h-8 items-center justify-between gap-3">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
         <Label>{label}</Label>
         {current ? (
           <button type="button" onClick={onRemove} className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 hover:underline">

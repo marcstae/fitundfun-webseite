@@ -151,10 +151,17 @@ try {
   pruefe("Safari-Familie bekommt keine Tempo-Karte", !karten.some((k) => /innerhalb einer Minute/.test(k)));
   pruefe("HTML in Kennung und Ort wird nicht ausgeführt", !(await js("window.__xss")) && !dialoge.length);
   pruefe("Desktop ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"));
-  await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
-  await geh("/admin/statistik/hinweise");
-  pruefe("Handy ohne seitliches Scrollen (langer Ortsname)", await js("document.documentElement.scrollWidth <= innerWidth"), `${await js("document.documentElement.scrollWidth")}`);
-  await send("Emulation.clearDeviceMetricsOverride");
+  // Bei Überbreite wächst innerWidth auf Mobilgeräten mit. Mit der tatsächlichen Gerätebreite vergleichen.
+  const ohneUeberlauf = async (pfad) => {
+    for (const breite of [320, 375]) {
+      await b.groesse(breite, 812, 2);
+      await geh(pfad);
+      const inhalt = await js("document.fonts.ready.then(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))");
+      pruefe(`${pfad} ohne seitliches Scrollen bei ${breite} px`, inhalt <= breite, inhalt);
+    }
+    await send("Emulation.clearDeviceMetricsOverride");
+  };
+  await ohneUeberlauf("/admin/statistik/hinweise");
   await geh(`/admin/statistik/besucher?dokument=${OEFFENTLICH}`);
   const liste = await js("document.querySelector('main section')?.textContent ?? ''");
   pruefe("Öffentliches Dokument: «Lagerpasswort nicht eingegeben»", /Lagerpasswort nicht eingegeben/.test(liste) && !/schon freigeschaltet/.test(liste), liste.slice(0, 160));
@@ -189,10 +196,7 @@ try {
   const ereignis = await js(`document.querySelector('li:has(> [id="b-${h(20)}"]) [id^="e-"]')?.id`);
   pruefe("Besuche: Sprung zu einem Gerät markiert keine Zeile, Sprung zu einem Ereignis genau eine", (await markiert(`#b-${h(21)}`)) === 0 && (await markiert(`#${ereignis}`)) === 1, ereignis);
   pruefe("Besuche: Bern (gestern) gehört nicht dazu", !(await js(`!!document.querySelector('li:has(> [id="b-${h(19)}"])')`)));
-  await send("Emulation.setDeviceMetricsOverride", { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
-  await geh("/admin/statistik/besucher");
-  pruefe("Besuche: Handy ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"), `${await js("document.documentElement.scrollWidth")}`);
-  await send("Emulation.clearDeviceMetricsOverride");
+  await ohneUeberlauf("/admin/statistik/besucher");
   await geh("/admin/statistik/besucher?tag=2000-01-01");
   pruefe("Besuche: leerer Tag mit Hinweis und Weg zum nächsten Tag", (await js("document.body.textContent")).includes("An diesem Tag gab es keine Besuche.") && (await js("!!document.querySelector('nav[aria-label=Tag] a[href*=\"tag=\"]')")));
   await geh(`/admin/statistik/besucher?stunde=${Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Zurich" }).format(new Date(t0)))}`);

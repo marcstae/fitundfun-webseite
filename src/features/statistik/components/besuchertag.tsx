@@ -49,7 +49,7 @@ export function Besuchertag({ daten, heute, stunde, mitHinweis }: { daten: Besuc
         ) : null}
       </nav>
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <dl className="mt-5 grid gap-3 min-[28rem]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
         <Kennzahl icon={Users} titel="Besucher" wert={besucher.length} unter={besucherHaeuser < besucher.length ? `in ${besucherHaeuser} Haushalten` : undefined} kachel="bg-sky-100 text-sky-800" />
         <Kennzahl icon={Eye} titel="Seitenaufrufe" wert={alle.filter((e) => e.typ === "seite").length} kachel="bg-slate-100 text-slate-700" />
         <Kennzahl icon={Download} titel="Downloads" wert={new Set(alle.filter((e) => e.typ === "download").map((e) => `${e.besucher}|${e.dokument}`)).size} unter="je Person und Dokument" kachel="bg-blue-100 text-blue-800" />

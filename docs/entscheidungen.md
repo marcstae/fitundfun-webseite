@@ -363,3 +363,11 @@ Auch für frühere Saisons wird eine gespeicherte Domain bei der Anzeige mit den
 Fehlt ein verwertbarer Hinweis, zeigt die Statistik «Direkt / unbekannt». Der kopierte Dokumentlink bleibt unverändert. Es gibt keine zusätzlichen Cookies oder Datenbankfelder. Das Feld `quelle` für den alten Umami-Import bleibt erhalten.
 
 [PocketBase](../pb/pb_hooks/statistik.js) zählt gleiche Kombinationen von Quellen zusammen. Die Übersicht erhält dafür keine Besucherkennungen. Für den Vergleich reichen Summen und Zeitreihen (`teil=vergleich`), für einen Wochenhinweis Summen, Seiten und Herkunft (`teil=woche`). Der Saisonvergleich braucht pro Tag nur die Downloads.
+
+### E-35 Gleichzeitiges Bearbeiten und gültige Inhalte im Cockpit
+
+Am 21. Dezember 2026 erweitern wir E-28. Beim Bearbeiten von Lagern, Seiten, Website-Einstellungen, Kontakten, Gruppen, Dokumenten und Links sendet das Cockpit die Änderungen und den geladenen Stand. [PocketBase](../pb/pb_hooks/cockpit.js) vergleicht die betroffenen Felder in der Schreibtransaktion. So können zwei Personen Hausnamen und Fussnote gleichzeitig bearbeiten. Jeder Abschnitt im JSON-Feld der Seite wird einzeln verglichen. Eine Liste wie die Kurzfakten bleibt eine Einheit. Bei widersprüchlichen Änderungen antwortet der Server mit 409. Die eigene Eingabe bleibt zum Kopieren im Formular. Vor dem Neuladen müssen ungespeicherte Änderungen gesichert werden. Beim Lager werden Status und Album weiterhin gemeinsam geprüft.
+
+Das Lagerjahr liegt zwischen 1900 und 2100 und entspricht dem Start- oder Endjahr. Bei einem Jahreswechsel zeigen die Daten beide Jahre. Für Entwürfe und das Archiv darf der ganze Zeitraum fehlen. Die Vorschau zeigt den gespeicherten Stand. Eine leere Teilnehmerzahl und 0 bedeuten beide «keine Angabe», da PocketBase dafür denselben Wert speichert. Bei der Einleitung des Lagerhauses und der Infoüberschrift bleibt bewusst gelöschter Text leer.
+
+[Migration 49](../pb/pb_migrations/1700000049_website_bilder.js) beschränkt neue Haus- und Vorschaubilder auf JPEG, PNG oder WebP bis 5 MiB. Vorhandene Bilder bleiben unverändert. Die Reihenfolge der Kontakte wird innerhalb jeder Gruppe bearbeitet. Ein Gruppenwechsel erfolgt über das Auswahlfeld. Ist der Bearbeitungsstand der Statistikhinweise unbekannt, zeigt das Cockpit eine Fehlermeldung und verzichtet auf die Anzahl neuer Hinweise.

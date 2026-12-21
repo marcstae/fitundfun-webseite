@@ -175,7 +175,17 @@ try {
   const kennzahlen = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].slice(0, 4).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
   assert.deepEqual(kennzahlen, { "Neue Hinweise": "1", Besuche: "1", "Über die alte Adresse": "0 %", "Falsche Lagerpasswörter": "3" });
   ok(`Hinweise: Kennzahlen ${JSON.stringify(kennzahlen)}, aufgeklappter Hinweis mit Einschätzung, Einordnung, Einstieg und letzten Schritten`);
-  await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  const markieren = () => js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  // Nur in der Testkopie einen Schreibfehler auslösen. Der nächste Klick muss wieder funktionieren.
+  sql("create trigger test_hinweis before insert on statistik_gesehen begin select raise(abort, 'Test'); end");
+  try {
+    await markieren();
+    assert.ok(await bis(async () => (await js("document.body.innerText")).includes("Markierung nicht gespeichert")), "sichtbarer Schreibfehler");
+    assert.equal(sql("select count(*) from statistik_gesehen"), "0");
+  } finally {
+    sql("drop trigger test_hinweis");
+  }
+  await markieren();
   assert.ok(await bis(async () => (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "gesehen");
   assert.equal(sql("select count(*) || '|' || (von = (select id from users where email = 'test-cockpit@example.invalid')) from statistik_gesehen"), "1|1");
   assert.deepEqual(await reiter(), ["Übersicht", "Besucher", "Hinweise"]);
@@ -183,7 +193,7 @@ try {
   await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Wieder als neu')).click()");
   assert.ok(await bis(async () => (await js("document.body.innerText")).includes("1 neu")), "wieder als neu");
   assert.equal(sql("select count(*) from statistik_gesehen"), "0");
-  await js("[...document.querySelectorAll('section[aria-labelledby=hinweise-titel] details button')].find((b) => b.textContent.includes('Gesehen')).click()");
+  await markieren();
   assert.ok(await bis(async () => (await js("document.body.innerText")).includes("Keine neuen Hinweise.")), "wieder gesehen");
   await geh("/admin/statistik");
   assert.equal(await js("!!document.querySelector('a[href=\"/admin/statistik/hinweise\"].mt-4')"), false, "Zeile weg");

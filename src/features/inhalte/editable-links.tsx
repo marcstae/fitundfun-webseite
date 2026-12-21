@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { cockpit, speichern } from "@/lib/cockpit";
+import { cockpit, geaendert, speichern } from "@/lib/cockpit";
 import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -99,7 +99,9 @@ function LinkForm({
       return;
     }
     await run(async () => {
-      const link = await speichern<LinkRecord>("links", item?.id, { titel, url, ...(!item && { sort: nextSort }) });
+      const data = { titel: titel.trim(), url: url.trim() };
+      const link = await speichern<LinkRecord>("links", item?.id,
+        item ? { ...geaendert(item, data), vorher: JSON.stringify(item) } : { ...data, sort: nextSort });
       onSaved(link);
     });
   };

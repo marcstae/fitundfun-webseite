@@ -126,12 +126,12 @@ try {
   const kontakt = sql("select id from seiten where slug='kontakt'");
   const editor = (m, pfad, body) => api(pfad, { method: m, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const seitenR = kontakt
-    ? await editor("PATCH", `/api/collections/seiten/records/${kontakt}`, { titel: "Nach dem Backup" })
+    ? await editor("PATCH", `/api/collections/seiten/records/${kontakt}`, { titel: "Nach dem Backup", vorher: JSON.stringify({ titel: sql("select titel from seiten where slug='kontakt'") }) })
     : await editor("POST", "/api/collections/seiten/records", { slug: "kontakt", titel: "Nach dem Backup" });
   assert.equal(seitenR.status, 200, "Kontakt geändert");
   assert.equal((await editor("POST", "/api/collections/links/records", { titel: "Link nach dem Backup", url: "https://example.com/nach", sort: 99 })).status, 200);
   const einst = sql("select id from einstellungen limit 1");
-  assert.equal((await editor("PATCH", `/api/collections/einstellungen/records/${einst}`, { statistik_aufbewahrung: aufbewahrungB1 === "1" ? "2" : "1" })).status, 200);
+  assert.equal((await editor("PATCH", `/api/collections/einstellungen/records/${einst}`, { statistik_aufbewahrung: aufbewahrungB1 === "1" ? "2" : "1", vorher: JSON.stringify({ statistik_aufbewahrung: aufbewahrungB1 }) })).status, 200);
   await fetch(`${W}/api/revalidate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ secret: lies("rev-secret") }) });
   await sleep(800);
   assert.match(await seiteText("/kontakt"), /Nach dem Backup/, "Änderung öffentlich sichtbar");

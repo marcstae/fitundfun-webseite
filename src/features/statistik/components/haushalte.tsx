@@ -102,7 +102,7 @@ export function Haushalt({ haus, info, hinweis }: { haus: Haus; info: Map<string
     <article className="rounded-2xl border border-ink/10 p-4">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+          <p className="flex flex-wrap items-center gap-2 wrap-anywhere font-semibold text-ink">
             {mitglieder.length > 1 ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-900 ring-1 ring-sky-200">
                 <Home className="size-3" aria-hidden /> Haushalt

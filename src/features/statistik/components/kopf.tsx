@@ -5,7 +5,7 @@ import { ratenText, wochenText, type Hinweis } from "../hinweise";
 import { cn } from "@/lib/utils";
 
 /** Kopf der Statistik: Titel und die Unterseiten «Übersicht», «Besucher» und «Hinweise» (mit der Zahl der offenen). */
-export function StatistikKopf({ aktiv, offen }: { aktiv: "uebersicht" | "besucher" | "hinweise"; offen: number }) {
+export function StatistikKopf({ aktiv, offen }: { aktiv: "uebersicht" | "besucher" | "hinweise"; offen?: number }) {
   const seiten = [
     { key: "uebersicht", href: "/admin/statistik", label: "Übersicht" },
     { key: "besucher", href: "/admin/statistik/besucher", label: "Besucher" },
@@ -36,6 +36,11 @@ export function StatistikKopf({ aktiv, offen }: { aktiv: "uebersicht" | "besuche
           </Link>
         ))}
       </nav>
+      {offen === undefined && (
+        <p role="alert" className="mt-4 text-sm font-semibold text-ink">
+          Der Stand der Hinweise ist momentan nicht verfügbar. Bitte die Seite nochmals laden.
+        </p>
+      )}
     </>
   );
 }

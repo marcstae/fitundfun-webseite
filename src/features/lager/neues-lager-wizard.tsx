@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { lagerzeitFehler } from "@/lib/datum";
 import { cockpit } from "@/lib/cockpit";
 import { Button } from "@/components/ui/button";
 import { SaveDialog, useSaveAction } from "@/components/edit/save-dialog";
@@ -11,9 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 /** "Neues Lager anlegen" — 2-Schritt-Wizard (Jahr + Daten). */
-export function NeuesLagerButton() {
+export function NeuesLagerButton({ nextJahr }: { nextJahr: number }) {
   const router = useRouter();
-  const nextJahr = new Date().getFullYear() + 1;
   const [open, setOpen] = React.useState(false);
   const [jahr, setJahr] = React.useState(String(nextJahr));
   const [von, setVon] = React.useState("");
@@ -22,16 +22,9 @@ export function NeuesLagerButton() {
 
   const submit = async () => {
     const j = Number(jahr);
-    if (!j || j < 2007 || j > 2100) {
-      toast.error("Bitte ein gültiges Jahr eingeben (z. B. 2027).");
-      return;
-    }
-    if (!!von !== !!bis) {
-      toast.error("Bitte beide Daten ausfüllen oder den Zeitraum vorerst leer lassen.");
-      return;
-    }
-    if (von && bis && new Date(bis) < new Date(von)) {
-      toast.error("Das Enddatum muss nach dem Startdatum liegen.");
+    const fehler = lagerzeitFehler(j, von, bis);
+    if (fehler) {
+      toast.error(fehler);
       return;
     }
     let createdId = "";
@@ -81,6 +74,8 @@ export function NeuesLagerButton() {
           <Input
             id="nl-jahr"
             type="number"
+            min={1900}
+            max={2100}
             inputMode="numeric"
             placeholder={String(nextJahr)}
             value={jahr}

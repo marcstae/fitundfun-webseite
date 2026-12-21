@@ -24,8 +24,8 @@ export default async function AdminStatistikPage({
 
   return (
     <div className="@container/statistik">
-      <StatistikKopf aktiv="uebersicht" offen={hinweise?.offen.length ?? 0} />
-      <HinweisZeile offen={hinweise?.offen ?? []} />
+      <StatistikKopf aktiv="uebersicht" offen={hinweise?.offen.length} />
+      {hinweise && <HinweisZeile offen={hinweise.offen} />}
 
       {/* Eine Auswahl über beide Gruppen; Saisons nur mit Daten, neueste zuerst (Aufbewahrung begrenzt die Zahl). */}
       <nav aria-label="Zeitraum" className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">

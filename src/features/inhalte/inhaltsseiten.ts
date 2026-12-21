@@ -1,4 +1,5 @@
 import type { KontaktRecord } from "../../lib/pb-types.ts";
+import { telefonLink } from "../../lib/telefon.ts";
 import { isValidHttpUrl } from "../../lib/url.ts";
 
 /**
@@ -111,12 +112,12 @@ export function lagerhausInhalt(daten: unknown): LagerhausInhalt {
   const S = LAGERHAUS_STANDARD;
   const website = text(d.website, S.website);
   return {
-    // Name, Adresse und Abschnittstitel dürfen nicht leer sein.
+    // Name und Adresse dürfen nicht leer sein.
     name: text(d.name, "") || S.name,
     adresse: text(d.adresse, "") || S.adresse,
     website: isValidHttpUrl(website) ? website : "",
     fakten: eintraege(d.fakten, S.fakten),
-    infosTitel: text(d.infosTitel, "") || S.infosTitel,
+    infosTitel: text(d.infosTitel, S.infosTitel),
     infos: eintraege(d.infos, S.infos),
     hinweis: text(d.hinweis, S.hinweis),
   };
@@ -130,9 +131,9 @@ export const NOTFALL_STANDARD = {
 };
 export type NotfallKontakt = typeof NOTFALL_STANDARD;
 
-/** Nur Ziffern, Leerzeichen und + ( ) / - mit mindestens drei Ziffern, damit der Anruf-Link funktioniert. */
+/** Auch Kurzwahlen zulassen. Entscheidend ist, was im Anruf-Link übrig bleibt. */
 export function telefonGueltig(telefon: string) {
-  return /^[+\d\s()/-]+$/.test(telefon) && (telefon.match(/\d/g) || []).length >= 3;
+  return /^\+?[\d\s()/.-]+$/.test(telefon) && /^\+?\d{3,}$/.test(telefonLink(telefon));
 }
 
 /** Nie gespeichert: bisherige Pistenrettung. Leere oder ungültige Nummer: keine Notfall-Karte. */
@@ -148,7 +149,8 @@ export function notfallKontakt(daten: unknown): NotfallKontakt {
  */
 export function sichtbarerKontakt(kontakt: KontaktRecord, zugang: boolean) {
   const email = kontakt.email?.trim() || "";
-  const telefon = kontakt.telefon?.trim() || "";
+  const nummer = kontakt.telefon?.trim() || "";
+  const telefon = telefonGueltig(nummer) ? nummer : "";
   const emailFrei = !kontakt.email_geschuetzt || zugang;
   const telefonFrei = !kontakt.telefon_geschuetzt || zugang;
   return {

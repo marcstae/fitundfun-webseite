@@ -24,9 +24,12 @@ async function ladeHinweise(pb: PocketBase, dokument = "") {
       console.error("fitundfun: Hinweise nicht lesbar", e);
       return null;
     }),
-    pb.collection("statistik_gesehen").getFullList<GesehenRecord>({ expand: "von", fields: "id,schluessel,stand,updated,expand.von.name,expand.von.email" }).catch(() => [] as GesehenRecord[]),
+    pb.collection("statistik_gesehen").getFullList<GesehenRecord>({ expand: "von", fields: "id,schluessel,stand,updated,expand.von.name,expand.von.email" }).catch((e) => {
+      console.error("fitundfun: Bearbeitungsstand der Hinweise nicht lesbar", e);
+      return null;
+    }),
   ]);
-  if (!daten) return null;
+  if (!daten || !gesehen) return null;
   const wer = (g: GesehenRecord) => g.expand?.von?.name || g.expand?.von?.email || "";
   const liste = gesehen.map((g) => ({ id: g.id, schluessel: g.schluessel, stand: g.stand, updated: g.updated, wer: wer(g) }));
   return { ...daten, ...hinweisListe(daten.personen, daten.wochen, liste, undefined, daten.passwortTage) };

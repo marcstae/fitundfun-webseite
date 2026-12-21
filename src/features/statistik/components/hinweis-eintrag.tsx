@@ -2,14 +2,14 @@ import { IconKachel, StufePill, GeraetIcon, Einordnung, Beleg, JahreStreifen } f
 import { EreignisListe } from "./ereignisse";
 import { WochenSaeulen, MeterListe, PasswortTage } from "./hinweis-diagramme";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { hinweisTitel } from "./kopf";
 import { passwortText, pbZeit, personTitel, seitenName, zeitspanne } from "../formatierung";
 import { einstiegText, ALTE_ADRESSE, browser, herkunftGruppen, herkunftName } from "../herkunft";
 import { anbieter, dafuer, einschaetzung, ratenText, wochenText, type Hinweis } from "../hinweise";
 import { type WochenBeleg, type BesucherDetail, type Gesehen, type Person, type Woche } from "../typen";
 import { kurzDatum, tagPlus, zuerichTag } from "../zeitraum";
-import { alsGesehen, wiederOeffnen } from "../actions";
+import { HinweisMarkierung } from "./hinweis-markierung";
 
 const GESEHEN = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zurich" });
 
@@ -67,22 +67,7 @@ export function Eintrag({
         <div className="sm:hidden">{stufe}</div>
         {h.art === "person" ? <PersonInhalt h={h} detail={detail ?? null} jahreAlle={jahreAlle} /> : h.art === "woche" ? <WochenInhalt h={h} woche={woche ?? null} alleWochen={alleWochen} /> : <RatenInhalt h={h} tage={tage} personen={personen} />}
         <div className="flex flex-wrap items-center gap-2">
-          {gesehen ? (
-            <form action={wiederOeffnen}>
-              <input type="hidden" name="schluessel" value={h.schluessel} />
-              <button type="submit" className="inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-bold text-ink ring-1 ring-ink/10 hover:bg-ink/5">
-                <RotateCcw className="size-4" aria-hidden /> Wieder als neu
-              </button>
-            </form>
-          ) : (
-            <form action={alsGesehen}>
-              <input type="hidden" name="schluessel" value={h.schluessel} />
-              <input type="hidden" name="stand" value={h.stand} />
-              <button type="submit" className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-bold text-white hover:bg-ink/90">
-                <Check className="size-4" aria-hidden /> Gesehen
-              </button>
-            </form>
-          )}
+          <HinweisMarkierung schluessel={h.schluessel} stand={h.stand} gesehen={!!gesehen} />
           {h.art === "person" ? <Knopf href={`/admin/statistik/besucher/${h.person.besucher}`}>Alle Einzelheiten</Knopf> : null}
           <Knopf href={`/admin/statistik/besucher?tag=${h.art === "person" ? zuerichTag(pbZeit(h.person.letzter)) : h.art === "woche" ? h.woche.montag : h.tag.tag}${h.art === "person" ? `#b-${h.person.besucher}` : ""}`}>Am Tag ansehen</Knopf>
         </div>

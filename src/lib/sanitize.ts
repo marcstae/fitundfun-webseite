@@ -23,7 +23,9 @@ const WHITELIST = {
 
 export function sanitizeRichText(html: string): string {
   if (!html) return "";
-  return sanitizeHtml(html, WHITELIST);
+  const sicher = sanitizeHtml(html, WHITELIST);
+  // Der Editor lässt beim Leeren z. B. <p><br></p> stehen.
+  return sicher.replace(/<[^>]+>|&nbsp;/g, "").trim() ? sicher : "";
 }
 
 export function richTextToPlainText(html: string): string {

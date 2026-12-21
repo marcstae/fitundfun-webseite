@@ -1,6 +1,5 @@
 import { editorPB } from "@/features/auth/admin-auth";
 import type { DokumentRecord, LagerRecord, FotoalbumRecord } from "@/lib/pb-types";
-import { sanitizeRichText } from "@/lib/sanitize";
 
 export async function lagerListe() {
   const pb = await editorPB();
@@ -27,5 +26,5 @@ export async function lagerBearbeiten(id: string) {
     pb.collection("dokumente").getFullList<DokumentRecord>({ filter, sort: "sort,name" }),
     pb.collection("fotoalben").getList<FotoalbumRecord>(1, 1, { filter }),
   ]);
-  return { lager: { ...lager, beschreibung: sanitizeRichText(lager.beschreibung) }, dokumente, fotoalbum: albums.items[0] ?? null };
+  return { lager, dokumente, fotoalbum: albums.items[0] ?? null };
 }

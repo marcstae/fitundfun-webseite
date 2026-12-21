@@ -8,18 +8,19 @@ import type { SeiteRecord } from "@/lib/pb-types";
 
 /** Seite speichern (beim ersten Mal anlegen) und die Website neu aufbauen. */
 export async function seiteSpeichern(
-  id: string | undefined,
+  seite: SeiteRecord | null,
   slug: string,
   // bilder: [Datei] ersetzt die Bilder der Seite, [] entfernt sie.
-  data: Pick<SeiteRecord, "titel"> & Partial<Pick<SeiteRecord, "inhalt">> & { daten?: unknown; bilder?: File[] }
+  data: Partial<Pick<SeiteRecord, "titel" | "inhalt">> & { daten?: object; bilder?: File[] }
 ) {
   const form = new FormData();
-  if (!id) form.set("slug", slug);
-  form.set("titel", data.titel);
+  if (seite) form.set("vorher", JSON.stringify(seite));
+  else form.set("slug", slug);
+  if (data.titel !== undefined) form.set("titel", data.titel);
   if (data.inhalt !== undefined) form.set("inhalt", data.inhalt);
-  if (data.daten !== undefined) form.set("daten", JSON.stringify(data.daten));
+  if (data.daten && Object.keys(data.daten).length) form.set("daten", JSON.stringify(data.daten));
   if (data.bilder) form.set("bilder", data.bilder[0] ?? "");
-  return speichern<SeiteRecord>("seiten", id, form);
+  return speichern<SeiteRecord>("seiten", seite?.id, form);
 }
 
 export function Block({ titel, text, children }: { titel: string; text: string; children: React.ReactNode }) {

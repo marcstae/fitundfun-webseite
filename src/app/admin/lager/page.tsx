@@ -7,6 +7,9 @@ import { NeuesLagerButton } from "@/features/lager/neues-lager-wizard";
 
 export default async function AdminLagerPage() {
   const lager = await lagerListe();
+  const jahre = new Set(lager.map((eintrag) => eintrag.jahr));
+  let nextJahr = new Date().getFullYear() + 1;
+  while (jahre.has(nextJahr) && nextJahr < 2100) nextJahr++;
   return (
     <div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -17,12 +20,12 @@ export default async function AdminLagerPage() {
             Entwürfe vorbereiten, Lager veröffentlichen und abgeschlossene Jahre archivieren.
           </p>
         </div>
-        <NeuesLagerButton />
+        <NeuesLagerButton nextJahr={nextJahr} />
       </div>
 
       {lager.length === 0 ? (
         <div className="mt-8 rounded-[1.75rem] border border-dashed border-ink/15 bg-white p-8 text-center">
-          <h2 className="camp-display text-2xl text-ink">Noch kein Lager vorhanden</h2>
+          <h2 className="camp-display wrap-anywhere text-2xl text-ink">Noch kein Lager vorhanden</h2>
           <p className="mt-2 text-sm text-muted">Lege das erste Lager als Entwurf an.</p>
         </div>
       ) : (

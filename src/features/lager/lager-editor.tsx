@@ -11,8 +11,9 @@ import { Label } from "@/components/ui/label";
 import { EditableDokumentList } from "@/features/dokumente/dokument-editor";
 import { MinimalEditor } from "@/components/edit/minimal-editor";
 import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
-import { cockpit } from "@/lib/cockpit";
-import { isoToDateInput } from "@/lib/datum";
+import { cockpit, geaendert } from "@/lib/cockpit";
+import { sanitizeRichText } from "@/lib/sanitize";
+import { isoToDateInput, lagerzeitFehler } from "@/lib/datum";
 import { isValidHttpUrl } from "@/lib/url";
 import type { DokumentRecord, FotoalbumRecord, LagerPublikationsstatus, LagerRecord } from "@/lib/pb-types";
 
@@ -23,22 +24,38 @@ interface LoadedData {
 }
 
 /** Felder des Formulars, so wie sie in den Eingaben stehen. */
-function formularAus(lager: LagerRecord, fotoalbum: FotoalbumRecord | null) {
+function formularAus(lager: LagerRecord, fotoUrl: string) {
   return {
     jahr: String(lager.jahr),
     titel: lager.titel || "",
     von: dateInput(lager.datum_von),
     bis: dateInput(lager.datum_bis),
-    beschreibung: lager.beschreibung || "",
+    beschreibung: sanitizeRichText(lager.beschreibung),
     teilnehmer: lager.teilnehmer ? String(lager.teilnehmer) : "",
     aktivitaeten: (lager.aktivitaeten || []).join("\n"),
-    fotoUrl: fotoalbum?.url || "",
+    fotoUrl,
     videoUrl: lager.youtube_url || "",
     quelleUrl: lager.quelle_url || "",
     status: (lager.status || "entwurf") as LagerPublikationsstatus,
   };
 }
 type LagerFormular = ReturnType<typeof formularAus>;
+
+function lagerDaten(f: LagerFormular) {
+  return {
+    jahr: Number(f.jahr),
+    titel: f.titel.trim(),
+    datum_von: f.von,
+    datum_bis: f.bis,
+    beschreibung: sanitizeRichText(f.beschreibung),
+    teilnehmer: Number(f.teilnehmer),
+    aktivitaeten: f.aktivitaeten.split("\n").map((item) => item.trim()).filter(Boolean),
+    youtube_url: f.videoUrl.trim(),
+    quelle_url: f.quelleUrl.trim(),
+    status: f.status,
+  };
+}
+
 export function LagerEditor({ initial }: { initial: LoadedData | null }) {
   if (!initial) return <p role="alert">Das Lager konnte nicht geladen werden.</p>;
   return <LagerFormularEditor initial={initial} />;
@@ -49,30 +66,30 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
   const [lager, setLager] = React.useState(initial.lager);
   const [fotoUrlVorher, setFotoUrlVorher] = React.useState(initial.fotoalbum?.url || "");
   const id = lager.id;
-  const { wert: formular, setWert: setFormular, dirty, alsGespeichert } = useFormular(formularAus(lager, initial.fotoalbum));
+  const geladen = React.useMemo(() => formularAus(lager, fotoUrlVorher), [lager, fotoUrlVorher]);
+  const { wert: formular, setWert: setFormular, dirty, nachSpeichern } = useFormular(geladen);
   const { jahr, titel, von, bis, beschreibung, teilnehmer, aktivitaeten, fotoUrl, videoUrl, quelleUrl, status } = formular;
   const { saving, run } = useSaveAction();
 
   const change = <K extends keyof LagerFormular>(feld: K, value: LagerFormular[K]) =>
-    setFormular((aktuell) => ({ ...aktuell, [feld]: value }));
+    setFormular((aktuell) => ({
+      ...aktuell,
+      ...(feld === "jahr" && aktuell.titel === `Lager ${aktuell.jahr}` ? { titel: `Lager ${value}` } : {}),
+      [feld]: value,
+    }));
 
   const save = async () => {
-    const abgeschickt = formular;
-    const numericYear = Number(jahr);
-    if (!numericYear || numericYear < 1900 || numericYear > 2100) {
-      toast.error("Bitte ein gültiges Lagerjahr eingeben.");
+    const fehler = lagerzeitFehler(Number(jahr), von, bis, status === "veroeffentlicht");
+    if (fehler) {
+      toast.error(fehler);
       return;
     }
     if (!titel.trim()) {
       toast.error("Bitte einen Titel eingeben.");
       return;
     }
-    if (status === "veroeffentlicht" && (!von || !bis)) {
-      toast.error("Vor dem Veröffentlichen braucht das Lager einen Zeitraum.");
-      return;
-    }
-    if (von && bis && new Date(bis) < new Date(von)) {
-      toast.error("Das Enddatum muss nach dem Startdatum liegen.");
+    if (!Number.isSafeInteger(Number(teilnehmer)) || Number(teilnehmer) < 0) {
+      toast.error("Bitte eine ganze Anzahl ab 0 eingeben oder das Feld leer lassen.");
       return;
     }
     if (fotoUrl.trim() && !isValidHttpUrl(fotoUrl.trim())) {
@@ -88,27 +105,17 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
       return;
     }
 
-    const ok = await run(async () => {
+    await run(async () => {
       const updated = await cockpit<LagerRecord>(`lager/${id}`, "POST", {
+        ...geaendert(lagerDaten(geladen), lagerDaten(formular)),
+        vorher: JSON.stringify(lager),
         fotoUrl: fotoUrl.trim(),
         fotoUrlVorher,
-        jahr: numericYear,
-        titel: titel.trim(),
-        datum_von: von ? new Date(von).toISOString() : "",
-        datum_bis: bis ? new Date(bis).toISOString() : "",
-        beschreibung,
-        teilnehmer: teilnehmer ? Number(teilnehmer) : null,
-        aktivitaeten: aktivitaeten.split("\n").map((item) => item.trim()).filter(Boolean),
-        youtube_url: videoUrl.trim(),
-        quelle_url: quelleUrl.trim(),
-        status,
-        statusVorher: lager.status,
       });
       setLager(updated);
       setFotoUrlVorher(fotoUrl.trim());
+      nachSpeichern(formular, formularAus(updated, fotoUrl.trim()));
     }, "Speichern fehlgeschlagen — ist das Lagerjahr bereits vorhanden?");
-    // Was beim Klick in den Feldern stand, ist gespeichert; danach Getipptes bleibt ungespeichert.
-    if (ok) alsGespeichert(abgeschickt);
   };
 
   const remove = async () => {
@@ -126,7 +133,7 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
     }
   };
 
-  const previewHref = `/lager/${lager.jahr}${status === "entwurf" ? "?vorschau=1" : ""}`;
+  const previewHref = `/lager/${lager.jahr}${lager.status === "entwurf" ? "?vorschau=1" : ""}`;
 
   return (
     <div className="pb-4">
@@ -137,11 +144,12 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
       <div className="mt-3 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Lager bearbeiten</p>
-          <h1 className="camp-display mt-2 text-3xl text-ink sm:text-5xl">{titel || `Lager ${jahr}`}</h1>
-          <p className="mt-2 text-sm font-semibold text-muted">{statusText(status)}</p>
+          <h1 className="camp-display mt-2 wrap-anywhere text-3xl text-ink sm:text-5xl">{lager.titel || `Lager ${lager.jahr}`}</h1>
+          <p className="mt-2 text-sm font-semibold text-muted">{statusText(lager.status)}</p>
+          {dirty && <p className="mt-1 text-sm text-muted">Die Vorschau zeigt den gespeicherten Stand von {lager.jahr}.</p>}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Link href={previewHref} target="_blank" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-ink/10 bg-white px-4 text-sm font-bold text-ink hover:bg-sand">
+          <Link href={previewHref} target="_blank" title="Vorschau des gespeicherten Stands" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-ink/10 bg-white px-4 text-sm font-bold text-ink hover:bg-sand">
             <Eye className="size-4" /> Vorschau
           </Link>
           <Button onClick={save} disabled={saving || !dirty} className="h-11">
@@ -155,16 +163,17 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Status" htmlFor="lager-status">
               <select id="lager-status" value={status} onChange={(event) => change("status", event.target.value as LagerPublikationsstatus)} className="flex h-12 w-full rounded-xl border border-ink/15 bg-white px-4 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30">
-                <option value="entwurf">Entwurf – nicht öffentlich</option>
-                <option value="veroeffentlicht">Veröffentlicht – aktuelles Lager</option>
-                <option value="archiviert">Archiviert – früheres Lager</option>
+                <option value="entwurf">Entwurf</option>
+                <option value="veroeffentlicht">Veröffentlicht</option>
+                <option value="archiviert">Archiviert</option>
               </select>
             </Field>
             <div className="rounded-xl bg-sand p-4 text-sm font-semibold leading-relaxed text-muted">
+              {status !== lager.status && <strong className="block">Nach dem Speichern</strong>}
               {status === "entwurf"
                 ? "Du kannst alle Inhalte vorbereiten und über «Vorschau» kontrollieren."
                 : status === "veroeffentlicht"
-                  ? "Dieses Lager wird aktuell angezeigt; das bisher veröffentlichte Lager wird automatisch archiviert."
+                  ? "Dieses Lager erscheint als aktuelles Lager. Ein anderes veröffentlichtes Lager wird automatisch archiviert."
                   : "Dieses Lager erscheint unter den früheren Lagerjahren."}
             </div>
           </div>
@@ -177,10 +186,11 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
         <Section title="Grunddaten" description="Diese Angaben erscheinen auf der Lagerseite. Änderungen hier mit «Speichern» sichern.">
           <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
             <Field label="Jahr" htmlFor="lager-jahr">
-              <Input id="lager-jahr" type="number" inputMode="numeric" value={jahr} onChange={(event) => change("jahr", event.target.value)} />
+              <Input id="lager-jahr" type="number" min={1900} max={2100} inputMode="numeric" value={jahr} onChange={(event) => change("jahr", event.target.value)} />
             </Field>
             <Field label="Titel" htmlFor="lager-titel">
-              <Input id="lager-titel" value={titel} onChange={(event) => change("titel", event.target.value)} />
+              <Input id="lager-titel" value={titel} onChange={(event) => change("titel", event.target.value)} aria-describedby="lager-titel-hilfe" />
+              <p id="lager-titel-hilfe" className="text-xs text-muted">Eigene Titel erscheinen unter dem Lagerpass und im Browser-Tab. Der Standardtitel «Lager {jahr}» folgt dem Jahr.</p>
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -194,7 +204,7 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
           <Field label="Beschreibung">
             <MinimalEditor label="Beschreibung" value={beschreibung} onChange={(value) => change("beschreibung", value)} placeholder="Das Wichtigste zum Lager…" />
           </Field>
-          <Field label="Anzahl Teilnehmende (optional)" htmlFor="lager-teilnehmer">
+          <Field label="Anzahl Teilnehmende (leer oder 0 für keine Angabe)" htmlFor="lager-teilnehmer">
             <Input id="lager-teilnehmer" type="number" inputMode="numeric" min="0" className="max-w-xs" value={teilnehmer} onChange={(event) => change("teilnehmer", event.target.value)} />
           </Field>
           <Field label="Aktivitäten (eine pro Zeile)" htmlFor="lager-aktivitaeten">

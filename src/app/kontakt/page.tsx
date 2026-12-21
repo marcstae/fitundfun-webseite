@@ -31,8 +31,8 @@ export default async function KontaktPage() {
   ].filter((block) => block.items.length > 0);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
-      <h1 className="camp-display text-4xl leading-none text-ink sm:text-6xl">
+    <div className="mx-auto w-full max-w-6xl wrap-anywhere px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
+      <h1 className="camp-display hyphens-auto text-4xl leading-none text-ink sm:text-6xl">
         {seite?.titel || KONTAKT_TITEL}
       </h1>
 

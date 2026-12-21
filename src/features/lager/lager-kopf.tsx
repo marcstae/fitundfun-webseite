@@ -41,6 +41,9 @@ export function LagerKopf({ lager, schnee, pisten }: {
           {schnee && <Bergbericht schnee={schnee} pisten={pisten} />}
         </div>
       </header>
+      {lager.titel && lager.titel !== `Lager ${lager.jahr}` ? (
+        <p className="mt-4 wrap-anywhere px-1 font-display text-xl text-ink sm:text-2xl">{lager.titel}</p>
+      ) : null}
     </div>
   );
 }

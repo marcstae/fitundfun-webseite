@@ -15,7 +15,7 @@ export function ZeitplanFormular({ stand, gesperrt, speichert, speichern }: {
   speichern: (plan: Zeitplan & { behalten: number }) => Promise<boolean>;
 }) {
   const plan = zeitplanAusCron(stand.cron);
-  const { wert: zeitplan, setWert: setZeitplan, dirty, alsGespeichert } = useFormular({
+  const { wert: zeitplan, setWert: setZeitplan, dirty, nachSpeichern } = useFormular({
     ...(plan ?? { rhythmus: "taeglich" as const, uhrzeit: "03:00", wochentag: 0 }),
     behalten: stand.behalten || 7,
   });
@@ -23,7 +23,8 @@ export function ZeitplanFormular({ stand, gesperrt, speichert, speichern }: {
 
   async function absenden(event: React.FormEvent) {
     event.preventDefault();
-    if (await speichern(zeitplan)) alsGespeichert(zeitplan);
+    const plan = rhythmus === "aus" ? { ...zeitplan, behalten: stand.behalten || 7 } : zeitplan;
+    if (await speichern(plan)) nachSpeichern(zeitplan, plan);
   }
 
   return (

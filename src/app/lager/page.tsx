@@ -14,8 +14,8 @@ export default async function ArchivPage() {
   const lager = await getLager();
   const aktuelleLager = lager.filter((eintrag) => eintrag.status === "veroeffentlicht");
   const vergangeneLager = lager.filter((eintrag) => eintrag.status === "archiviert");
-  const erstesJahr = vergangeneLager.at(-1)?.jahr || aktuelleLager.at(-1)?.jahr;
-  const letztesJahr = aktuelleLager[0]?.jahr || vergangeneLager[0]?.jahr;
+  const erstesJahr = lager.at(-1)?.jahr;
+  const letztesJahr = lager[0]?.jahr;
 
   return (
     <div className="bg-sand">
@@ -92,7 +92,7 @@ function CurrentCampCard({ lager }: { lager: LagerRecord }) {
           {formatDateRange(lager.datum_von, lager.datum_bis)}
         </span>
         <p className="mt-3 text-sm leading-relaxed text-white/60">
-          Alle Informationen und Dokumente zum nächsten Lager.
+          Alle Informationen und Dokumente zu diesem Lager.
         </p>
       </div>
     </Link>

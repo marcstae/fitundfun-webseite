@@ -31,11 +31,24 @@ const NB_LONG = [
 // UTC lesen, sonst verschiebt sich das Datum westlich von UTC um einen Tag.
 const asDate = (d: string | Date) => (typeof d === "string" ? new Date(d) : d);
 
+/** Gemeinsame Regeln für Entwürfe, veröffentlichte und historische Lager. */
+export function lagerzeitFehler(jahr: number, von: string, bis: string, oeffentlich = false) {
+  if (!Number.isInteger(jahr) || jahr < 1900 || jahr > 2100) return "Bitte ein ganzes Lagerjahr von 1900 bis 2100 eingeben.";
+  if (!von && !bis) return oeffentlich ? "Vor dem Veröffentlichen braucht das Lager einen Zeitraum." : null;
+  if (!von || !bis) return "Bitte Start- und Enddatum gemeinsam ausfüllen oder beide leer lassen.";
+  if (bis < von) return "Das Enddatum darf nicht vor dem Startdatum liegen.";
+  if (![von, bis].some((datum) => datum.startsWith(jahr + "-"))) {
+    return "Das Lagerjahr muss zum Start- oder Enddatum passen. Bitte Jahr oder Zeitraum anpassen.";
+  }
+  return null;
+}
+
 /** "30. Jan – 6. Feb 2027" — de-CH, ohne führende Null beim Tag. */
 export function formatDateRange(von: string | Date, bis: string | Date): string {
   const a = asDate(von);
   const b = asDate(bis);
-  return `${a.getUTCDate()}. ${NB[a.getUTCMonth()]} – ${b.getUTCDate()}. ${NB[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
+  const startjahr = a.getUTCFullYear() === b.getUTCFullYear() ? "" : ` ${a.getUTCFullYear()}`;
+  return `${a.getUTCDate()}. ${NB[a.getUTCMonth()]}${startjahr} – ${b.getUTCDate()}. ${NB[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
 }
 
 const WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];

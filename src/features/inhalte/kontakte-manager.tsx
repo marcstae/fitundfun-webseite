@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Lock, Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { cockpit, speichern } from "@/lib/cockpit";
+import { cockpit, geaendert, speichern } from "@/lib/cockpit";
 import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,7 @@ import { SaveDialog, SortierPfeile, useReihenfolge, useSaveAction } from "@/comp
 import { telefonAnzeige } from "@/lib/telefon";
 import type { KontaktgruppeRecord, KontaktRecord } from "@/lib/pb-types";
 import { GruppenManager } from "./gruppen-manager";
+import { telefonGueltig } from "./inhaltsseiten";
 import { Block } from "./inhaltsseiten-editor";
 
 /** Kontakte und Gruppen teilen sich den Stand: Gruppennamen in der einen, Anzahl Kontakte in der anderen Liste. */
@@ -19,7 +20,7 @@ export function KontaktVerwaltung(initial: { kontakte: KontaktRecord[]; gruppen:
   const [gruppen, setGruppen] = React.useState(initial.gruppen);
   return (
     <>
-      <Block titel="Kontaktpersonen" text="Name, E-Mail und Telefon, je öffentlich oder nur mit Lagerpasswort. Änderungen hier werden sofort gespeichert.">
+      <Block titel="Kontaktpersonen" text="Name, E-Mail und Telefon, je öffentlich oder nur mit Lagerpasswort. Pfeile ändern die Reihenfolge innerhalb der Gruppe. Für einen Gruppenwechsel den Kontakt bearbeiten.">
         <KontakteManager items={kontakte} setItems={setKontakte} gruppen={gruppen} />
       </Block>
       <Block titel="Gruppen" text="Überschriften über den Kontaktpersonen, in dieser Reihenfolge. Eine Gruppe ohne Kontakte erscheint nicht auf der Seite.">
@@ -36,7 +37,14 @@ function KontakteManager({ items, setItems, gruppen }: {
 }) {
   const [dialog, setDialog] = React.useState<KontaktRecord | "neu" | null>(null);
 
-  const reihenfolge = useReihenfolge(items, setItems, "kontakte");
+  // Die Website zeigt die Gruppen nacheinander. Die Sortierung speichert weiterhin eine einzige Liste.
+  const gruppiert = new Map(gruppen.map((g) => [g.id, [] as KontaktRecord[]]));
+  const ohneGruppe: KontaktRecord[] = [];
+  for (const item of items) (gruppiert.get(item.gruppe) ?? ohneGruppe).push(item);
+  const zeilen = [...gruppiert.values(), ohneGruppe].flatMap((liste) =>
+    liste.map((it, rang) => ({ it, rang, anzahl: liste.length }))
+  );
+  const { move, gesperrt } = useReihenfolge(zeilen.map(({ it }) => it), setItems, "kontakte");
   const { run } = useSaveAction();
   const del = async (it: KontaktRecord) => {
     if (!window.confirm(`«${it.name}» löschen?`)) return;
@@ -55,11 +63,11 @@ function KontakteManager({ items, setItems, gruppen }: {
         </Button>
       </div>
       <ul className="mt-3 space-y-1.5">
-        {items.map((it, index) => (
+        {zeilen.map(({ it, rang, anzahl }, index) => (
           <li key={it.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg bg-ink/[0.03] px-3 py-2 text-sm">
             <span className="min-w-0 flex-1 basis-40">
               <span className="block truncate font-semibold">{it.name}</span>
-              <span className="block text-xs font-semibold text-muted">{gruppen.find((g) => g.id === it.gruppe)?.name ?? "Ohne Gruppe"}</span>
+              <span className="block wrap-anywhere text-xs font-semibold text-muted">{gruppen.find((g) => g.id === it.gruppe)?.name ?? "Ohne Gruppe"} · {rang + 1} von {anzahl}</span>
               {[
                 [it.email, it.email_geschuetzt],
                 [telefonAnzeige(it.telefon || ""), it.telefon_geschuetzt],
@@ -73,7 +81,7 @@ function KontakteManager({ items, setItems, gruppen }: {
               )}
             </span>
             <span className="flex shrink-0 gap-1">
-              <SortierPfeile name={it.name} index={index} anzahl={items.length} {...reihenfolge} />
+              <SortierPfeile name={it.name} index={rang} anzahl={anzahl} move={(_, delta) => move(index, delta)} gesperrt={gesperrt} />
               <button onClick={() => setDialog(it)} className={ICON_BUTTON} aria-label={`${it.name} bearbeiten`}>
                 <Pencil className="size-4" />
               </button>
@@ -135,8 +143,8 @@ function KontaktForm({
       toast.error("Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.");
       return;
     }
-    if (telefon.trim() && !/^\+?[\d\s()/.-]{6,40}$/.test(telefon.trim())) {
-      toast.error("Bitte eine gültige Telefonnummer eingeben (Ziffern, Leerzeichen, +) oder das Feld leer lassen.");
+    if (telefon.trim() && !telefonGueltig(telefon.trim())) {
+      toast.error("Bitte eine Telefonnummer mit mindestens drei Ziffern eingeben oder das Feld leer lassen.");
       return;
     }
     await run(async () => {
@@ -149,9 +157,8 @@ function KontaktForm({
         gruppe,
       };
       // Beim Bearbeiten nur Geändertes und den geladenen Stand: PocketBase lehnt Veraltetes ab (cockpit.js).
-      const geaendert = Object.entries(data).filter(([feld, wert]) => wert !== item?.[feld as keyof typeof data]);
       onSaved(await speichern<KontaktRecord>("kontakte", item?.id,
-        item ? { ...Object.fromEntries(geaendert), vorher: JSON.stringify(item) } : { ...data, sort: nextSort }));
+        item ? { ...geaendert(item, data), vorher: JSON.stringify(item) } : { ...data, sort: nextSort }));
     });
   };
 

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface DropzoneProps {
-  /** MIME-Typen, «image/*» oder Endungen wie «.docx», kommagetrennt. */
+  /** MIME-Typen oder Endungen wie «.docx», kommagetrennt. */
   accept?: string;
   /** Lesbare Formatangabe für Fehlermeldungen, z. B. «PDF oder Word (.docx)». */
   formats?: string;
@@ -27,6 +27,8 @@ export function useDateiUrl(file: File | null) {
   return url;
 }
 
+export const BILDFORMATE = "image/jpeg,image/png,image/webp";
+
 export function Dropzone({
   accept = "application/pdf",
   formats = "eine passende Datei",
@@ -41,21 +43,17 @@ export function Dropzone({
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = React.useState(false);
 
-  const handleFiles = (files: FileList | null) => {
+  const auswahl = React.useRef(0);
+  const handleFiles = async (files: FileList | null) => {
     const file = files?.[0];
-    if (!file) return;
+    if (!file || inputRef.current?.matches(":disabled")) return;
+    const nummer = ++auswahl.current;
     const name = file.name.toLowerCase();
     // Manche Handys liefern bei Word-Dateien keinen MIME-Typ, deshalb auch die Endung prüfen.
     const ok = accept
       .split(",")
       .map((type) => type.trim())
-      .some((type) =>
-        type.startsWith(".")
-          ? name.endsWith(type)
-          : type.endsWith("/*")
-            ? file.type.startsWith(type.slice(0, -1))
-            : type === file.type
-      );
+      .some((type) => type.startsWith(".") ? name.endsWith(type) : type === file.type);
     if (!ok) {
       toast.error(`Dieses Format geht hier nicht – bitte ${formats} wählen.`);
       return;
@@ -64,6 +62,23 @@ export function Dropzone({
       toast.error(`Datei zu gross – höchstens ${maxSizeMB} MB.`);
       return;
     }
+    if (accept === BILDFORMATE) {
+      const bild = new Image();
+      bild.src = URL.createObjectURL(file);
+      try {
+        await bild.decode();
+      } catch {
+        if (auswahl.current === nummer) toast.error("Das Bild kann nicht geöffnet werden. Bitte eine andere Datei wählen.");
+        return;
+      } finally {
+        URL.revokeObjectURL(bild.src);
+      }
+      if (auswahl.current !== nummer || !inputRef.current) return;
+      if (inputRef.current.matches(":disabled")) {
+        toast.error("Das Bild war beim Speichern noch nicht geprüft. Bitte nach dem Speichern nochmals wählen.");
+        return;
+      }
+    }
     onFile(file);
   };
 
@@ -71,7 +86,7 @@ export function Dropzone({
     <button
       type="button"
       onClick={() => inputRef.current?.click()}
-      className="mt-3 inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-bold text-white hover:bg-ink sm:px-5"
+      className="mt-3 inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-bold text-white hover:bg-ink sm:px-5"
     >
       <UploadCloud className="size-5" aria-hidden />
       {label}
@@ -82,7 +97,7 @@ export function Dropzone({
     <div
       onDragOver={(e) => {
         e.preventDefault();
-        setDragOver(true);
+        if (!inputRef.current?.matches(":disabled")) setDragOver(true);
       }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => {
@@ -96,14 +111,14 @@ export function Dropzone({
       )}
     >
       {preview ? (
-        <div className="flex items-center gap-4 text-left">
+        <div className="flex flex-wrap items-center gap-4 text-left">
           {video ? (
             // #t=0.1: Safari zeigt sonst kein erstes Bild.
             <video src={`${preview}#t=0.1`} muted playsInline preload="metadata" aria-hidden className={VORSCHAU} />
           ) : (
             <img src={preview} alt="" className={VORSCHAU} />
           )}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-[1_1_10rem]">
             {currentName ? <p className="truncate text-sm font-semibold text-ink">{currentName}</p> : null}
             <p className="mt-0.5 hidden text-xs text-muted sm:block">{hint || "Datei hierher ziehen oder"}</p>
             {waehlen}
@@ -139,4 +154,4 @@ export function Dropzone({
   );
 }
 
-const VORSCHAU = "aspect-video w-24 shrink-0 rounded-lg bg-sand object-cover sm:w-40";
+const VORSCHAU = "aspect-video w-24 max-w-full shrink-0 rounded-lg bg-sand object-cover sm:w-40";

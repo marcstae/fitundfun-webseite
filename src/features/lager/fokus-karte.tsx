@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, CheckCircle2, CircleAlert, Eye, FileText, Images, Video } from "lucide-react";
 import { uebersicht } from "./queries";
 import type { LagerRecord } from "@/lib/pb-types";
+import { richTextToPlainText } from "@/lib/sanitize";
 import { formatDateRange } from "@/lib/datum";
 
 type Daten = Awaited<ReturnType<typeof uebersicht>>;
@@ -35,7 +36,7 @@ export function FokusKarte({
 
   const checks = [
     { label: "Zeitraum", ok: !!lager.datum_von && !!lager.datum_bis, icon: CalendarDays },
-    { label: "Beschreibung", ok: !!lager.beschreibung?.trim(), icon: FileText },
+    { label: "Beschreibung", ok: !!richTextToPlainText(lager.beschreibung), icon: FileText },
     { label: "Dokumente", ok: data.dokumente.some((d) => d.lager === lager.id), icon: FileText },
     { label: "Fotoalbum", ok: data.fotoalben.some((f) => f.lager === lager.id), icon: Images },
     { label: "Video", ok: !!lager.youtube_url, icon: Video },

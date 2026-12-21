@@ -65,7 +65,7 @@ export function PersonDetail({ daten: { person: p, ereignisse, gleicheIp }, jahr
         </div>
       ) : null}
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="mt-5 grid gap-3 min-[28rem]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
         {/* Aus der Datenbank, nicht aus dem Verlauf: Der zeigt höchstens die neuesten 2000 Ereignisse. */}
         <Kennzahl icon={Eye} titel="Seiten angeschaut" wert={p.seiten} kachel="bg-slate-100 text-slate-700" />
         <Kennzahl icon={Download} titel="Downloads" wert={p.alleDownloads} unter="je Dokument und Tag" kachel="bg-blue-100 text-blue-800" />

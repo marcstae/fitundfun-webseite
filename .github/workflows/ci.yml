@@ -31,14 +31,14 @@ jobs:
         with:
           node-version: 26 # wie node:26-alpine im Dockerfile
           cache: npm
-      - run: npm ci --no-fund
+      - name: Laufzeit- und Entwicklungspakete auf bekannte Sicherheitslücken prüfen
+        run: npm audit --include=dev
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - name: Aufräumen alter Deploy-Kopien (scripts/deploy.sh)
         run: bash tests/deploy-aufraeumen.sh
-      - name: Sicherheitslücken in Laufzeitpaketen
-        run: npm audit --omit=dev
       # Ohne PocketBase und Secrets, wie beim Docker-Build auf dem Server.
       - run: npm run build
       - name: PocketBase wie im Produktivcontainer

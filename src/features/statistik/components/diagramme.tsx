@@ -47,7 +47,7 @@ export function Aktivitaet({ titel, zeitraum, daten, jetzt, vorher, aenderungen,
   kompakt?: boolean;
 }) {
   const router = useRouter();
-  const [felder, setFelder] = React.useState<Feld[]>(kompakt ? ["besucher", "downloads"] : ["besucher"]);
+  const [felder, setFelder] = React.useState<Feld[]>(["besucher", "downloads"]);
   const [vergleich, setVergleich] = React.useState(false);
   const [tag, setTag] = React.useState("");
   const [zoom, setZoom] = React.useState<[number, number] | null>(null);

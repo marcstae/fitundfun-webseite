@@ -171,14 +171,6 @@ export async function LagerDetail({ lager, weiter, fotos }: {
             <ArrowLeft className="size-4" aria-hidden /> Alle Lager
           </Link>
         </nav>
-        {schnee?.messung && (
-          <p className="text-sm text-muted">
-            Schneehöhe Val Miez (2191 m) ·{" "}
-            <a href="https://www.slf.ch" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-              WSL-Institut für Schnee- und Lawinenforschung SLF
-            </a>
-          </p>
-        )}
       </div>
     </article>
   );

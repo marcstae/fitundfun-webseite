@@ -58,7 +58,7 @@
   align-items: center;
   justify-content: space-between;
   min-height: clamp(56px, 11cqw, 66px);
-  column-gap: 6px;
+  column-gap: 4px;
   padding: 4px var(--rand);
   background: white;
   font-size: clamp(13px, 3.8cqw, 16px);

@@ -126,7 +126,10 @@ try {
     await geh("/admin/statistik?zeitraum=saison-2025");
     await oeffneTabelle();
     assert.match(await js(`${haupt}.innerText`), /Saison 2025\/26 · pro Tag[\s\S]*Vorsaison 2024\/25/);
-    assert.equal(await js(`${haupt}.querySelectorAll('polyline').length`), 1);
+    assert.deepEqual(await js(`[...${haupt}.querySelectorAll('button[aria-pressed=true]')].map(b => b.textContent)`), ["Besucher", "Downloads"]);
+    assert.equal(await js(`${haupt}.querySelectorAll('polyline').length`), 2);
+    await js(`${haupt}.querySelectorAll('button[aria-pressed]')[2].click()`);
+    assert.ok(await bis(() => js(`${haupt}.querySelectorAll('polyline').length === 1`)), "Downloads ausblenden");
     assert.equal(await js(`${haupt}.querySelectorAll('path[stroke-dasharray]').length`), 0);
     const zeilen = await tabelle();
     assert.equal(zeilen.length, 365);

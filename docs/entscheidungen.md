@@ -383,3 +383,9 @@ Jedes Bild hat einen eigenen geschützten Datensatz. Die Website prüft bei jede
 Beim [Abgleich mit Jimdo](https://github.com/marcstae/fitundfun-webseite/issues/25) passten alle 110 unterschiedlichen Downloads bytegenau zum Bestand. Ein Download von 2026 und ein Foto von 2009 kamen doppelt vor. Für 2007 bis 2010 bleiben 255 einzelne Fotos. Die 51 Bilder ohne Jahresangabe ordnen wir aufgrund der abgebildeten Urkunden und des Uploads im November 2015 dem Lager 2015 zu. Die beiden Picasa-Links von 2011 und 2012 führten auf Fehlerseiten. Aus drei Teilnehmerlisten, zwei Blogbeiträgen samt Kommentaren und einem Rückblick auf die frühere Seite entstanden sechs geschützte Dokumente.
 
 Unter **Inhalte → Lagerarchiv** bearbeitet die Lagerleitung Überschriften, Einleitung und Kartentexte von `/lager`. Die Zeitspanne ergibt sich aus den Lagern. Eine Beschreibung beim einzelnen Jahr hat Vorrang vor dem allgemeinen Kartentext.
+
+### E-37 Lint-Prüfung parallel ausführen
+
+Am 21. Dezember 2026 ergänzen wir E-21. Bei `npm run lint` bestimmt ESLint mit [`--concurrency auto`](https://eslint.org/blog/2025/08/multithread-linting/), wie viele Dateien es parallel prüft. In zehn lokalen Vergleichen sank die Laufzeit im Median von 3,89 auf 3,28 Sekunden. Bei 1’231 Prüffällen waren alle 666 Fehler und 129 Warnungen samt Fundstellen identisch.
+
+Mit den bisherigen React-Regeln lief die Kombination aus Oxlint und ESLint langsamer als ESLint allein mit derselben Parallelisierung. Die schnellere Variante nutzte [experimentelle React-Compiler-Regeln](https://oxc.rs/docs/guide/usage/linter/plugins). Wir behalten die Next.js-Regeln und die Importgrenzen aus E-21 bei. Das [Upgrade auf ESLint 10](https://github.com/marcstae/fitundfun-webseite/issues/22) bleibt offen.

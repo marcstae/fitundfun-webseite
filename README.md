@@ -72,7 +72,7 @@ set +a
 | Prüfung | Befehl |
 | --- | --- |
 | Typen, Lint und Unit-Tests | `npm run typecheck && npm run lint && npm test` |
-| Produktionsbuild und Laufzeitpakete | `npm run build && npm audit --omit=dev` |
+| Sicherheitsprüfung aller npm-Pakete und Produktionsbuild | `npm audit --include=dev && npm run build` |
 | Aufbewahrung der Deploy-Kopien | `bash tests/deploy-aufraeumen.sh` |
 | Migration, Zugriffsrechte, Website und Speicherschutz mit Beispieldaten | `E2E=1 bash tests/integration.sh` |
 | Gesamtlauf inklusive Statistik und Wiederherstellung auf einer Datenkopie | `bash tests/alle.sh` |

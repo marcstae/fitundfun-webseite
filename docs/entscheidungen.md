@@ -389,3 +389,7 @@ Unter **Inhalte → Lagerarchiv** bearbeitet die Lagerleitung Überschriften, Ei
 Am 21. Dezember 2026 ergänzen wir E-21. Bei `npm run lint` bestimmt ESLint mit [`--concurrency auto`](https://eslint.org/blog/2025/08/multithread-linting/), wie viele Dateien es parallel prüft. In zehn lokalen Vergleichen sank die Laufzeit im Median von 3,89 auf 3,28 Sekunden. Bei 1’231 Prüffällen waren alle 666 Fehler und 129 Warnungen samt Fundstellen identisch.
 
 Mit den bisherigen React-Regeln lief die Kombination aus Oxlint und ESLint langsamer als ESLint allein mit derselben Parallelisierung. Die schnellere Variante nutzte [experimentelle React-Compiler-Regeln](https://oxc.rs/docs/guide/usage/linter/plugins). Wir behalten die Next.js-Regeln und die Importgrenzen aus E-21 bei. Das [Upgrade auf ESLint 10](https://github.com/marcstae/fitundfun-webseite/issues/22) bleibt offen.
+
+### E-38 npm-Pakete vor der Installation prüfen
+
+Seit dem 21. Dezember 2026 prüft die [CI](../.github/workflows/ci.yml) mit [`npm audit --include=dev`](https://docs.npmjs.com/cli/v11/commands/npm-audit/) die Versionen aus `package-lock.json`. Auch Entwicklungswerkzeuge wie ESLint führen Code in der CI aus. Meldet npm eine bekannte Schwachstelle, stoppt der Lauf vor der Installation. Die Prüfung ersetzt keine Sicherheitsupdates für Pakete ausserhalb des regulären Supports.

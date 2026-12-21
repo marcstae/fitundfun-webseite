@@ -69,15 +69,22 @@ export function Bergbericht({ schnee, pisten }: { schnee: Schneestand; pisten: P
         </>
       )}
       {messung && (
-        <span className={ladeSeit >= schnee.aktualisierenAb ? "invisible" : undefined} title="Naturschnee in Val Miez auf 2191 m">
+        <a
+          href="https://www.slf.ch"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={ladeSeit >= schnee.aktualisierenAb ? "invisible" : undefined}
+          title="Naturschnee in Val Miez auf 2191 m · WSL-Institut für Schnee- und Lawinenforschung SLF"
+        >
           <span className={styles.wert}>
             <Snowflake aria-hidden />{messung.cm} cm<span className="sr-only"> Naturschnee</span>
+            <span className="text-xs text-muted underline underline-offset-2">SLF</span>
           </span>
           <span className={styles.detail}>
             Val Miez<span className={pisten ? styles.hoehe : undefined}>, 2191 m</span> · <span className="sr-only">Stand </span>
             <time dateTime={new Date(messung.zeit).toISOString()}>{UHR.format(messung.zeit)}</time>
           </span>
-        </span>
+        </a>
       )}
     </>
   );

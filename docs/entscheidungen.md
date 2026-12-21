@@ -326,6 +326,8 @@ Der Pass nennt Messort, Höhe und Schweizer Messzeit. Die [Station Val Miez](htt
 
 ### E-30 Offene Pisten und Anlagen während des Lagers
 
+Den Ort des Quellenlinks zur Schneehöhe regelt seit dem 21. Dezember 2026 E-32.
+
 Am 18. Dezember 2026 ergänzen wir E-25 und E-29. Vom Anreise- bis zum Abreisetag eines veröffentlichten Lagers (Zürcher Kalender) zeigen wir im Platz des Countdowns die offenen Pisten und Anlagen. Beide Zahlen verlinken direkt auf den passenden Abschnitt im [Wintersportbericht von Surselva Tourismus](https://www.surselva.info/de/wintersportbericht/berichte/winterbericht). So passen sie mit der Schneehöhe in eine Zeile. Die Dokumente bleiben gleich darunter. Der [Quellenlink für die Schneehöhe](https://www.slf.ch/de/services-und-produkte/slf-datenservice/) steht gut sichtbar am Ende der Lagerseite.
 
 Der Server liest bei Bedarf alle fünf Minuten die [JSON-Daten des Berichts](https://api.surselva.info/de/wintersportbericht/berichte/winterbericht). Massgeblich sind die Summen für `breil-brigels`. Das Zählen der Pisten pro Lift würde mehrere doppelt erfassen. Ändert sich das Datenformat oder fällt der Bericht aus, bleiben die Links ohne Zahlen stehen. Null zeigen wir nur, wenn der Bericht tatsächlich null offene Pisten oder Anlagen meldet.
@@ -333,3 +335,7 @@ Der Server liest bei Bedarf alle fünf Minuten die [JSON-Daten des Berichts](htt
 ### E-31 Sitemap ohne geschätzte Änderungsdaten
 
 Am 18. Dezember 2026 enthielt die [Sitemap](../src/app/sitemap.ts) für die Startseite bei jedem Abruf eine neue Änderungszeit. Beim Lager 2027 stand der künftige Anreisetag darin. Wir lassen das optionale Feld `lastmod` weg, bis sich die letzte inhaltliche Änderung einer Seite verlässlich bestimmen lässt. [Google berücksichtigt nur verlässliche Änderungsdaten](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap?hl=de).
+
+### E-32 Schneequelle direkt beim Messwert
+
+Seit dem 21. Dezember 2026 verlinkt die Schneehöhe im Lagerpass wieder direkt auf das SLF. Das Kürzel «SLF» neben dem Messwert hält die [Quelle](https://www.slf.ch/de/services-und-produkte/slf-datenservice/) sichtbar. Die separate Zeile unter «Alle Lager» entfällt.

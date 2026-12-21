@@ -15,24 +15,23 @@ const GERAETE = [
 export function GeraeteBalken({ geraete }: { geraete: { name: string; anzahl: number }[] }) {
   const werte = GERAETE.map((g) => geraete.find((x) => x.name === g.name)?.anzahl ?? 0);
   const prozent = anteile(werte);
-  if (!werte.some(Boolean)) return null;
+  if (!werte.some(Boolean)) return <Leer />;
   return (
-    <div className="mt-6">
-      <p className="mb-2 text-sm font-bold text-ink">Geräte</p>
+    <div>
       <div className="flex h-7 gap-[2px] overflow-hidden rounded-[4px]" role="img" aria-label={GERAETE.map((g, i) => `${g.label} ${prozent[i]} %`).join(", ")}>
         {GERAETE.map((g, i) =>
           werte[i] ? (
-            <div key={g.name} className="flex items-center pl-2 text-xs font-bold text-white" style={{ width: `${prozent[i]}%`, background: g.farbe }}>
-              {prozent[i] >= 12 ? `${prozent[i]} %` : ""}
+            <div key={g.name} className="flex min-w-0 items-center justify-center text-xs font-bold text-white" style={{ width: `${prozent[i]}%`, background: g.farbe }}>
+              {prozent[i] >= 16 ? `${prozent[i]} %` : ""}
             </div>
           ) : null
         )}
       </div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+      <ul className="mt-4 grid gap-3 text-sm text-muted">
         {GERAETE.map((g, i) => (
           <li key={g.name} className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-sm" style={{ background: g.farbe }} aria-hidden />
-            <span className="font-semibold text-ink">{g.label}</span> {werte[i]} ({prozent[i]} %)
+            <span className="mr-auto font-semibold text-ink">{g.label}</span> {werte[i]} ({prozent[i]} %)
           </li>
         ))}
       </ul>

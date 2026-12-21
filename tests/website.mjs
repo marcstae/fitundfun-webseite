@@ -561,7 +561,7 @@ try {
     await geh("/admin/statistik");
     await hydriert("nav[aria-label=Zeitraum] a");
     const titel = await js("[...document.querySelectorAll('main h2')].map((h) => h.textContent)");
-    for (const t of ["Letzte 48 Stunden", "Besucher pro Tag", "Saisonvergleich", "Wann und womit", "Seiten", "Herkunft", "Systeme", "Länder", "Aufbewahrung"]) {
+    for (const t of ["Aktivität", "Letzte 48 Stunden", "Saisonvergleich", "Besuchszeiten", "Geräte", "Seiten", "Herkunft", "Systeme", "Länder", "Aufbewahrung"]) {
       assert.ok(titel.includes(t), t);
     }
     assert.ok(titel.some((t) => t.startsWith("Dokumente")), "Dokumente des Lagers");
@@ -570,7 +570,7 @@ try {
     const saisons = () => js("[...document.querySelectorAll('[role=group][aria-label=Saison] a')].map((a) => a.textContent).join(',')");
     const erwartet = await saisons();
     assert.ok(erwartet.length >= 7, `Saison-Knöpfe: ${erwartet}`);
-    for (const label of ["7 Tage", "30 Tage", "12 Monate", "Alle", erwartet.split(",")[0]]) {
+    for (const label of ["24 Std.", "48 Std.", "7 Tage", "30 Tage", "12 Monate", "Alle", erwartet.split(",")[0]]) {
       await klick(label, "nav[aria-label=Zeitraum] a");
       assert.ok(await bis(async () => (await js("[...document.querySelectorAll('nav[aria-label=Zeitraum] a[aria-current=page]')].map((a) => a.textContent).join()")) === label), label);
       assert.equal(await saisons(), erwartet, `Saisons bei «${label}»`);

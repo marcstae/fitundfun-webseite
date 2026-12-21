@@ -25,7 +25,16 @@ routerAdd("GET", "/api/statistik", (e) => {
   const bis = q.get("bis") || "9999-12-31";
   const tag = /^\d{4}-\d{2}-\d{2}$/;
   if (!tag.test(von) || !tag.test(bis) || bis < von) throw new BadRequestError("Ungültiger Zeitraum.");
-  return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis, q.get("teil") === "kurz"));
+  let fenster;
+  if (q.get("minuten") || q.get("ab") || q.get("ende")) {
+    const minuten = Number(q.get("minuten"));
+    const ab = Number(q.get("ab"));
+    const ende = Number(q.get("ende"));
+    if (![15, 30].includes(minuten) || !/^\d{13}$/.test(q.get("ab")) || !/^\d{13}$/.test(q.get("ende")) ||
+        ende - ab !== 96 * minuten * 60000 || ab % (minuten * 60000)) throw new BadRequestError("Ungültiges Zeitfenster.");
+    fenster = { minuten, ab: new Date(ab).toISOString().replace("T", " "), ende: new Date(ende).toISOString().replace("T", " ") };
+  }
+  return e.json(200, require(`${__hooks}/statistik.js`).auswerten(von, bis, q.get("teil") === "kurz", fenster));
 }, $apis.requireAuth("users"));
 
 // Alle Ereignisse eines Tages fürs Cockpit (/admin/statistik/besuche).

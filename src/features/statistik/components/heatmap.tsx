@@ -28,7 +28,8 @@ export function Heatmap({ raster }: { raster: number[][] }) {
         aria-label="Besucher nach Wochentag und Stunde: Pfeiltasten wählen eine Zelle"
         onKeyDown={taste}
         onBlur={() => setZelle(null)}
-        onPointerLeave={() => setZelle(null)}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse") setZelle(null); }}
+        onPointerCancel={() => setZelle(null)}
         className="relative rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
       >
         <div className="grid grid-cols-[1.75rem_repeat(24,minmax(0,1fr))] gap-[2px]">

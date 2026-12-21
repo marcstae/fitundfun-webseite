@@ -4,7 +4,6 @@ import {
   aeltesteSaison,
   aufbewahrungsWarnung,
   vergleichsZeitraum,
-  vergleichbarkeit,
   saisonJahr,
   saisonName,
   saisons,
@@ -69,29 +68,17 @@ test("vergleichsZeitraum: Saison mit Vorsaison bis zum gleichen Tag, sonst gleic
   assert.equal(vergleichsZeitraum({ key: "1", von: "2027-01-10", bis: "2027-01-10" }).label, "Vortag");
 });
 
-test("vergleichbarkeit: Besucher pro Woche erst nach der Umstellung aufs Saison-Salz vergleichen, pro Tag immer", () => {
-  const ab = "2026-01-01";
-  const mitte = zeitraum("saison-2025", "2026-12-08");
-  // Umstellung mitten in der Saison: pro Woche ohne Vergleich (Kachel und Linie), mit Erklärung.
-  assert.deepEqual(vergleichbarkeit(ab, mitte, vergleichsZeitraum(mitte), true, true), {
-    besucher: false,
-    linie: false,
-    hinweis: " Bis 1. Jan. 2026 zählte dieselbe Person an jedem Tag neu, die Wochen davor sind darum höher; darum noch ohne Vergleich.",
-  });
-  // Saison ganz nach der Umstellung, Vorsaison nicht: nur «ohne Vergleich».
-  const danach = zeitraum("saison-2026", "2026-12-08");
-  assert.deepEqual(vergleichbarkeit(ab, danach, vergleichsZeitraum(danach), true, true), {
-    besucher: false,
-    linie: false,
-    hinweis: " Bis 1. Jan. 2026 zählte dieselbe Person an jedem Tag neu; darum noch ohne Vergleich.",
-  });
-  // Pro Tag über die Umstellung hinweg: Linie bleibt (Personen pro Tag), die Summe in der Kachel nicht.
-  const tage = zeitraum("30", "2026-01-10");
-  assert.deepEqual(vergleichbarkeit(ab, tage, vergleichsZeitraum(tage), false, true), { besucher: false, linie: true, hinweis: "" });
-  // Beide Perioden nach der Umstellung: alles vergleichbar.
-  const spaeter = zeitraum("saison-2027", "2028-03-01");
-  assert.deepEqual(vergleichbarkeit(ab, spaeter, vergleichsZeitraum(spaeter), true, true), { besucher: true, linie: true, hinweis: "" });
-  // Ohne Daten der Vorperiode keine Linie; ohne Umstellungsdatum nie ein Besucher-Vergleich.
-  assert.equal(vergleichbarkeit(ab, spaeter, vergleichsZeitraum(spaeter), true, false).linie, false);
-  assert.deepEqual(vergleichbarkeit("", mitte, vergleichsZeitraum(mitte), true, true), { besucher: false, linie: false, hinweis: "" });
+test("24 und 48 Stunden: 96 Intervalle, Vorperiode endet genau am Anfang des ersten", () => {
+  const jetzt = Date.parse("2026-12-07T23:17:00Z");
+  for (const [key, minuten, utc] of [["24h", 15, "2026-12-06T23:30:00Z"], ["48h", 30, "2026-12-05T23:30:00Z"]] as const) {
+    const z = zeitraum(key, "2026-12-08", jetzt);
+    const davor = vergleichsZeitraum(z);
+    assert.equal(z.fenster?.ab, Date.parse(utc));
+    assert.equal(z.fenster?.minuten, minuten);
+    assert.equal(z.bis, "2026-12-08");
+    assert.equal(z.von, minuten === 15 ? "2026-12-07" : "2026-12-06");
+    assert.equal(davor.fenster?.ende, z.fenster?.ab);
+    assert.equal(z.fenster!.ende - z.fenster!.ab, 96 * minuten * 60000);
+    assert.equal(davor.fenster!.ende - davor.fenster!.ab, 96 * minuten * 60000);
+  }
 });

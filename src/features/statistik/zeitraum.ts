@@ -14,6 +14,8 @@ export function tagPlus(tag: string, tage: number): string {
 
 /** Gleitende Zeiträume bis heute und «Alle»; dazu kommen die Saisons (siehe zeitraum). */
 export const ZEITRAEUME = [
+  { key: "24h", label: "24 Std.", tage: 1 },
+  { key: "48h", label: "48 Std.", tage: 2 },
   { key: "7", label: "7 Tage", tage: 7 },
   { key: "30", label: "30 Tage", tage: 30 },
   { key: "12m", label: "12 Monate", tage: 365 },
@@ -31,21 +33,31 @@ export const saisonName = (jahr: number) => `${jahr}/${String(jahr + 1).slice(2)
 export const tageZwischen = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 
-export type Zeitraum = { key: string; von: string; bis: string };
+export type Zeitraum = { key: string; von: string; bis: string; fenster?: { ab: number; ende: number; minuten: 15 | 30 } };
+
+/** 96 Viertel- bzw. Halbstunden einschliesslich der laufenden. Ende exklusiv. */
+export function stundenFenster(key: "24h" | "48h", jetzt: number) {
+  const minuten = key === "24h" ? 15 : 30;
+  const schritt = minuten * 60_000;
+  const ende = (Math.floor(jetzt / schritt) + 1) * schritt;
+  const ab = ende - 96 * schritt;
+  return { key, von: zuerichTag(new Date(ab)), bis: zuerichTag(new Date(ende - 1)), fenster: { ab, ende, minuten } } as const;
+}
 
 /**
- * Gewählter Zeitraum aus ?zeitraum=: 7, 30, 12m, alle oder saison-2025 (saison = die laufende).
+ * Gewählter Zeitraum aus ?zeitraum=: 24h, 48h, 7, 30, 12m, alle oder saison-2025 (saison = die laufende).
  * Saisons enden am 30. September, die laufende heute. Unbekanntes: 30 Tage. «Alle» fragt ab 2000 ab;
  * die Abfrage setzt den Beginn danach auf den ältesten Eintrag (erst mit der Antwort bekannt).
  */
-export function zeitraum(param: string | undefined, heute = zuerichTag()): Zeitraum {
+export function zeitraum(param: string | undefined, heute = zuerichTag(), jetzt = Date.now()): Zeitraum {
+  if (param === "24h" || param === "48h") return stundenFenster(param, jetzt);
   if (param === "alle") return { key: "alle", von: "2000-01-01", bis: heute };
   const jahr = param === "saison" ? saisonJahr(heute) : Number(/^saison-(\d{4})$/.exec(param ?? "")?.[1]);
   if (jahr >= 2000 && jahr <= saisonJahr(heute)) {
     const ende = `${jahr + 1}-09-30`;
     return { key: `saison-${jahr}`, von: `${jahr}-10-01`, bis: ende < heute ? ende : heute };
   }
-  const z = ZEITRAEUME.find((x) => x.key === param) ?? ZEITRAEUME[1];
+  const z = ZEITRAEUME.find((x) => x.key === param) ?? ZEITRAEUME.find((x) => x.key === "30")!;
   return { key: z.key, von: tagPlus(heute, -(z.tage - 1)), bis: heute };
 }
 
@@ -79,6 +91,10 @@ export function aufbewahrungsWarnung(wert: string, aeltester: string, heute: str
  * ganz), sonst mit dem gleich langen Zeitraum direkt davor.
  */
 export function vergleichsZeitraum(z: Zeitraum): Zeitraum & { label: string } {
+  if (z.fenster) {
+    const key = z.fenster.minuten === 15 ? "24h" : "48h";
+    return { ...stundenFenster(key, z.fenster.ab - 1), label: key === "24h" ? "24 Std. davor" : "48 Std. davor" };
+  }
   const saison = /^saison-(\d{4})$/.exec(z.key);
   if (saison) {
     const vor = Number(saison[1]) - 1;
@@ -87,24 +103,6 @@ export function vergleichsZeitraum(z: Zeitraum): Zeitraum & { label: string } {
   }
   const laenge = tageZwischen(z.von, z.bis) + 1;
   return { key: "vorher", von: tagPlus(z.von, -laenge), bis: tagPlus(z.von, -1), label: laenge === 1 ? "Vortag" : `${laenge} Tage davor` };
-}
-
-/**
- * Was sich mit der Vorperiode vergleichen lässt. Vor «eindeutigAb» (Umstellung aufs Saison-Salz) zählte
- * dieselbe Person an jedem Tag neu. Pro Tag ist das gleich (Personen pro Tag), über mehrere Tage nicht:
- * Eine Person an drei Tagen zählte dreifach. Darum Besucher-Summen (Kachel) und Wochen erst vergleichen,
- * wenn auch die Vorperiode nach der Umstellung liegt; dazu der Satz, warum Wochen höher sind oder der
- * Vergleich fehlt.
- */
-export function vergleichbarkeit(eindeutigAb: string, gewaehlt: Zeitraum, vergleich: Zeitraum, proWoche: boolean, mitVorher: boolean) {
-  const besucher = !!eindeutigAb && vergleich.von >= eindeutigAb;
-  const gemischt = proWoche && !!eindeutigAb && gewaehlt.von < eindeutigAb;
-  const ohneVergleich = proWoche && !!eindeutigAb && mitVorher && !besucher;
-  const hinweis =
-    gemischt || ohneVergleich
-      ? ` Bis ${kurzDatum(eindeutigAb)} ${eindeutigAb.slice(0, 4)} zählte dieselbe Person an jedem Tag neu${gemischt ? ", die Wochen davor sind darum höher" : ""}${ohneVergleich ? "; darum noch ohne Vergleich" : ""}.`
-      : "";
-  return { besucher, linie: mitVorher && (!proWoche || besucher), hinweis };
 }
 
 /** Veränderung in Prozent (gerundet); null, wenn es vorher nichts gab. */

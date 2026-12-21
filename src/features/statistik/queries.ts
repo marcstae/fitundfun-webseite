@@ -36,12 +36,13 @@ async function ladeHinweise(pb: PocketBase, dokument = "") {
 export type Dokument = Pick<DokumentRecord, "id" | "name" | "lager" | "created" | "updated" | "sort" | "sensibel">;
 
 export async function statistikUebersicht(param?: string) {
-  const heute = zuerichTag();
-  const anfrage = zeitraum(param, heute);
+  const jetzt = Date.now();
+  const heute = zuerichTag(new Date(jetzt));
+  const anfrage = zeitraum(param, heute, jetzt);
   const vergleich = vergleichsZeitraum(anfrage);
   const pb = await editorPB();
   const auswerten = <T extends KurzAuswertung = Auswertung>(z: Zeitraum, kurz = false) =>
-    pb.send<T>("/api/statistik", { query: { von: z.von, bis: z.bis, ...(kurz ? { teil: "kurz" } : {}) } }).catch((e) => {
+    pb.send<T>("/api/statistik", { query: { von: z.von, bis: z.bis, ...z.fenster, ...(kurz ? { teil: "kurz" } : {}) } }).catch((e) => {
       console.error("fitundfun: Statistik nicht lesbar", e);
       return null;
     });
@@ -60,7 +61,7 @@ export async function statistikUebersicht(param?: string) {
   // «Alle» beginnt beim ältesten gespeicherten Tag.
   const gewaehlt = anfrage.key === "alle" ? { ...anfrage, von: aeltester || heute } : anfrage;
   return {
-    daten, dokumente, alleLager, einstellungen, hinweise, aeltester, gewaehlt, heute, vergleich,
+    daten, dokumente, alleLager, einstellungen, hinweise, aeltester, gewaehlt, heute, jetzt, vergleich,
     // Ein unvollständiger Vergleichszeitraum überzeichnet das Wachstum.
     vorher: aeltester && aeltester <= vergleich.von ? vorher : null,
   };

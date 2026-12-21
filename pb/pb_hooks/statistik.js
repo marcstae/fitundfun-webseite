@@ -243,42 +243,43 @@ function hinweisDaten(dokument) {
   };
 }
 
-/** Alle Zahlen des Cockpits vom Tag «von» bis «bis» (YYYY-MM-DD, Schweizer Zeit). */
-function auswerten(von, bis, kurz) {
-  const zeitraum = { von: von, bis: bis };
-  const ergebnis = {
-    summen: abfrage(
-      `SELECT COUNT(DISTINCT besucher) AS besucher,
-              COUNT(DISTINCT besucher || tag) AS besuche,
+// Eine Person je Intervall einmal. Die Summen über mehrere Tage zählen Downloads und Freischaltungen je Tag.
+const KENNZAHLEN = `COUNT(DISTINCT besucher) AS besucher,
               COUNT(CASE WHEN typ = 'seite' THEN 1 END) AS seitenaufrufe,
               COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument || tag END) AS downloads,
-              COUNT(DISTINCT CASE WHEN typ = 'freischaltung' THEN besucher || tag END) AS freischaltungen,
-              COUNT(DISTINCT CASE WHEN geraet = 'handy' THEN besucher END) AS handy
-       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND typ != 'fehlversuch'`,
-      { besucher: 0, besuche: 0, seitenaufrufe: 0, downloads: 0, freischaltungen: 0, handy: 0 },
+              COUNT(DISTINCT CASE WHEN typ = 'freischaltung' THEN besucher || tag END) AS freischaltungen`;
+const ZAHLEN = { besucher: 0, seitenaufrufe: 0, downloads: 0, freischaltungen: 0 };
+
+/** UTC-Zeit am Intervallbeginn in Millisekunden. So bleiben beide 2-Uhr-Stunden im Herbst getrennt. */
+function intervalle(minuten, filter, parameter) {
+  return abfrage(
+    `SELECT unixepoch(created) / {:schritt} * {:schritt} * 1000 AS zeit, ${KENNZAHLEN}
+     FROM statistik s WHERE ${filter} AND typ != 'fehlversuch' GROUP BY zeit ORDER BY zeit`,
+    { zeit: 0, ...ZAHLEN },
+    { ...parameter, schritt: minuten * 60 }
+  );
+}
+
+/** Schweizer Kalendertage, bei 24/48 Stunden zusätzlich auf die genauen UTC-Grenzen eingeschränkt. */
+function auswerten(von, bis, kurz, fenster) {
+  const zeitraum = { von, bis, ...fenster };
+  const filter = "s.tag BETWEEN {:von} AND {:bis}" + (fenster ? " AND s.created >= {:ab} AND s.created < {:ende}" : "");
+  const ergebnis = {
+    summen: abfrage(
+      `SELECT ${KENNZAHLEN}, COUNT(DISTINCT besucher || tag) AS besuche
+       FROM statistik s WHERE ${filter} AND typ != 'fehlversuch'`,
+      { ...ZAHLEN, besuche: 0 },
       zeitraum
     )[0],
     tage: abfrage(
-      `SELECT tag, COUNT(DISTINCT besucher) AS besucher,
-              COUNT(CASE WHEN typ = 'seite' THEN 1 END) AS seitenaufrufe,
-              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads,
-              COUNT(DISTINCT CASE WHEN typ = 'freischaltung' THEN besucher END) AS freischaltungen,
-              COUNT(DISTINCT CASE WHEN geraet = 'handy' THEN besucher END) AS handy
-       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND typ != 'fehlversuch' GROUP BY tag ORDER BY tag`,
-      { tag: "", besucher: 0, seitenaufrufe: 0, downloads: 0, freischaltungen: 0, handy: 0 },
+      `SELECT tag, ${KENNZAHLEN} FROM statistik s WHERE ${filter} AND typ != 'fehlversuch' GROUP BY tag ORDER BY tag`,
+      { tag: "", ...ZAHLEN },
       zeitraum
     ),
-    // Je Woche (Montag bis Sonntag) eindeutige Besucher: nicht die Summe der Tage.
-    wochen: abfrage(
-      `SELECT date(tag, 'weekday 0', '-6 days') AS montag, COUNT(DISTINCT besucher) AS besucher,
-              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument || tag END) AS downloads
-       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND typ != 'fehlversuch' GROUP BY montag`,
-      { montag: "", besucher: 0, downloads: 0 },
-      zeitraum
-    ),
+    stunden: intervalle(60, filter, zeitraum),
     seiten: abfrage(
-      `SELECT pfad AS name, COUNT(*) AS anzahl FROM statistik
-       WHERE typ = 'seite' AND tag BETWEEN {:von} AND {:bis} GROUP BY pfad ORDER BY anzahl DESC, pfad LIMIT 10`,
+      `SELECT pfad AS name, COUNT(*) AS anzahl FROM statistik s
+       WHERE typ = 'seite' AND ${filter} GROUP BY pfad ORDER BY anzahl DESC, pfad LIMIT 10`,
       { name: "", anzahl: 0 },
       zeitraum
     ),
@@ -288,14 +289,15 @@ function auswerten(von, bis, kurz) {
       `SELECT CASE WHEN herkunft IN (${MAIL}, 'E-Mail') THEN 'E-Mail' ELSE herkunft END AS name,
               COUNT(DISTINCT besucher) AS anzahl,
               COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN herkunft IN (${MAIL}) THEN herkunft END), '') AS dienste
-       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND herkunft != '' GROUP BY name ORDER BY anzahl DESC, name LIMIT 10`,
+       FROM statistik s WHERE ${filter} AND typ != 'fehlversuch' AND herkunft != '' GROUP BY name ORDER BY anzahl DESC, name LIMIT 10`,
       { name: "", anzahl: 0, dienste: "" },
       zeitraum
     ),
   };
+  if (fenster) ergebnis.fein = intervalle(fenster.minuten, filter, zeitraum);
   // «kurz» (Vergleichszeitraum, Wochen-Hinweis): nur diese Teile; die übrigen lesen teils die ganze Tabelle.
   if (kurz) return ergebnis;
-  const seit48 = new Date(Date.now() - 49 * 3600 * 1000).toISOString().replace("T", " ");
+  const seit48 = new Date(Date.now() - 48 * 3600 * 1000).toISOString().replace("T", " ");
   Object.assign(ergebnis, {
     // Ältester Tag überhaupt: daraus entstehen die Saison-Knöpfe.
     aeltester: abfrage("SELECT COALESCE(MIN(tag), '') AS tag FROM statistik", { tag: "" }, zeitraum)[0].tag,
@@ -309,12 +311,6 @@ function auswerten(von, bis, kurz) {
       { tag: "", besucher: 0, downloads: 0 },
       zeitraum
     ),
-    dokumentTage: abfrage(
-      `SELECT dokument, tag, COUNT(DISTINCT besucher) AS downloads FROM statistik
-       WHERE typ = 'download' AND tag BETWEEN {:von} AND {:bis} GROUP BY dokument, tag ORDER BY tag`,
-      { dokument: "", tag: "", downloads: 0 },
-      zeitraum
-    ),
     // Downloads je Dokument seit seiner letzten Änderung (neue Fassung, umbenannt …), unabhängig vom Zeitraum.
     dokumentSeit: abfrage(
       `SELECT s.dokument, COUNT(DISTINCT s.besucher || s.tag) AS downloads, COUNT(DISTINCT s.besucher) AS personen FROM statistik s
@@ -323,23 +319,8 @@ function auswerten(von, bis, kurz) {
       { dokument: "", downloads: 0, personen: 0 },
       zeitraum
     ),
-    // Letzte 48 Stunden je Stunde (UTC, aus created), unabhängig vom gewählten Zeitraum. Der Umami-Import
-    // trägt seit dem 8.12.2026 die echte Besuchszeit in created (vorher die Importzeit, darum ausgenommen).
-    letzte48: abfrage(
-      `SELECT strftime('%Y-%m-%d %H', created) AS stunde, COUNT(DISTINCT besucher) AS besucher,
-              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads
-       FROM statistik WHERE tag >= {:seitTag} AND created >= {:seit} AND typ != 'fehlversuch' GROUP BY stunde`,
-      { stunde: "", besucher: 0, downloads: 0 },
-      // tag (Schweizer Datum) ist nie vor dem UTC-Datum: grenzt über den Index ein, ohne etwas auszuschliessen.
-      { seit: seit48, seitTag: seit48.slice(0, 10) }
-    ),
-    // Stunde in UTC (created); die Schweizer Stunde rechnet die Website.
-    stunden: abfrage(
-      `SELECT tag, CAST(strftime('%H', created) AS INTEGER) AS stunde, COUNT(DISTINCT besucher) AS besucher
-       FROM statistik WHERE tag BETWEEN {:von} AND {:bis} AND typ != 'fehlversuch' GROUP BY tag, stunde`,
-      { tag: "", stunde: 0, besucher: 0 },
-      zeitraum
-    ),
+    // Das Schweizer Datum liegt nie vor dem UTC-Datum. So grenzt der Tag-Index die Suche ein.
+    letzte48: intervalle(30, "tag >= {:seitTag} AND created >= {:seit}", { seit: seit48, seitTag: seit48.slice(0, 10) }),
     dokumente: abfrage(
       // Der Schutz kann wechseln. Pro ID einmal zählen, beim gelöschten Dokument das historische Schloss behalten.
       `SELECT CASE d.sensibel WHEN 1 THEN 'dokumente_intern' WHEN 0 THEN 'dokumente' ELSE MAX(s.sammlung) END AS sammlung,
@@ -348,7 +329,7 @@ function auswerten(von, bis, kurz) {
        FROM statistik s
        LEFT JOIN dokumente d ON d.id = s.dokument
        LEFT JOIN lager l ON l.id = d.lager
-       WHERE s.typ = 'download' AND s.tag BETWEEN {:von} AND {:bis}
+       WHERE s.typ = 'download' AND ${filter}
        GROUP BY s.dokument
        ORDER BY jahr DESC, downloads DESC, name`,
       { sammlung: "", dokument: "", name: "", jahr: 0, downloads: 0, personen: 0, zuletzt: "" },
@@ -357,8 +338,8 @@ function auswerten(von, bis, kurz) {
   });
   RANGLISTEN.forEach(([schluessel, feld]) => {
     ergebnis[schluessel] = abfrage(
-      `SELECT ${feld} AS name, COUNT(DISTINCT besucher) AS anzahl FROM statistik
-       WHERE tag BETWEEN {:von} AND {:bis} AND typ != 'fehlversuch' AND ${feld} != '' GROUP BY ${feld} ORDER BY anzahl DESC, name LIMIT 10`,
+      `SELECT ${feld} AS name, COUNT(DISTINCT besucher) AS anzahl FROM statistik s
+       WHERE ${filter} AND typ != 'fehlversuch' AND ${feld} != '' GROUP BY ${feld} ORDER BY anzahl DESC, name LIMIT 10`,
       { name: "", anzahl: 0 },
       zeitraum
     );

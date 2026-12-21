@@ -304,9 +304,9 @@ if (process.env.TEST_DATEN === "synthetisch") {
       method: "POST", headers: { Cookie: headers.Cookie, Origin: W, "X-Cockpit": "1" }, body,
     });
   };
-  const neu = await (await senden("lager", { jahr: 2033, titel: "Neues Lager", status: "archiviert" })).json();
-  assert.ok(neu.id);
-  assert.equal((await hochladen(neu.id)).status, 400, "neue Lager bleiben auch archiviert bei Immich");
+  const jahr2023 = sql("select id from lager where jahr=2023 and status='archiviert'");
+  assert.ok(jahr2023);
+  assert.equal((await hochladen(jahr2023)).status, 400, "ab 2023 bleiben auch archivierte Lager bei Immich");
   assert.equal((await hochladen(entwurf)).status, 400, "kein Upload beim aktiven Lager");
   const jahr2009 = sql("select id from lager where jahr=2009");
   const bild = await (await hochladen(jahr2009)).json();

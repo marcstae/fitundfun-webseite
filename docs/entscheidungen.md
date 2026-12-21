@@ -376,7 +376,7 @@ Das Lagerjahr liegt zwischen 1900 und 2100 und entspricht dem Start- oder Endjah
 
 ### E-36 Geschützte Archivfotos und bearbeitbare Lagerübersicht
 
-Am 21. Dezember 2026 ergänzen wir E-03 und E-26. Alte Jimdo-Galerien sollen auch nach dem Ende der früheren Website verfügbar bleiben. [Migration 50](../pb/pb_migrations/1700000050_archivfotos.js) erlaubt lokale Fotos nur für archivierte Lager bis einschliesslich 2026. Für neue Jahrgänge und den direkten Einstieg über `/fotos` bleibt Immich zuständig. Das Cockpit zeigt bei einem bestehenden Immich-Album ohne lokale Bilder keinen zusätzlichen Upload.
+Am 21. Dezember 2026 ergänzen wir E-03 und E-26. Alte Jimdo-Galerien sollen auch nach dem Ende der früheren Website verfügbar bleiben. [Migration 50](../pb/pb_migrations/1700000050_archivfotos.js) legt die Sammlung an. [Migration 51](../pb/pb_migrations/1700000051_archivfotos_bis_2022.js) begrenzt sie auf archivierte Lager bis einschliesslich 2022. Ab 2023 und für den direkten Einstieg über `/fotos` bleibt Immich zuständig. Das Cockpit zeigt bei einem bestehenden Immich-Album ohne lokale Bilder keinen zusätzlichen Upload.
 
 Jedes Bild hat einen eigenen geschützten Datensatz. Die Website prüft bei jeder Vorschau und jedem grossen Bild den Familienzugang oder die Cockpit-Sitzung. So kann die Lagerleitung ein Bild löschen, ohne andere Uploads zu überschreiben. Der Jimdo-Quelllink bleibt im Cockpit, weil die alte Website Teilnehmerlisten und Fotos frei zeigt. Die Dateien und der einmalige Import liegen ausserhalb des öffentlichen Repos (E-04).
 

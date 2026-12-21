@@ -124,7 +124,7 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
 
   const remove = async () => {
     const answer = window.prompt(
-      `Dieses Lager samt Dokumenten und Archivfotos endgültig löschen? Zum Bestätigen ${lager.jahr} eingeben:`
+      `Dieses Lager mit allen zugehörigen Dateien endgültig löschen? Zum Bestätigen ${lager.jahr} eingeben:`
     );
     if (answer !== String(lager.jahr)) return;
     try {
@@ -238,7 +238,7 @@ function LagerFormularEditor({ initial }: { initial: LoadedData }) {
         <section className="rounded-[1.5rem] border border-red-200 bg-red-50 p-5 sm:p-8">
           <h2 className="font-display text-xl text-red-900">Lager löschen</h2>
           <p className="mt-2 max-w-2xl text-sm font-semibold leading-relaxed text-red-800">
-            Normalerweise genügt der Status «Archiviert». Löschen entfernt auch alle Dokumente, Archivfotos und den Fotoalbum-Link dieses Lagers endgültig.
+            Normalerweise genügt der Status «Archiviert». Löschen entfernt auch alle Dokumente{initial.fotos.length > 0 && ", Archivfotos"} und den Fotoalbum-Link dieses Lagers endgültig.
           </p>
           <Button type="button" variant="outline" onClick={remove} className="mt-5 border-red-300 text-red-700 hover:bg-red-100">
             <Trash2 className="size-4" /> Lager endgültig löschen

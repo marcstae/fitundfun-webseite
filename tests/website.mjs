@@ -510,9 +510,13 @@ try {
   });
 
   if (process.env.TEST_DATEN === "synthetisch") {
-    await pruefe("Archivfotos: mehrere hinzufügen, auf kleinem Handy blättern und einzeln löschen", async () => {
+    await pruefe("Archivfotos bis 2022: mehrere hinzufügen, auf kleinem Handy blättern und einzeln löschen", async () => {
       await geh("/admin/lager");
-      const link = await js(`document.querySelector('li:has(a[href="/lager/2009"]) a[href^="/admin/lager/"]').getAttribute('href')`);
+      const bearbeiten = (jahr) => js(`document.querySelector('li:has(a[href="/lager/${jahr}"]) a[href^="/admin/lager/"]').getAttribute('href')`);
+      const link = await bearbeiten(2022);
+      await geh(await bearbeiten(2023));
+      await hydriert("#lager-fotos");
+      assert.equal(await js("!!document.querySelector('#archivfotos')"), false, "2023 nur Immich");
       await geh(link);
       await hydriert("#archivfotos");
       await js(`(async () => {
@@ -527,7 +531,7 @@ try {
       assert.ok(await bis(async () => await anzahl() === 2), "beide Fotos gespeichert");
       await b.groesse(320, 568);
       try {
-        await geh("/lager/2009");
+        await geh("/lager/2022");
         await hydriert("#fotos button");
         await klick("#fotos button");
         assert.ok(await bis(() => js(`document.querySelector('[role=dialog] img')?.naturalWidth > 0`)));
@@ -547,7 +551,7 @@ try {
         await klick("Foto löschen");
         assert.ok(await bis(async () => await anzahl() === rest));
       }
-      await geh("/lager/2009");
+      await geh("/lager/2022");
       assert.equal(await anzahl(), 0);
     });
   }

@@ -1,8 +1,8 @@
 import type { FotoalbumRecord, LagerRecord } from "../../lib/pb-types.ts";
 
-/** Nur frühere Jahrgänge der Jimdo-Seite, wie in Migration 50. */
+/** Ab dem Lager 2023 bleibt Immich zuständig, auch nach der Archivierung (Migration 51). */
 export function hatFotoarchiv(lager: Pick<LagerRecord, "status" | "jahr">) {
-  return lager.status === "archiviert" && lager.jahr <= 2026;
+  return lager.status === "archiviert" && lager.jahr <= 2022;
 }
 
 export function pickNeustesFotoalbum(

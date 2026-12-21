@@ -65,7 +65,7 @@ Kann PocketBase die Markierung nicht lesen oder die Freischaltungen nicht zurüc
 
 ### Einmaliger Import des Jimdo-Archivs mit Migration 50
 
-Beim ersten Deploy mit Migration 50 das private Betriebsdokument unter «Jimdo-Archiv» beachten. Es enthält den einmaligen Compose-Aufruf für das vorbereitete Datenpaket und den Abgleich nach dem Deploy. Die öffentliche Migration legt nur die geschützte Sammlung an. Ein regulärer Start lädt keine Archivfotos von Jimdo.
+Beim ersten Deploy mit den Migrationen 50 und 51 das private Betriebsdokument unter «Jimdo-Archiv» beachten. Es enthält den einmaligen Compose-Aufruf für das vorbereitete Datenpaket und den Abgleich nach dem Deploy. Die öffentlichen Migrationen legen die geschützte Sammlung an und begrenzen sie auf archivierte Lager bis und mit 2022. Ein regulärer Start lädt keine Archivfotos von Jimdo.
 
 Der Datenvergleich zeigt die neue Sammlung, sechs weitere geschützte Dokumente, die Archivseite und ergänzte Lagerbeschreibungen. Der Deploy behält die Kopien bei dieser Abweichung. Die bisherigen Dokumente, Freigaben und Immich-Alben müssen unverändert bleiben. Nach dem Abgleich prüfen, dass das Lagerpasswort auch für Vorschaubilder nötig ist. Anschliessend den neuen Stand inklusive Dateien sichern.
 

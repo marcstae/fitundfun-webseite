@@ -127,7 +127,8 @@ python3 scripts/dokumente_pruefen.py "$KOPIE_VORHER" "$PB_DATA_DIR"
 <summary><strong>Wartung</strong></summary>
 
 - Schemaänderungen als neue [Migration](pb/pb_migrations) anhängen. Vor Next.js-Änderungen die mitgelieferten Anleitungen unter `node_modules/next/dist/docs/` lesen.
-- [Dependabot](.github/dependabot.yml) betreut npm und GitHub Actions. Für [TypeScript](https://github.com/marcstae/fitundfun-webseite/issues/21) und [ESLint](https://github.com/marcstae/fitundfun-webseite/issues/22) gelten vorübergehend Ausnahmen. Bei PocketBase-Updates Version und beide SHA-256-Prüfsummen im [Dockerfile](pb/Dockerfile) aktualisieren.
+- [Dependabot](.github/dependabot.yml) betreut npm und GitHub Actions. Für [TypeScript](https://github.com/marcstae/fitundfun-webseite/issues/21) gilt vorübergehend eine Ausnahme. Bei PocketBase-Updates Version und beide SHA-256-Prüfsummen im [Dockerfile](pb/Dockerfile) aktualisieren.
+- Bei ESLint 10 warnt `npm ci` derzeit wegen der Versionsangaben von `eslint-plugin-react`, `eslint-plugin-import` und `eslint-plugin-jsx-a11y`. [Next.js unterstützt ESLint 10](https://nextjs.org/docs/app/api-reference/config/eslint). Die Installation und `npm run lint` funktionieren mit den Standardeinstellungen von npm.
 - Für die App-Icons [favicon.svg](docs/favicon.svg) bearbeiten und `node scripts/favicon.mjs` ausführen.
 
 </details>

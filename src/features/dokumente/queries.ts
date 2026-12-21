@@ -3,20 +3,23 @@ import type PocketBase from "pocketbase";
 import { cookies } from "next/headers";
 import { FAMILY_ACCESS_COOKIE, hasFamilyAccess, mitFamilienkonto } from "@/features/auth/family-access";
 import { pbRequest } from "@/lib/pb";
-import type { DokumentRecord, FotoalbumRecord } from "@/lib/pb-types";
+import type { DokumentRecord, FotoalbumRecord, LagerRecord } from "@/lib/pb-types";
+import { archivfotos } from "@/features/lager/archivfotos";
 
-export async function getDokumenteForLager(lagerId: string) {
+export async function getDokumenteForLager(lager: LagerRecord) {
   const cookieStore = await cookies();
   const laden = async (pb: PocketBase, accessGranted: boolean) => {
-    const filter = pb.filter("lager = {:id}", { id: lagerId });
-    const [items, albums] = await Promise.all([
+    const filter = pb.filter("lager = {:id}", { id: lager.id });
+    const [items, albums, archiv] = await Promise.all([
       pb.collection("dokumente").getFullList<DokumentRecord>({ filter, sort: "sort,name" }),
       pb.collection("fotoalben").getList<FotoalbumRecord>(1, 1, { filter, fields: accessGranted ? "id,url,lager" : "id" }),
+      archivfotos(pb, lager, accessGranted),
     ]);
     return {
       items: items.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name)),
       fotoalbum: accessGranted ? albums.items[0] ?? null : null,
       hasProtectedPhoto: !!albums.items[0],
+      archiv,
       accessGranted,
     };
   };

@@ -63,6 +63,12 @@ Kann PocketBase die Markierung nicht lesen oder die Freischaltungen nicht zurüc
 - Bei Schlüsselwechsel bleibt die Passwortprüfung über den vorhandenen Hash möglich. Das Cockpit kann den alten Anzeigewert dann nicht entschlüsseln. Das bekannte Passwort erneut speichern, um die Anzeige wiederherzustellen.
 - Aufräumen läuft nur nach erfolgreichem Vergleich und erfolgreicher Cache-Erneuerung. `DEPLOY_BACKUP_BEHALTEN` muss eine positive ganze Zahl sein.
 
+### Einmaliger Import des Jimdo-Archivs mit Migration 50
+
+Beim ersten Deploy mit den Migrationen 50 und 51 das private Betriebsdokument unter «Jimdo-Archiv» beachten. Es enthält den einmaligen Compose-Aufruf für das vorbereitete Datenpaket und den Abgleich nach dem Deploy. Die öffentlichen Migrationen legen die geschützte Sammlung an und begrenzen sie auf archivierte Lager bis und mit 2022. Ein regulärer Start lädt keine Archivfotos von Jimdo.
+
+Der Datenvergleich zeigt die neue Sammlung, sechs weitere geschützte Dokumente, die Archivseite und ergänzte Lagerbeschreibungen. Der Deploy behält die Kopien bei dieser Abweichung. Die bisherigen Dokumente, Freigaben und Immich-Alben müssen unverändert bleiben. Nach dem Abgleich prüfen, dass das Lagerpasswort auch für Vorschaubilder nötig ist. Anschliessend den neuen Stand inklusive Dateien sichern.
+
 ## 4. Konfiguration ausserhalb des Codes
 
 **Cloudflare, Zone `fitund.fun`.** Gleich eingestellt wie `marcstaeuble.ch`, Ausnahme ist die Länderregel:

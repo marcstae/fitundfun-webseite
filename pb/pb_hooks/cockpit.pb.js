@@ -1,4 +1,13 @@
 /// <reference path="../pb_data/types.d.ts" />
+// Auf Jimdo sind Fotos und Teilnehmerlisten frei zugänglich. Die Quelle nur im Cockpit behalten.
+onRecordEnrich((e) => {
+  if (e.requestInfo?.auth?.getString("rolle") !== "editor" &&
+      e.record.getString("quelle_url").startsWith("https://fitundfun.jimdofree.com/")) {
+    e.record.hide("quelle_url");
+  }
+  e.next();
+}, "lager");
+
 onRecordCreateRequest((e) => {
   require(`${__hooks}/cockpit.js`).passwortSchuetzen(e);
 }, "lagerpasswort");

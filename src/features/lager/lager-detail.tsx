@@ -12,6 +12,7 @@ import { YoutubeClickToPlay } from "@/components/youtube-click-to-play";
 import { FamilyUnlock } from "@/features/auth/family-unlock";
 import { DokumentListe } from "@/features/dokumente/dokument-liste";
 import { LagerKopf } from "./lager-kopf";
+import { Fotogalerie } from "./fotogalerie";
 
 // Links auf geschützte Dokumente (aus Mails), die nach dem Freischalten geöffnet werden.
 const WEITER = /^\/api\/download\/dokumente(?:_intern)?\/[a-z0-9]+\/[^/?#]+$/;
@@ -22,7 +23,7 @@ export async function LagerDetail({ lager, weiter, fotos }: {
   fotos?: string;
 }) {
   const [documentResult, links, lagerhaus, schnee, pisten] = await Promise.all([
-    getDokumenteForLager(lager.id),
+    getDokumenteForLager(lager),
     getLinks().catch(() => []),
     getSeite("lagerhaus").catch(() => null),
     // Schnee nur beim aktuellen Lager, nicht im Archiv.
@@ -37,12 +38,13 @@ export async function LagerDetail({ lager, weiter, fotos }: {
   const validFotosUrl = !!fotosUrl && isValidHttpUrl(fotosUrl);
   const validVideoUrl = !!lager.youtube_url && isValidHttpUrl(lager.youtube_url);
   const ytId = youtubeId(lager.youtube_url);
-  const altLink = lager.quelle_url && isValidHttpUrl(lager.quelle_url) ? lager.quelle_url : "";
-
   const locked = !documentResult?.accessGranted;
+  const archiv = documentResult?.archiv;
+  const nurArchiv = archiv?.gesperrt && !documentResult?.hasProtectedPhoto;
+  const altLink = lager.quelle_url && isValidHttpUrl(lager.quelle_url) ? lager.quelle_url : "";
   const weiterId = weiter && WEITER.test(weiter) ? weiter.split("/")[4] : "";
   const vonFotos = fotos === "1";
-  const zeigeFotos = (validFotosUrl && !locked) || (documentResult?.hasProtectedPhoto && locked);
+  const zeigeAlbum = locked ? documentResult?.hasProtectedPhoto || archiv?.gesperrt : validFotosUrl;
 
   return (
     <article className="bg-sand pb-10">
@@ -55,10 +57,12 @@ export async function LagerDetail({ lager, weiter, fotos }: {
       <LagerKopf lager={lager} schnee={schnee} pisten={pisten} />
 
       <div className="mx-auto max-w-2xl space-y-8 px-3 pt-3 sm:space-y-10 sm:px-6">
-        <section id="dokumente" aria-labelledby="dokumente-titel" className={ANKER}>
-          <h2 id="dokumente-titel" className={H2}>Dokumente</h2>
-          <DokumentListe jahr={lager.jahr} dokumente={documentResult?.items} locked={locked} weiterId={weiterId} />
-        </section>
+        {lager.status !== "archiviert" || documentResult?.items.length !== 0 ? (
+          <section id="dokumente" aria-labelledby="dokumente-titel" className={ANKER}>
+            <h2 id="dokumente-titel" className={H2}>Dokumente</h2>
+            <DokumentListe jahr={lager.jahr} dokumente={documentResult?.items} locked={locked} weiterId={weiterId} />
+          </section>
+        ) : null}
 
         {beschreibung || aktivitaeten.length ? (
           <section id="infos" aria-labelledby="infos-titel" className={ANKER}>
@@ -86,29 +90,31 @@ export async function LagerDetail({ lager, weiter, fotos }: {
           </section>
         ) : null}
 
-        {zeigeFotos || validVideoUrl ? (
+        {zeigeAlbum || archiv?.bilder.length || validVideoUrl ? (
           <section id="fotos" aria-labelledby="fotos-titel" className={ANKER}>
-            <h2 id="fotos-titel" className={H2}>Fotos &amp; Video</h2>
+            <h2 id="fotos-titel" className={H2}>{(nurArchiv || archiv?.bilder.length) && !validVideoUrl ? "Fotos" : "Fotos & Video"}</h2>
             <div className="space-y-3">
-              {zeigeFotos ? (
+              {zeigeAlbum ? (
                 <FamilyUnlock
                   href={validFotosUrl ? fotosUrl : null}
                   locked={locked}
                   autoOpen={vonFotos}
+                  nurFreischalten={nurArchiv}
                   className="flex min-h-20 w-full items-center gap-4 rounded-2xl bg-ink px-5 py-4 text-left text-white transition active:bg-navy-950"
                 >
                   <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-light text-ink">
                     {locked ? <Lock className="size-5" aria-hidden /> : <Images className="size-5" aria-hidden />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-bold">Fotoalbum</span>
+                    <span className="block font-bold">{nurArchiv ? "Lagerfotos ansehen" : "Fotoalbum"}</span>
                     <span className="block text-sm text-white/70">
                       {locked ? "Mit Lagerpasswort" : "Ansehen und eigene Fotos hochladen"}
                     </span>
                   </span>
-                  <ArrowUpRight className="size-5 shrink-0 text-white/60" aria-hidden />
+                  {!nurArchiv && <ArrowUpRight className="size-5 shrink-0 text-white/60" aria-hidden />}
                 </FamilyUnlock>
               ) : null}
+              {archiv && archiv.bilder.length > 0 && <Fotogalerie fotos={archiv.bilder} jahr={lager.jahr} />}
               {validVideoUrl ? (
                 ytId ? (
                   <YoutubeClickToPlay id={ytId} />

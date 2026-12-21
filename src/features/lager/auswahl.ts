@@ -1,5 +1,10 @@
 import type { FotoalbumRecord, LagerRecord } from "../../lib/pb-types.ts";
 
+/** Ab dem Lager 2023 bleibt Immich zuständig, auch nach der Archivierung (Migration 51). */
+export function hatFotoarchiv(lager: Pick<LagerRecord, "status" | "jahr">) {
+  return lager.status === "archiviert" && lager.jahr <= 2022;
+}
+
 export function pickNeustesFotoalbum(
   fotoalben: FotoalbumRecord[],
   lager: LagerRecord[]

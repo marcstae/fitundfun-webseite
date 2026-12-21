@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { Block } from "@/features/inhalte/inhaltsseiten-editor";
+import { ArchivEditor } from "@/features/inhalte/archiv-editor";
 import { LagerhausEditor } from "@/features/inhalte/lagerhaus-editor";
 import { KontaktEditor } from "@/features/inhalte/kontakt-editor";
 import { EditableLinks } from "@/features/inhalte/editable-links";
@@ -41,6 +42,8 @@ export default async function AdminInhaltsseitenPage(props: Props) {
       <div className="mt-6 sm:mt-8">
         {bereich.key === "kontakt" ? (
           <KontaktBereich />
+        ) : bereich.key === "archiv" ? (
+          <ArchivEditor seite={await inhaltsseite("archiv")} />
         ) : bereich.key === "lagerhaus" ? (
           <LagerhausEditor seite={await inhaltsseite("lagerhaus")} />
         ) : (

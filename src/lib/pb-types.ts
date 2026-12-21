@@ -38,6 +38,11 @@ export interface FotoalbumRecord {
   updated: string;
 }
 
+export interface Archivfoto {
+  id: string;
+  gruppe: string;
+}
+
 export interface SeiteRecord {
   id: string;
   slug: string;

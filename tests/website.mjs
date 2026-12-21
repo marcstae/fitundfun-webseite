@@ -338,7 +338,7 @@ try {
 
   const cockpit = [
     ["Übersicht", "/admin"], ["Lager", "/admin/lager"], ["Statistik", "/admin/statistik"], ["Startseite", "/admin/website"],
-    ["Kontakt", "/admin/inhaltsseiten/kontakt"], ["Nützliche Links", "/admin/inhaltsseiten/links"],
+    ["Lagerarchiv", "/admin/inhaltsseiten/archiv"], ["Kontakt", "/admin/inhaltsseiten/kontakt"], ["Nützliche Links", "/admin/inhaltsseiten/links"],
     ["Lagerhaus", "/admin/inhaltsseiten/lagerhaus"], ["Konto", "/admin/konto"], ["Backups", "/admin/backups"],
   ];
   for (const [label, ziel] of cockpit) {
@@ -509,6 +509,53 @@ try {
     assert.ok(await bis(async () => !(await js("fetch('/', { cache: 'no-store' }).then((r) => r.text())")).includes("E2E Titel"), 10000), "zurück");
   });
 
+  if (process.env.TEST_DATEN === "synthetisch") {
+    await pruefe("Archivfotos bis 2022: mehrere hinzufügen, auf kleinem Handy blättern und einzeln löschen", async () => {
+      await geh("/admin/lager");
+      const bearbeiten = (jahr) => js(`document.querySelector('li:has(a[href="/lager/${jahr}"]) a[href^="/admin/lager/"]').getAttribute('href')`);
+      const link = await bearbeiten(2022);
+      await geh(await bearbeiten(2023));
+      await hydriert("#lager-fotos");
+      assert.equal(await js("!!document.querySelector('#archivfotos')"), false, "2023 nur Immich");
+      await geh(link);
+      await hydriert("#archivfotos");
+      await js(`(async () => {
+        const input = document.querySelector("#archivfotos");
+        const bild = await (await fetch("/hero-poster.jpg")).blob();
+        const auswahl = new DataTransfer();
+        for (const name of ["eins.jpg","zwei.jpg"]) auswahl.items.add(new File([bild], name, { type: "image/jpeg" }));
+        input.files = auswahl.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      const anzahl = () => js(`document.querySelectorAll('img[src^="/api/archivfoto/"][src*="?klein"]').length`);
+      assert.ok(await bis(async () => await anzahl() === 2), "beide Fotos gespeichert");
+      await b.groesse(320, 568);
+      try {
+        await geh("/lager/2022");
+        await hydriert("#fotos button");
+        await klick("#fotos button");
+        assert.ok(await bis(() => js(`document.querySelector('[role=dialog] img')?.naturalWidth > 0`)));
+        assert.ok(await js(`document.querySelector('[aria-label="Nächstes Foto"]').getBoundingClientRect().bottom <= innerHeight`));
+        await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight" });
+        assert.ok(await bis(() => js(`document.querySelector('[role=dialog] img')?.alt.includes('2 von 2')`)));
+        assert.equal(await js("document.documentElement.scrollWidth"), 320);
+        await klick("Schliessen");
+        assert.ok(await bis(() => js(`document.activeElement.matches('#fotos button')`)), "Fokus zurück am Bild");
+      } finally {
+        await desktop();
+      }
+      await geh(link);
+      await hydriert("#archivfotos");
+      for (const rest of [1, 0]) {
+        await klick("button:has(img[src^='/api/archivfoto/'])");
+        await klick("Foto löschen");
+        assert.ok(await bis(async () => await anzahl() === rest));
+      }
+      await geh("/lager/2022");
+      assert.equal(await anzahl(), 0);
+    });
+  }
+
   await pruefe("Lager-Titel in der Vorschau prüfen und zurücksetzen", async () => {
     await geh("/admin/lager");
     const editor = await js(`(document.querySelector('main li:has(a[href$="?vorschau=1"])') ?? document.querySelector('main'))
@@ -516,6 +563,7 @@ try {
     assert.ok(editor, "Lager im Cockpit");
     await geh(editor);
     await hydriert("#lager-titel");
+    assert.equal(await js("!!document.querySelector('#archivfotos')"), false, "kein Archiv-Upload bei neuen Lagern");
     const vorschau = () => js(`document.querySelector('a[target="_blank"][href^="/lager/"]').getAttribute("href")`);
     const gespeichert = await vorschau();
     await js(`(() => {

@@ -36,6 +36,9 @@ async function cockpit(req: Request, { params }: Kontext) {
     if (pfad.length > 2 || (pfad.length === 2 && !/^[a-z0-9]{15}$/.test(id))) return new Response(null, { status: 400 });
     if (art === "sortieren" && !id && methode === "POST") ziel = "/api/cockpit/sortieren";
     else if (art === "lager" && id && methode === "POST") ziel = "/api/cockpit/lager/" + id;
+    else if (art === "archivfotos" && ((!id && methode === "POST") || (id && methode === "DELETE"))) {
+      ziel = "/api/collections/archivfotos/records" + (id ? "/" + id : "");
+    }
     else if (["kontakte", "kontaktgruppen", "links", "dokumente", "seiten", "einstellungen", "lager"].includes(art)
         && ((!id && methode === "POST") || (id && methode === "PATCH" && art !== "lager") ||
           (id && methode === "DELETE" && !["seiten", "einstellungen"].includes(art)))) {

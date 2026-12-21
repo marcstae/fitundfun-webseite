@@ -70,8 +70,6 @@ export function jahreText(jahre: string): string {
   return teile.join(", ");
 }
 
-export const zeitraumText = (b: { von: string; bis: string }) => (b.von === b.bis ? kurzDatum(b.von) : `${kurzDatum(b.von)} – ${kurzDatum(b.bis)}`);
-
 const SEITEN: Record<string, string> = {
   "/": "Startseite",
   "/lager": "Alle Lagerjahre",

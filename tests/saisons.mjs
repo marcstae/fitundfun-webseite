@@ -84,7 +84,7 @@ try {
     assert.equal(await saisons(), "2026/27,2025/26,2024/25,2023/24");
     assert.match(await js("document.querySelector('nav[aria-label=Zeitraum] + p').textContent"), /– heute$/);
   });
-  await pruefe("Abgeschlossene Saison 2024/25: Zeitraum 1. Okt. 2024 – 30. Sept. 2025, Zahlen exakt, Wochen", async () => {
+  await pruefe("Abgeschlossene Saison 2024/25: Zeitraum 1. Okt. 2024 – 30. Sept. 2025, Zahlen exakt, Tagesverlauf", async () => {
     await js("[...document.querySelectorAll('[role=group][aria-label=Saison] a')].find((a) => a.textContent === '2024/25').click()");
     assert.ok(await bis(async () => (await js("location.search")) === "?zeitraum=saison-2024"));
     await sleep(800);
@@ -92,8 +92,9 @@ try {
     assert.equal(await js("document.querySelector('nav[aria-label=Zeitraum] a[aria-current=page]').textContent"), "2024/25");
     const k = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
     assert.deepEqual([k.Besucher, k.Seitenaufrufe, k.Downloads].map(Number), [erwartet[2024].besucher, erwartet[2024].seiten, erwartet[2024].downloads]);
-    assert.equal(await js("document.querySelector('details thead th').textContent"), "Woche");
-    assert.ok((await js("document.querySelectorAll('details tbody tr').length")) >= 52, "ganzes Jahr in Wochen");
+    await js("document.querySelector('section details summary').click()");
+    assert.ok(await bis(() => js("document.querySelectorAll('details tbody tr').length === 365")), "ganzes Jahr in Tagen");
+    assert.equal(await js("document.querySelector('details thead th').textContent"), "Tag");
   });
   await pruefe("«Alle»: ab dem ältesten Eintrag, Summen über alle Saisons, ohne Vergleich", async () => {
     await geh("/admin/statistik");
@@ -105,11 +106,12 @@ try {
     const summe = (k) => Object.values(erwartet).reduce((s, e) => s + e[k], 0);
     const k = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
     assert.deepEqual([k.Besucher, k.Seitenaufrufe, k.Downloads].map(Number), [summe("besucher"), summe("seiten"), summe("downloads")]);
-    assert.equal(await js("document.querySelector('dl').textContent.includes('ggü.')"), false, "keine Veränderung");
-    const langzeit = "[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent.startsWith('Besucher pro'))";
-    assert.equal(await js(`${langzeit}.querySelector('h2').textContent`), "Besucher pro Woche");
-    assert.equal(await js(`${langzeit}.querySelectorAll('polyline[class*="stroke-ink"]').length`), 0, "keine graue Vorperiode");
-    assert.ok((await js(`${langzeit}.querySelectorAll('tbody tr').length`)) >= 150, "Wochen ab Januar 2024");
+    assert.equal(await js("document.querySelectorAll('dl dd').length"), 4, "keine Veränderung");
+    const grafik = "document.querySelector('[aria-label^=Aktivität]').closest('section')";
+    assert.equal(await js(`${grafik}.querySelector('h2').textContent`), "Aktivität");
+    assert.equal(await js(`${grafik}.querySelectorAll('input[type=checkbox]').length`), 0, "ohne Vorperiode");
+    await js(`${grafik}.querySelector('summary').click()`);
+    assert.ok(await bis(() => js(`${grafik}.querySelectorAll('tbody tr').length >= 1000`)), "Tage ab Januar 2024");
   });
   await pruefe("Herkunft: Webmail als eine Zeile «E-Mail» mit den Favicons der Dienste, Person über zwei Dienste zählt einmal", async () => {
     // Eine Person kommt an einem Tag über Gmail, an einem anderen über Bluewin: eine Person unter «E-Mail».
@@ -135,6 +137,8 @@ try {
     log(`    Favicons geladen: ${geladen}`);
   });
   await pruefe("Regionen: Kantone ausgeschrieben, Karte nur mit Daten", async () => {
+    assert.equal(await js("document.querySelector('details:has(section)').open"), false);
+    await js("document.querySelector('details:has(section) summary').click()");
     const r = await js(`[...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Regionen')?.innerText || ''`);
     assert.match(r, /Graubünden/);
     assert.match(r, /Zürich/);
@@ -142,6 +146,7 @@ try {
   });
   await ausschnitt("vorschau-herkunft.png", "Herkunft");
   await geh("/admin/statistik?zeitraum=saison-2024");
+  await js("document.querySelector('details:has(section) summary').click()");
   await ausschnitt("vorschau-regionen.png", "Regionen");
   await shot("vorschau-saison-desktop.png", 1280);
   await geh("/admin/statistik?zeitraum=saison-2024");

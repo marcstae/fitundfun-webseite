@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { veraenderung } from "../zeitraum";
 import { cn } from "@/lib/utils";
 
@@ -19,60 +19,34 @@ export function Kennzahl({ icon: Icon, titel, wert, unter, kachel }: { icon: Luc
   );
 }
 
-/** Mini-Verlauf: eine Linie mit leichter Fläche, ohne Achsen (die Werte stehen im grossen Verlauf). */
-export function Sparkline({ werte, hoehe = 28 }: { werte: number[]; hoehe?: number }) {
-  if (werte.length < 2) return <span />;
-  // Nichts gezählt: dezente Grundlinie statt einer Linie in der Datenfarbe.
-  if (!werte.some(Boolean)) return <div className="border-b border-ink/15" style={{ height: hoehe }} aria-hidden />;
-  const max = Math.max(1, ...werte);
-  const punkte = werte.map((w, i) => `${(i / (werte.length - 1)) * 100},${100 - (w / max) * 100}`).join(" ");
-  return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full overflow-visible" style={{ height: hoehe }} aria-hidden>
-      <polygon points={`0,100 ${punkte} 100,100`} className="fill-accent/10" />
-      <polyline points={punkte} fill="none" vectorEffect="non-scaling-stroke" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="stroke-accent" />
-    </svg>
-  );
-}
-
-export function Kachel({
-  titel,
-  wert,
-  reihe,
-  vorher,
-  vergleich,
-  href,
-}: {
+export function Kachel({ titel, wert, vorher, vergleich, href }: {
   titel: string;
-  wert: number | string;
-  reihe: number[];
+  wert: number;
   vorher?: number;
-  vergleich?: string;
-  /** Ganze Kachel als Link (Besucher: Zeitstrahl der Besuche). */
+  vergleich: string;
   href?: string;
 }) {
-  const delta = typeof wert === "number" && vorher !== undefined ? veraenderung(wert, vorher) : null;
+  const delta = vorher === undefined ? null : veraenderung(wert, vorher);
   return (
-    <div className={cn("relative flex flex-col rounded-[1.25rem] border border-ink/10 bg-white p-4", href && "transition hover:border-ink/25 hover:bg-ink/[0.02]")}>
+    <div className={cn("relative rounded-[1.25rem] border border-ink/10 bg-white p-3.5 tabular-nums sm:p-5", href && "transition hover:border-ink/25")}>
       <dt className="text-sm font-semibold text-muted">
         {href ? (
-          <Link href={href} className="after:absolute after:inset-0 after:rounded-[1.25rem] hover:text-ink">
-            {titel}
+          <Link href={href} className="flex items-center justify-between after:absolute after:inset-0 after:rounded-[1.25rem] hover:text-ink">
+            {titel}<ArrowUpRight className="size-4" aria-hidden />
           </Link>
-        ) : (
-          titel
-        )}
+        ) : titel}
       </dt>
       <dd className="mt-1 text-3xl font-bold text-ink">{wert}</dd>
-      {delta !== null ? (
-        <dd className={cn("mt-1 inline-flex flex-wrap items-center gap-x-1 text-xs font-bold", delta >= 0 ? "text-emerald-700" : "text-rose-700")}>
-          {delta >= 0 ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />}
-          {delta > 0 ? "+" : ""}
-          {delta} % <span className="font-semibold text-muted">ggü. {vergleich}</span>
+      {vorher !== undefined ? (
+        <dd className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          {delta !== null ? (
+            <span className={cn("rounded-lg px-1.5 py-0.5 font-bold", delta > 0 ? "bg-emerald-50 text-emerald-800" : delta < 0 ? "bg-rose-50 text-rose-800" : "bg-sand text-muted")}>
+              {delta > 0 ? "+" : ""}{delta} %
+            </span>
+          ) : null}
+          <span>{vergleich} · <strong>{vorher}</strong></span>
         </dd>
       ) : null}
-      <dd className="mt-auto pt-3">
-        <Sparkline werte={reihe} />
-      </dd>
     </div>
   );
 }

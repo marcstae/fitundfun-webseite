@@ -22,7 +22,7 @@ export function StatistikKopf({ aktiv, offen }: { aktiv: "uebersicht" | "besuche
             href={s.href}
             aria-current={aktiv === s.key ? "page" : undefined}
             className={cn(
-              "-mb-px inline-flex h-11 items-center gap-2 border-b-2 px-4 text-sm font-bold transition",
+              "-mb-px inline-flex h-11 items-center gap-1 border-b-2 px-2 text-sm font-bold transition min-[390px]:gap-2 min-[390px]:px-4",
               aktiv === s.key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
             )}
           >

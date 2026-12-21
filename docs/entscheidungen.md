@@ -79,6 +79,8 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Folgen:** Beim Verkleinern fragt das Cockpit nach.
 
 ### E-09 Statistik-Seite ohne Erklärtexte
+Aufbau und Zeiträume der Übersicht sind seit dem 21. Dezember 2026 in E-33 beschrieben.
+
 - **Datum:** 2026-12-08
 - **Entscheid:** Die Zahlen stehen ohne Hinweistexte. Es gibt keinen Kasten «So wird gezählt». Zeiträume sind 7 Tage, 30 Tage, 12 Monate, Alle und die Saisons. Oben stehen die letzten 48 Stunden und die Langzeit-Kurve, Webmail ist als «E-Mail» zusammengefasst.
 - **Begründung:** Wunsch der Lagerleitung: schlicht, das Wichtigste auf einen Blick.
@@ -200,6 +202,8 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
   - **Was fehlt:** Anmeldeversuche im Cockpit und von Cloudflare blockierte Anfragen stehen weiter nur in den Logs von PocketBase und Cloudflare.
 
 ### E-18 Reiter «Besucher», Hinweise für die ganze Website, Einstiegs-Adresse
+Den Weg von der Tages- zur Stundenansicht und die Zeitreihen der Übersicht aktualisiert E-33.
+
 - **Datum:** 2026-12-10
 - **Entscheid:** Die Statistik hat drei Reiter:
   - **Übersicht:** Ein Klick auf «Besucher» (Kachel, Tag in der Langzeit-Grafik, Stunde in «Letzte 48 Stunden») öffnet den Reiter «Besucher» für diesen Tag oder diese Stunde.
@@ -339,3 +343,11 @@ Am 18. Dezember 2026 enthielt die [Sitemap](../src/app/sitemap.ts) für die Star
 ### E-32 Schneequelle direkt beim Messwert
 
 Seit dem 21. Dezember 2026 verlinkt die Schneehöhe im Lagerpass wieder direkt auf das SLF. Das Kürzel «SLF» neben dem Messwert hält die [Quelle](https://www.slf.ch/de/services-und-produkte/slf-datenservice/) sichtbar. Die separate Zeile unter «Alle Lager» entfällt.
+
+### E-33 Aktivität auf der Statistik-Übersicht
+
+Am 21. Dezember 2026 ändern wir die [Statistik-Übersicht](../src/features/statistik/components/uebersicht.tsx). Die bisherige Wochenkurve verdeckte einzelne Spitzentage. Die vier Kennzahlen zeigen den Vorwert und die Veränderung, soweit vergleichbar. Im gemeinsamen Diagramm lassen sich Besucher, Seitenaufrufe, Downloads und Freischaltungen einzeln und zusammen betrachten. Die gestrichelten Linien zeigen auf Wunsch den Vergleichszeitraum. Die Besuchersumme vergleichen wir erst, wenn auch der Vergleichszeitraum unter das Saison-Salz aus E-07 fällt.
+
+24 und 48 Stunden umfassen 96 Viertel- bzw. Halbstunden einschliesslich des laufenden Intervalls. Die letzten sieben Kalendertage zeigen Stunden, längere Zeiträume einzelne Tage. Die zusätzliche 48-Stunden-Grafik zeigt immer die jüngste Aktivität. Alle Zeiten richten sich nach der Schweiz. PocketBase zählt die vorhandenen Ereignisse je Intervall. Wer mehrmals kommt, kann in mehreren Intervallen erscheinen und zählt in der Besuchersumme der Saison einmal. Die Übersicht erfasst keine zusätzlichen Daten.
+
+Ziehen vergrössert einen Ausschnitt. Ein Tag öffnet den Stundenverlauf, eine Stunde den Besucherzeitstrahl. Auf dem Handy zeigt der erste Tipp die Werte. Die Tabelle führt direkt zum jeweiligen Tag oder zur Stunde. Die Dokumentbalken zählen verschiedene Besucher im gewählten Zeitraum. Die Markierungen zeigen pro Dokument die letzte gespeicherte Änderung. Dazu kann auch eine Umbenennung gehören. Frühere Fassungen sind nicht gespeichert.

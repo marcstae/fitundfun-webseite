@@ -1,11 +1,9 @@
 import { Kasten } from "./kasten";
 import { Balkenzeile, Leer } from "./ranglisten";
-import { Sparkline } from "./kennzahlen";
 import Link from "next/link";
 import { type Dokument } from "../queries";
 import { CircleAlert, Lock } from "lucide-react";
 import type { LagerRecord } from "@/lib/pb-types";
-import { type Balken } from "../auswertung";
 import { type Auswertung } from "../typen";
 import { kurzDatum, zuerichTag } from "../zeitraum";
 
@@ -16,31 +14,23 @@ const pbTag = (zeit: string | undefined) => (zeit ? zuerichTag(new Date(zeit.rep
 /** Wer ein Dokument geladen hat: Reiter «Besucher». */
 const personenLink = (id: string) => `/admin/statistik/besucher?dokument=${id}`;
 
-/** Dokumente des Lagers, auch nie geöffnete: Downloads im Zeitraum, Verlauf, seit der letzten Änderung. */
-export function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Auswertung; balken: Balken[]; lager: LagerRecord | null; dokumente: Dokument[] }) {
-  const index = (tag: string) => balken.findIndex((b) => b.von <= tag && tag <= b.bis);
+/** Dokumente des Lagers, auch nie geöffnete: Personen im Zeitraum und seit der letzten Änderung. */
+export function DokumenteLager({ daten, lager, dokumente }: { daten: Auswertung; lager: LagerRecord | null; dokumente: Dokument[] }) {
   const seit = new Map(daten.dokumentSeit.map((d) => [d.dokument, d.personen]));
   const personen = new Map(daten.dokumente.map((d) => [d.dokument, d.personen]));
-  const zeilen = dokumente.map((d) => {
-    const reihe = balken.map(() => 0);
-    for (const t of daten.dokumentTage) {
-      const i = t.dokument === d.id ? index(t.tag) : -1;
-      if (i >= 0) reihe[i] += t.downloads;
-    }
-    return { ...d, reihe, imZeitraum: personen.get(d.id) ?? 0 };
-  });
+  const zeilen = dokumente.map((d) => ({ ...d, imZeitraum: personen.get(d.id) ?? 0 })).sort((a, b) => b.imZeitraum - a.imZeitraum);
   const max = Math.max(1, ...zeilen.map((z) => z.imZeitraum));
   const eigene = new Set(dokumente.map((d) => d.id));
   const andere = daten.dokumente.filter((d) => !eigene.has(d.dokument));
   return (
     <Kasten
       titel={lager ? `Dokumente Lager ${lager.jahr}` : "Dokumente"}
-      text="Wie viele verschiedene Personen ein Dokument im Zeitraum geöffnet haben, Verlauf der Downloads und Personen seit der letzten Änderung."
+      text="Verschiedene Besucher pro Dokument im Zeitraum."
     >
       {zeilen.length ? (
-        <ul className="divide-y divide-ink/5">
+        <ul className="space-y-4">
           {zeilen.map((d) => (
-            <li key={d.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_6rem_10rem] sm:items-center sm:gap-4">
+            <li key={d.id} className="text-sm">
               <div className="min-w-0">
                 {d.imZeitraum ? (
                   <Link href={personenLink(d.id)} className="break-words font-semibold text-ink underline decoration-ink/20 underline-offset-4 hover:decoration-ink">
@@ -49,7 +39,7 @@ export function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Aus
                 ) : (
                   <p className="break-words font-semibold text-ink">{d.name}</p>
                 )}
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
                   {d.sensibel ? (
                     <span className="inline-flex items-center gap-1">
                       <Lock className="size-3" aria-hidden /> geschützt
@@ -57,7 +47,7 @@ export function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Aus
                   ) : null}
                   {d.updated ? (
                     <span>
-                      seit Änderung am {kurzDatum(pbTag(d.updated))}: {seit.get(d.id) ?? 0} {(seit.get(d.id) ?? 0) === 1 ? "Person" : "Personen"}
+                      {seit.get(d.id) ?? 0} {(seit.get(d.id) ?? 0) === 1 ? "Person" : "Personen"} seit Änderung am {kurzDatum(pbTag(d.updated))}
                     </span>
                   ) : null}
                   {d.imZeitraum === 0 ? (
@@ -67,7 +57,6 @@ export function DokumenteLager({ daten, balken, lager, dokumente }: { daten: Aus
                   ) : null}
                 </p>
               </div>
-              <Sparkline werte={d.reihe} hoehe={24} />
               <Balkenzeile anzahl={d.imZeitraum} max={max} />
             </li>
           ))}

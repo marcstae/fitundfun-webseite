@@ -20,7 +20,8 @@ const hash = () => randomBytes(8).toString("hex");
 // ---- Testdaten (wie saison-test): 2023/24 bis 2026/27, 12:00 UTC = 13 Uhr Schweizer Winterzeit ----
 sql("delete from statistik");
 sql("update einstellungen set statistik_aufbewahrung = ''");
-const dok = sql("select d.id from dokumente d join lager l on l.id = d.lager where d.sensibel=0 order by l.jahr desc limit 1");
+const dok = sql("select d.id from dokumente d join lager l on l.id = d.lager where d.sensibel=0 and l.jahr=2026 order by d.sort, d.id limit 1");
+assert.ok(dok, "Testdaten für Saison 2025/26 brauchen ein öffentliches Dokument des Lagers 2026");
 const herkuenfte = ["Direkt", "Direkt", "Direkt", "Gmail", "Outlook", "Google", "WhatsApp", "github.com", "Microsoft Teams", "E-Mail"];
 const zeilen = [];
 const soll = {};
@@ -73,83 +74,169 @@ try {
   await js("document.querySelector('form button[type=submit]').click()");
   await bis(async () => (await js("location.pathname")) === "/admin");
 
-  await pruefe("Kennzahlen 2025/26: fünf Kacheln ohne Hinweise, Veränderung ggü. Vorsaison stimmt, je ein Mini-Verlauf", async () => {
+  const haupt = abschnitt("Aktivität");
+  const g = "[role=group][aria-label^=Aktivität]";
+  const oeffneTabelle = async () => {
+    await hydriert(g);
+    await js(`${haupt}.querySelector('summary').click()`);
+    assert.ok(await bis(() => js(`!!${haupt}.querySelector('tbody tr')`)), "Tabelle geöffnet");
+  };
+  const tabelle = () => js(`[...${haupt}.querySelectorAll('tbody tr')].map((r) => [...r.cells].map((c) => c.textContent))`);
+  const taste = async (key, modifiers = 0) => {
+    for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code: key, modifiers });
+  };
+  const klick = async (r) => {
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...r, button: "left", clickCount: 1 });
+  };
+  await pruefe("Zeitfenster einschliesslich Anfang, ohne Ende, dieselben Grenzen für Zahlen und Ranglisten", async () => {
+    const ab = Date.parse("2026-01-12T12:00:00Z");
+    const api = (minuten, ende) => fetch(`http://127.0.0.1:8091/api/statistik?von=2026-01-12&bis=2026-01-13&ab=${ab}&ende=${ende}&minuten=${minuten}`, {
+      headers: { Authorization: lies("ed-token") },
+    });
+    const ende = ab + 86400000;
+    assert.equal((await api(1, ende)).status, 400);
+    assert.equal((await api(15, ende + 1)).status, 400);
+    const daten = await (await api(15, ende)).json();
+    assert.deepEqual(daten.fein, [{ zeit: ab, besucher: 10, seitenaufrufe: 30, downloads: 5, freischaltungen: 0 }]);
+    assert.equal(daten.summen.besucher, 10);
+    assert.equal(daten.dokumente[0].personen, 5);
+    assert.equal(daten.seiten[0].anzahl, 10);
+    assert.equal(daten.herkunft.find((h) => h.name === "Direkt").anzahl, 3);
+    assert.equal(daten.laender[0].anzahl, 10);
+    assert.equal(daten.stunden.length, 1);
+  });
+  await pruefe("Vier Kennzahlen mit Vorwert und Veränderung, ohne Mini-Kurven", async () => {
     konsole.length = 0;
     await geh("/admin/statistik?zeitraum=saison-2025");
-    assert.deepEqual(await js("[...document.querySelectorAll('dl dt')].map((d) => d.textContent)"), ["Besucher", "Seitenaufrufe", "Downloads", "Freischaltungen", "Mit dem Handy"]);
+    assert.deepEqual(await js("[...document.querySelectorAll('dl dt')].map((d) => d.textContent)"), ["Besucher", "Seitenaufrufe", "Downloads", "Freischaltungen"]);
     const k = await js("[...document.querySelectorAll('dl > div')].map((d) => [...d.querySelectorAll('dd')].map((x) => x.textContent.trim()))");
-    const prozent = (a, b) => `${a >= b ? "+" : ""}${Math.round(((a - b) / b) * 100)} % ggü. Vorsaison 2024/25`;
-    const hat = (zeile, t) => zeile.some((x) => x.replace(/\s+/g, " ") === t);
-    assert.equal(k[0][0], String(soll[2025].besucher));
-    assert.ok(hat(k[0], prozent(soll[2025].besucher, soll[2024].besucher)), JSON.stringify(k[0]));
-    assert.equal(k[1][0], String(3 * soll[2025].besucher), "drei Seiten je Besucher");
-    assert.ok(hat(k[1], prozent(3 * soll[2025].besucher, 3 * soll[2024].besucher)), JSON.stringify(k[1]));
-    assert.ok(hat(k[2], prozent(soll[2025].downloads, soll[2024].downloads)), JSON.stringify(k[2]));
-    // Mini-Verlauf: Besucher, Seitenaufrufe, Downloads, Handy; «Freischaltungen» ohne Daten als graue Grundlinie.
-    assert.equal(await js("document.querySelectorAll('dl > div svg polyline').length"), 4);
+    const werte = (a, b) => [String(a), `+${Math.round(((a - b) / b) * 100)} %Vorsaison 2024/25 · ${b}`];
+    assert.deepEqual(k[0], werte(soll[2025].besucher, soll[2024].besucher));
+    assert.deepEqual(k[1], werte(3 * soll[2025].besucher, 3 * soll[2024].besucher));
+    assert.deepEqual(k[2], werte(soll[2025].downloads, soll[2024].downloads));
+    assert.deepEqual(k[3], ["0", "Vorsaison 2024/25 · 0"], "kein Prozentsatz bei Basis null");
+    assert.equal(await js("document.querySelectorAll('dl svg polyline').length"), 0);
   });
-  await pruefe("Ohne volle Vergleichsdaten keine Veränderung (2023/24 hat keine Vorsaison)", async () => {
+  await pruefe("Ohne vollständige Vorsaison weder Vorwert noch Vergleichslinie", async () => {
     await geh("/admin/statistik?zeitraum=saison-2023");
-    assert.equal(await js("[...document.querySelectorAll('dl > div')].some((d) => d.textContent.includes('ggü.'))"), false);
+    assert.equal(await js("document.querySelectorAll('dl dd').length"), 4);
+    assert.ok(await js(`!${haupt}.querySelector('input[type=checkbox]')`));
   });
-  const langzeit = abschnitt("Besucher pro");
-  await pruefe("Besucher pro Woche 2025/26: Linie, Vorsaison grau auf denselben Wochen, Tabelle mit beiden Spalten", async () => {
+  await pruefe("Saison in Tagen, gestrichelte Vorsaison zuschaltbar, Tabelle mit allen Kennzahlen", async () => {
     await geh("/admin/statistik?zeitraum=saison-2025");
-    assert.equal(await js(`${langzeit}.querySelector('h2').textContent`), "Besucher pro Woche");
-    assert.equal(await js(`${langzeit}.querySelectorAll('polyline.stroke-accent').length`), 1);
-    assert.equal(await js(`${langzeit}.querySelectorAll('polyline[class*="stroke-ink"]').length`), 1, "Vorsaison grau");
-    assert.match(await js(`${langzeit}.innerText`), /Saison 2025\/26[\s\S]*Vorsaison 2024\/25/, "Legende");
-    assert.deepEqual(await js(`[...${langzeit}.querySelectorAll('thead th')].map((t) => t.textContent)`), ["Woche", "Besucher", "Vorsaison 2024/25"]);
-    const tabelle = await js(`[...${langzeit}.querySelectorAll('tbody tr')].map((r) => [...r.cells].map((c) => c.textContent))`);
-    assert.equal(tabelle.length, 53, "1. Okt. bis 30. Sept. in Wochen ab Montag");
-    // Jede Testperson kommt an einem einzigen Tag: Summe der Wochen = Besucher der Saison.
-    const summe = (j) => tabelle.reduce((s, r) => s + (Number(r[j]) || 0), 0);
-    assert.equal(summe(1), soll[2025].besucher);
-    assert.equal(summe(2), soll[2024].besucher);
-    assert.deepEqual(tabelle[15], ["12. Jan. – 18. Jan.", "20", "0"]);
+    await oeffneTabelle();
+    assert.match(await js(`${haupt}.innerText`), /Saison 2025\/26 · pro Tag[\s\S]*Vorsaison 2024\/25/);
+    assert.equal(await js(`${haupt}.querySelectorAll('polyline').length`), 1);
+    assert.equal(await js(`${haupt}.querySelectorAll('path[stroke-dasharray]').length`), 0);
+    const zeilen = await tabelle();
+    assert.equal(zeilen.length, 365);
+    assert.deepEqual(zeilen[103].slice(0, 5), ["12. Jan. 2026", "10", "30", "5", "0"]);
+    assert.equal(zeilen.reduce((s, r) => s + Number(r[1]), 0), soll[2025].besucher);
+    await js(`${haupt}.querySelector('input[type=checkbox]').click()`);
+    assert.ok(await bis(() => js(`${haupt}.querySelectorAll('tbody tr').length === 730`)));
+    assert.equal(await js(`${haupt}.querySelectorAll('path[stroke-dasharray]').length`), 1);
+    const vorher = (await tabelle()).filter((_, i) => i % 2);
+    assert.equal(vorher.reduce((s, r) => s + Number(r[1]), 0), soll[2024].besucher);
+    assert.equal(vorher[103][0], "Davor · 12. Jan. 2025");
+    await js(`${haupt}.querySelectorAll('button[aria-pressed]')[2].click()`);
+    assert.ok(await bis(() => js(`${haupt}.querySelectorAll('polyline').length === 2 && ${haupt}.querySelectorAll('path[stroke-dasharray]').length === 2`)), "zwei Messreihen");
+    await js(`${haupt}.querySelector('button[aria-pressed]').click()`);
+    assert.ok(await bis(() => js(`${haupt}.querySelectorAll('polyline').length === 1 && ${haupt}.querySelector('button:disabled').textContent === "Downloads"`)), "Downloads allein");
   });
-  await pruefe("Langzeit: Fadenkreuz per Maus und Pfeiltasten nennt beide Werte", async () => {
-    const g = "[role=group][aria-label^='Saison 2025/26']";
+  await pruefe("Maus und Tastatur zeigen alle Werte und den Vergleich, Bereich wählen und zurück", async () => {
+    await geh("/admin/statistik?zeitraum=saison-2025");
     await hydriert(g);
-    await maus(g, 15 / 52);
-    const tip = await js(`${langzeit}.querySelector('.bg-ink.rounded-lg')?.innerText || ''`);
-    assert.match(tip, /20[\s\S]*12\. Jan\. – 18\. Jan\.[\s\S]*0[\s\S]*13\. Jan\. – 19\. Jan\./, tip);
-    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 }); // Fadenkreuz weg, Tastatur beginnt vorn
-    await js(`document.querySelector("${g}").focus()`);
-    for (let n = 0; n < 16; n++) {
-      await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
-      await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
-    }
-    await sleep(200);
-    assert.equal(await js(`document.querySelector("${g} [aria-live]").textContent`), "12. Jan. – 18. Jan.: 20 Besucher; Vorsaison 2024/25 13. Jan. – 19. Jan.: 0");
+    await js(`${haupt}.querySelector('input[type=checkbox]').click()`);
+    const r = await maus(g, 103 / 364);
+    const werte = await js(`document.querySelector('${g} [aria-live]').textContent`);
+    assert.match(werte, /12\. Jan\. 2026, Besucher 10, Seitenaufrufe 30, Downloads 5, Freischaltungen 0.*Davor, 12\. Jan\. 2025, Besucher 0/);
+    const breite = await js(`document.querySelector('${g}').getBoundingClientRect().width`);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", ...r, button: "left", clickCount: 1 });
+    for (const type of ["mouseMoved", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: r.x + breite * 10 / 364, y: r.y, button: "left", buttons: type === "mouseMoved" ? 1 : 0 });
+    await oeffneTabelle();
+    assert.equal((await tabelle()).length, 22, "11 Tage im Zoom und 11 zum Vergleich");
+    await js(`document.querySelector('${g}').focus()`);
+    await taste("Home");
+    await taste("ArrowRight");
+    assert.ok(await bis(() => js(`document.querySelector('${g} [aria-live]').textContent.startsWith("13. Jan. 2026, Besucher 10")`)));
+    await taste("ArrowRight", 8);
+    await taste("Enter");
+    assert.ok(await bis(() => js(`${haupt}.querySelectorAll('tbody tr').length === 4`)), "Umschalt-Pfeil und Enter zoomen");
+    await taste("Escape");
+    assert.ok(await bis(() => js(`${haupt}.querySelectorAll('tbody tr').length === 730`)), "Zoom zurücksetzen");
   });
-  await pruefe("Umstellung mitten in der Saison: pro Woche ohne graue Vorsaison und mit Erklärung, pro Tag mit; Kachel ohne Veränderung", async () => {
-    sql("update einstellungen set statistik_eindeutig_ab = '2026-01-01'");
+  await pruefe("Tageszoom mit Dokumentmarke, danach zur richtigen Schweizer Stunde im Zeitstrahl", async () => {
+    const alt = sql(`select updated from dokumente where id='${dok}'`);
+    sql(`update dokumente set updated='2026-01-12 12:01:00.000Z' where id='${dok}'`);
     try {
       await geh("/admin/statistik?zeitraum=saison-2025");
-      assert.equal(await js(`${langzeit}.querySelectorAll('polyline[class*="stroke-ink"]').length`), 0, "keine graue Linie");
-      assert.deepEqual(await js(`[...${langzeit}.querySelectorAll('thead th')].map((t) => t.textContent)`), ["Woche", "Besucher"]);
-      assert.equal(await js(`${langzeit}.querySelector('p').textContent`), "Im gewählten Zeitraum. Bis 1. Jan. 2026 zählte dieselbe Person an jedem Tag neu, die Wochen davor sind darum höher; darum noch ohne Vergleich.");
-      assert.equal(await js("[...document.querySelectorAll('dl > div')][0].textContent.includes('ggü.')"), false, "Besucher-Kachel");
-      // Saison 2026/27 ganz nach der Umstellung, die Vorsaison nicht: nur «ohne Vergleich».
-      await geh("/admin/statistik?zeitraum=saison-2026");
-      assert.match(await js(`${langzeit}.querySelector('p').textContent`), /^Im gewählten Zeitraum\. Bis 1\. Jan\. 2026 zählte dieselbe Person an jedem Tag neu; darum noch ohne Vergleich\.$/);
-      // Pro Tag zählen altes und neues Salz dasselbe (Personen pro Tag): Vergleich bleibt.
+      await hydriert(g);
+      const r = await maus(g, 103 / 364);
+      assert.ok((await js(`document.querySelector('${g} [aria-live]').textContent`)).includes(sql(`select name from dokumente where id='${dok}'`)));
+      await klick(r);
+      assert.ok(await bis(() => js(`${haupt}.innerText.includes('12. Jan. 2026 · pro Stunde')`)));
+      await oeffneTabelle();
+      const zeilen = await tabelle();
+      assert.equal(zeilen.length, 24);
+      assert.deepEqual(zeilen[13].slice(0, 5), ["12. Jan. 13:00–14:00", "10", "30", "5", "0"]);
+      assert.ok(zeilen[13][5].length > 0, "Änderung in der richtigen Stunde");
+      await klick(await maus(g, 13 / 23));
+      assert.ok(await bis(() => js("location.pathname + location.search === '/admin/statistik/besucher?tag=2026-01-12&stunde=13'")));
+    } finally { sql(`update dokumente set updated='${alt}' where id='${dok}'`); }
+  });
+  await pruefe("Umstellung aufs Saison-Salz: Tageswerte vergleichbar, Besuchersumme nicht", async () => {
+    sql("update einstellungen set statistik_eindeutig_ab = '2026-01-01'");
+    try {
+      for (const saison of [2025, 2026]) {
+        await geh("/admin/statistik?zeitraum=saison-" + saison);
+        assert.equal(await js("document.querySelector('dl > div').querySelectorAll('dd').length"), 1);
+        assert.match(await js("document.body.innerText"), /Vor dem 1\. Jan\. 2026/);
+        assert.ok(await js(`!!${haupt}.querySelector('input[type=checkbox]')`));
+      }
+    } finally { sql("update einstellungen set statistik_eindeutig_ab = '2023-01-01'"); }
+  });
+  await pruefe("30 Tage und 12 Monate bleiben tagesgenau, Antippen zeigt Details, ein zweiter Schritt öffnet", async () => {
+    await geh("/admin/statistik?zeitraum=12m");
+    await oeffneTabelle();
+    assert.equal((await tabelle()).length, 365);
+    await b.groesse(390, 844);
+    await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    try {
       await geh("/admin/statistik?zeitraum=30");
-      assert.equal(await js(`${langzeit}.querySelectorAll('polyline[class*="stroke-ink"]').length`), 1, "graue Linie pro Tag");
-      assert.equal(await js(`${langzeit}.querySelector('p').textContent`), "Im gewählten Zeitraum; grau zum Vergleich 30 Tage davor.");
+      await oeffneTabelle();
+      assert.equal((await tabelle()).length, 30);
+      const r = await maus(g, 0.5);
+      await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [r] });
+      await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      assert.ok(await bis(() => js(`${haupt}.innerText.includes('Stunden anzeigen')`)), "Tipp zeigt Details");
+      assert.match(await js(`${haupt}.querySelector('[aria-live]').textContent`), /Besucher .* Seitenaufrufe .* Downloads .* Freischaltungen /);
+      await js(`[...${haupt}.querySelectorAll('button')].find((b) => b.textContent.includes('Stunden anzeigen')).click()`);
+      assert.ok(await bis(() => js(`${haupt}.querySelectorAll('tbody tr').length === 24`)));
+      await js(`[...${haupt}.querySelectorAll('button')].find((b) => b.textContent.includes('Zurück')).click()`);
+      assert.ok(await bis(() => js(`${haupt}.querySelectorAll('tbody tr').length === 30`)));
+      const wischen = async (dx, dy) => {
+        const punkt = await maus(g, 0.25);
+        const oben = await js("scrollY");
+        await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [punkt] });
+        for (let i = 1; i <= 5; i++) {
+          await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: punkt.x + dx * i / 5, y: punkt.y + dy * i / 5 }] });
+        }
+        await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        return oben;
+      };
+      await wischen(120, 0);
+      assert.ok(await bis(() => js(`${haupt}.innerText.includes('Zoom zurücksetzen') && ${haupt}.querySelectorAll('tbody tr').length < 30`)), "waagrecht zoomen");
+      await js(`[...${haupt}.querySelectorAll('button')].find((b) => b.textContent.includes('Zoom zurücksetzen')).click()`);
+      const oben = await wischen(0, -120);
+      assert.ok(await bis(async () => await js("scrollY") > oben + 30), "senkrecht über der Grafik scrollen");
+      assert.equal(await js(`${haupt}.querySelectorAll('tbody tr').length`), 30);
     } finally {
-      sql("update einstellungen set statistik_eindeutig_ab = '2023-01-01'");
+      await send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await b.groesse(1280, 900);
     }
   });
-  await pruefe("Kurze Zeiträume pro Tag: 30 Tage, Titel «Besucher pro Tag», grau «30 Tage davor»", async () => {
-    await geh("/admin/statistik?zeitraum=30");
-    assert.equal(await js(`${langzeit}.querySelector('h2').textContent`), "Besucher pro Tag");
-    assert.equal(await js(`${langzeit}.querySelectorAll('tbody tr').length`), 30);
-    assert.match(await js(`${langzeit}.innerText`), /30 Tage[\s\S]*30 Tage davor/);
-  });
-  await pruefe("Letzte 48 Stunden: 48 Säulen, Besuch vor 2 Stunden an der richtigen Stelle, Umami-Import zählt mit", async () => {
-    const vor2 = new Date(Date.now() - 2 * 3600e3);
+  await pruefe("Letzte 48 Stunden: 96 Halbstunden, Besuch vor 2 Stunden an der richtigen Stelle, Umami-Import zählt mit", async () => {
+    const vor2 = new Date(Math.floor(Date.now() / 1800e3) * 1800e3 - 2 * 3600e3);
     const zeit = vor2.toISOString().replace("T", " ");
     const tag = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(vor2);
     const z = (typ, herkunft, b, quelle) => `('${id()}','${tag}','${typ}','${typ === "seite" ? "/" : ""}','${typ === "seite" ? "" : "dokumente"}','${typ === "seite" ? "" : dok}','${herkunft}','handy','iOS','CH','CH-GR','${b}','${zeit}','${quelle}')`;
@@ -158,21 +245,37 @@ try {
     try {
       await geh("/admin/statistik?zeitraum=7");
       const g = "[role=group][aria-label^='Letzte 48']";
-      const hoehen = await js(`[...document.querySelectorAll("${g} .flex-1 > div")].map((d) => parseFloat(d.style.height))`);
-      assert.equal(hoehen.length, 48);
-      assert.deepEqual(hoehen.flatMap((h, i) => (h > 0 ? [i] : [])), [45], "nur die Stunde vor 2 Stunden");
-      assert.equal(hoehen[45], 100, "2 Besucher (einer aus dem Umami-Import), Achse bis 2");
+      const hoehen = await js(`[...document.querySelectorAll("${g} svg rect")].map((d) => Number(d.getAttribute('height')))`);
+      assert.equal(hoehen.length, 96);
+      assert.deepEqual(hoehen.flatMap((h, i) => (h > 0 ? [i] : [])), [91], "nur die halbe Stunde vor 2 Stunden");
+      assert.equal(hoehen[91], 100, "2 Besucher (einer aus dem Umami-Import), Achse bis 2");
       await hydriert(g);
-      await maus(g, 45.5 / 48);
-      const tip = (await js(`${abschnitt("Letzte 48")}.querySelector('.bg-ink.rounded-lg')?.innerText || ''`)).replace(/\s+/g, " ");
-      // Mit Besuchern führt ein Klick zum Zeitstrahl der Stunde (/admin/statistik/besuche).
-      assert.match(tip, /^(Heute|Gestern) \d+–\d+ Uhr 2 Besucher · 1 Downloads Klicken: wer und was$/, tip);
-      assert.match(await js(`${abschnitt("Letzte 48")}.innerText`), /Gestern[\s\S]*Heute/);
-      for (const breite of [1280, 390]) {
-        await send("Emulation.setDeviceMetricsOverride", { width: breite, height: 900, deviceScaleFactor: 1, mobile: breite < 600 });
-        await sleep(400);
-        assert.equal(await ueberlappt(`${abschnitt("Letzte 48")}.querySelectorAll('.relative.mt-2.h-4 span')`), "", `Tagesnamen bei ${breite} px`);
-        assert.equal(await ueberlappt(`${abschnitt("Saisonvergleich")}.querySelectorAll('.relative.h-48.w-16 span')`), "", `Saisonnamen bei ${breite} px`);
+      await maus(g, 91.5 / 96);
+      const tip = await js(`document.querySelector("${g} [aria-live]").textContent`);
+      assert.match(tip, /\d\d:\d\d–\d\d:\d\d, Besucher 2, Seitenaufrufe 2, Downloads 1, Freischaltungen 0/, tip);
+      await oeffneTabelle();
+      const stunden = await tabelle();
+      assert.ok(stunden.length >= 144 && stunden.length <= 169);
+      assert.ok(stunden.some((r) => r[1] === "2" && r[3] === "1"));
+      for (const [zeitraum, minuten] of [["24h", 15], ["48h", 30]]) {
+        await geh("/admin/statistik?zeitraum=" + zeitraum);
+        await oeffneTabelle();
+        const zeilen = await tabelle();
+        assert.equal(zeilen.length, 96);
+        assert.equal(zeilen.filter((r) => r[1] === "2" && r[3] === "1").length, 1);
+        assert.match(await js(`${haupt}.innerText`), new RegExp("pro " + minuten + " Minuten"));
+      }
+      for (const [breite, hoehe] of [[320, 568], [390, 844], [667, 375], [844, 390], [768, 1024], [1024, 768], [1280, 800], [1920, 1080]]) {
+        await b.groesse(breite, hoehe);
+        await sleep(150);
+        for (const grafik of [haupt, abschnitt("Letzte 48")]) {
+          assert.equal(await ueberlappt(`${grafik}.querySelectorAll('[role=group] + div > span')`), "", `Zeitachse bei ${breite} px`);
+          assert.ok(await js(`[...${grafik}.querySelectorAll("button[aria-pressed]")].every(b => b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth)`), `Schalter bei ${breite} px`);
+          assert.ok(await js(`${grafik}.querySelector('[role=group]').clientHeight <= innerHeight / 2`), `Grafikhöhe bei ${hoehe} px`);
+        }
+        assert.ok(await js(`${haupt}.querySelector("table").scrollWidth <= ${haupt}.querySelector("table").parentElement.clientWidth`), `Tabellenbreite bei ${breite} px`);
+        assert.ok(await js("document.documentElement.scrollWidth") <= breite, `Überbreite bei ${breite} px`);
+        assert.equal(await ueberlappt(`${abschnitt("Saisonvergleich")}.querySelectorAll('.relative.w-16 span')`), "", `Saisonnamen bei ${breite} px`);
       }
       await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     } finally {
@@ -193,19 +296,23 @@ try {
   });
   await pruefe("Heatmap: Besuche um 13 Uhr (12 UTC, Winter), Tooltip; Geräte-Balken mit 100 %", async () => {
     await geh("/admin/statistik?zeitraum=saison-2025");
-    const voll = await js(`[...${abschnitt("Wann")}.querySelectorAll('.grid span.h-5')].map((z, i) => z.classList.contains('bg-accent') ? i % 24 : -1).filter((h) => h >= 0)`);
+    const voll = await js(`[...${abschnitt("Besuchszeiten")}.querySelectorAll('.grid span.h-5')].map((z, i) => z.classList.contains('bg-accent') ? i % 24 : -1).filter((h) => h >= 0)`);
     assert.ok(voll.length > 0 && voll.every((h) => h === 13), `Stunden: ${voll}`);
-    const legende = await js(`[...${abschnitt("Wann")}.querySelectorAll('ul li')].map((l) => l.textContent)`);
+    const legende = await js(`[...${abschnitt("Geräte")}.querySelectorAll('ul li')].map((l) => l.textContent)`);
     const summe = legende.map((t) => Number(/\((\d+) %\)/.exec(t)?.[1] ?? 0)).reduce((a, b) => a + b, 0);
     assert.equal(summe, 100, legende.join(" | "));
     await maus("[role=group][aria-label^='Besucher nach Wochentag'] .grid", 0.6, 0.07);
-    const tip = await js(`${abschnitt("Wann")}.querySelector('.bg-ink.rounded-lg')?.innerText || ''`);
+    const tip = await js(`${abschnitt("Besuchszeiten")}.querySelector('.bg-ink.rounded-lg')?.innerText || ''`);
     assert.match(tip, /^(Mo|Di|Mi|Do|Fr|Sa|So) \d+–\d+ Uhr: \d+ Besucher$/, tip);
   });
-  await pruefe("Dokumente des Lagers: alle mit Verlauf, nicht geöffnete markiert, «seit Änderung»", async () => {
+  await pruefe("Dokumente des Lagers: Balken nach Personen, nicht geöffnete markiert, «seit Änderung»", async () => {
     await geh("/admin/statistik?zeitraum=saison-2025");
     const text = await js(`${abschnitt("Dokumente")}.innerText`);
     assert.match(text, /seit Änderung am/);
+    assert.match(text, /im Zeitraum nicht geöffnet/);
+    const erste = await js(`${abschnitt("Dokumente")}.querySelector('ul > li .tabular-nums').textContent`);
+    assert.equal(Number(erste), soll[2025].downloads);
+    assert.equal(await js(`${abschnitt("Dokumente")}.querySelector('ul > li a').getAttribute('href')`), "/admin/statistik/besucher?dokument=" + dok);
     const zeilen = await js(`${abschnitt("Dokumente")}.querySelectorAll('ul > li').length`);
     assert.ok(zeilen >= 2, `${zeilen} Dokumente`);
     log(`    ${zeilen} Dokumente, davon markiert: ${(text.match(/im Zeitraum nicht geöffnet/g) || []).length}`);

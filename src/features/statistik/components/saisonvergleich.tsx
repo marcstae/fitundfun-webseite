@@ -1,6 +1,7 @@
 "use client";
 
-import { achse, Tooltip } from "./diagramme";
+import { Tooltip } from "./diagramme";
+import { skala } from "../auswertung";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +18,8 @@ export function SaisonVergleich({ kurven, einheit }: { kurven: Kurve[]; einheit:
   if (!alle.length) return <p className="text-sm text-muted">Noch keine Daten.</p>;
   const minX = Math.min(...alle.map((p) => p.x));
   const maxX = Math.max(...alle.map((p) => p.x));
-  const oben = achse(Math.max(1, ...alle.map((p) => p.y)));
+  const achse = skala(Math.max(1, ...alle.map((p) => p.y)));
+  const oben = achse.at(-1)!;
   const breite = Math.max(1, maxX - minX);
   const px = (wert: number) => ((wert - minX) / breite) * 100;
   const py = (wert: number) => 100 - (wert / oben) * 100;
@@ -44,24 +46,22 @@ export function SaisonVergleich({ kurven, einheit }: { kurven: Kurve[]; einheit:
   return (
     <div>
       <div className="grid grid-cols-[auto_1fr_auto] gap-x-2">
-        <div className="relative h-48 w-8 text-right text-xs tabular-nums text-muted" aria-hidden>
-          <span className="absolute right-0 top-0 -translate-y-1/2">{oben}</span>
-          {Number.isInteger(oben / 2) ? <span className="absolute right-0 top-1/2 -translate-y-1/2">{oben / 2}</span> : null}
-          <span className="absolute bottom-0 right-0 translate-y-1/2">0</span>
+        <div className="relative h-56 w-8 text-right text-xs tabular-nums text-muted" aria-hidden>
+          {achse.map((wert) => <span key={wert} className="absolute right-0 -translate-y-1/2" style={{ top: `${py(wert)}%` }}>{wert}</span>)}
         </div>
         <div
           tabIndex={0}
           role="group"
           aria-label={`${einheit} je Saison: Pfeiltasten wandern wochenweise`}
+          onPointerDown={bewegen}
           onPointerMove={bewegen}
-          onPointerLeave={() => setX(null)}
+          onPointerLeave={(e) => { if (e.pointerType === "mouse") setX(null); }}
+          onPointerCancel={() => setX(null)}
           onKeyDown={taste}
           onBlur={() => setX(null)}
-          className="relative h-48 touch-none rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
+          className="relative h-56 touch-pan-y rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
         >
-          <div className="absolute inset-x-0 top-0 border-t border-ink/10" aria-hidden />
-          <div className="absolute inset-x-0 top-1/2 border-t border-ink/10" aria-hidden />
-          <div className="absolute inset-x-0 bottom-0 border-t border-ink/20" aria-hidden />
+          {achse.map((wert) => <div key={wert} className="absolute inset-x-0 border-t border-ink/10" style={{ top: `${py(wert)}%` }} aria-hidden />)}
           {minX < 0 && maxX > 0 ? (
             <div className="absolute inset-y-0 border-l border-ink/25" style={{ left: `${px(0)}%` }} aria-hidden>
               <span className="absolute -top-5 -translate-x-1/2 whitespace-nowrap text-[11px] font-bold text-muted">Lagerbeginn</span>
@@ -114,7 +114,7 @@ export function SaisonVergleich({ kurven, einheit }: { kurven: Kurve[]; einheit:
           </p>
         </div>
         {/* Namen am Linienende statt Legende: weniger Suchen. */}
-        <div className="relative h-48 w-16 text-xs" aria-hidden>
+        <div className="relative h-56 w-16 text-xs" aria-hidden>
           {enden.map(({ k, top }) => (
             <span
               key={k.jahr}
@@ -128,7 +128,7 @@ export function SaisonVergleich({ kurven, einheit }: { kurven: Kurve[]; einheit:
         <div />
         <div className="mt-2 flex justify-between text-xs text-muted" aria-hidden>
           <span>{minX < 0 ? `${-minX} Tage davor` : `Tag ${minX}`}</span>
-          <span>{maxX > 0 ? `${maxX} Tage danach` : `Tag ${maxX}`}</span>
+          <span>{maxX > 0 ? `${maxX} Tage danach` : maxX === 0 ? "Lagerbeginn" : `${-maxX} Tage davor`}</span>
         </div>
       </div>
     </div>

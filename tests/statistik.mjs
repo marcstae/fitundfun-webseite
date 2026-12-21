@@ -117,7 +117,7 @@ try {
 
   const kacheln = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
   log("  Kacheln:", JSON.stringify(kacheln));
-  assert.deepEqual(kacheln, { Besucher: "1", Seitenaufrufe: "4", Downloads: "2", Freischaltungen: "1", "Mit dem Handy": "0 %" });
+  assert.deepEqual(kacheln, { Besucher: "1", Seitenaufrufe: "4", Downloads: "2", Freischaltungen: "1" });
   // Keine Erklärtexte mehr: weder unter den Zahlen noch ein Abschnitt «So wird gezählt».
   assert.equal(await js("[...document.querySelectorAll('dl > div')].some((d) => /pro Tag|pro Person|richtig eingegeben/.test(d.textContent))"), false);
   assert.equal(await js("document.body.innerText.includes('So wird gezählt')"), false);
@@ -188,15 +188,15 @@ try {
   await geh("/admin/statistik");
   await hydriert("nav[aria-label=Zeitraum] a");
 
-  // Tastatur im Diagramm «Letzte 48 Stunden»: Pfeil links springt auf die laufende Stunde (dieser Test).
+  // Tastatur im Diagramm «Letzte 48 Stunden»: Pfeil links springt auf die laufende halbe Stunde.
   await js("document.querySelector('[role=group][aria-label^=\"Letzte 48\"]').focus()");
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
   const tip = await js("document.querySelector('[role=group][aria-label^=\"Letzte 48\"] [aria-live]').textContent");
-  assert.match(tip, /^Heute \d+–\d+ Uhr: 1 Besucher, \d Downloads$/, `Tooltip per Tastatur: ${tip}`);
+  assert.match(tip, /\d\d:\d\d–\d\d:\d\d, Besucher 1, Seitenaufrufe 4, Downloads 2, Freischaltungen 1/, `Tooltip per Tastatur: ${tip}`);
   ok(`48-Stunden-Diagramm per Pfeiltaste: «${tip}»`);
 
-  // Besuche (Zeitstrahl): Enter auf der Stunde öffnet sie, Klick auf «Besucher pro Tag» den Tag.
+  // Besuche (Zeitstrahl): Enter öffnet die Stunde, beim Tag gibt es zuerst den Stundenverlauf.
   const heuteTag = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
@@ -206,9 +206,11 @@ try {
   ok(`48 Stunden: Enter öffnet die Besuche der Stunde (${await pfad()})`);
   await geh("/admin/statistik");
   await hydriert("nav[aria-label=Zeitraum] a");
-  const flaeche = await js("(() => { const g = [...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent.startsWith('Besucher pro')).querySelector('[role=group]'); g.scrollIntoView({ block: 'center' }); const r = g.getBoundingClientRect(); return { x: r.right - 2, y: r.top + r.height / 2 }; })()");
+  const flaeche = await js("(() => { const g = [...document.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Aktivität').querySelector('[role=group]'); g.scrollIntoView({ block: 'center' }); const r = g.getBoundingClientRect(); return { x: r.right - 2, y: r.top + r.height / 2 }; })()");
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: flaeche.x, y: flaeche.y, button: "left", clickCount: 1 });
-  assert.ok(await bis(async () => (await pfad()) === `/admin/statistik/besucher?tag=${heuteTag}`), `Klick auf den letzten Tag (${await pfad()})`);
+  assert.ok(await bis(() => js("!!document.querySelector('[aria-label^=\"Aktivität pro Stunde\"]')")), "Tageszoom");
+  await js(`document.querySelector('section a[href="/admin/statistik/besucher?tag=${heuteTag}"]').click()`);
+  assert.ok(await bis(async () => (await pfad()) === `/admin/statistik/besucher?tag=${heuteTag}`), "Besuche des Tages");
   assert.ok(await bis(() => js("!!document.querySelector('#b-' + CSS.escape(document.querySelector('section a[href^=\"#b-\"]')?.getAttribute('href').slice(3) ?? 'x'))")), "Zeitstrahl und Schritte");
   assert.equal(await js("document.querySelector('nav[aria-label=Statistik-Bereiche] a[aria-current=page]').textContent.trim()"), "Besucher");
   const besuche = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].slice(0, 4).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
@@ -234,16 +236,19 @@ try {
   await geh("/admin/statistik");
   await hydriert("nav[aria-label=Zeitraum] a");
 
-  const zeilen = await js("document.querySelectorAll('details tbody tr').length");
-  assert.equal(zeilen, 30, "30 Tage in der Tabelle");
+  await js("document.querySelector('section details summary').click()");
+  assert.ok(await bis(() => js("document.querySelectorAll('details tbody tr').length === 30")), "30 Tage in der Tabelle");
   await js(`[...document.querySelectorAll('nav[aria-label=Zeitraum] a')].find((a) => a.textContent === '7 Tage').click()`);
-  assert.ok(await bis(async () => (await pfad()) === "/admin/statistik?zeitraum=7" && (await js("document.querySelectorAll('details tbody tr').length")) === 7), "7 Tage");
+  assert.ok(await bis(async () => (await pfad()) === "/admin/statistik?zeitraum=7" && await js("!!document.querySelector('[aria-label^=\"Aktivität pro Stunde\"]')")), "7 Tage");
+  await js("document.querySelector('section details summary').click()");
+  assert.ok(await bis(() => js("document.querySelectorAll('details tbody tr').length >= 144")), "sechs ganze Tage und heute");
   await js(`document.querySelector('[role=group][aria-label=Saison] a').click()`);
   assert.ok(await bis(async () => /^\/admin\/statistik\?zeitraum=saison-\d{4}$/.test(await pfad())), "Saison");
   await sleep(800);
-  const kopf = await js("document.querySelector('details thead th').textContent");
+  await js("document.querySelector('section details summary').click()");
+  assert.ok(await bis(() => js("document.querySelector('details thead th')?.textContent === 'Tag'")), "Saison in Tagen");
   const saisonText = "Saison " + await js("document.querySelector('nav[aria-label=Zeitraum] a[aria-current=page]').textContent");
-  ok(`Zeiträume: 30 Tage → 30 Zeilen, 7 Tage → 7, ${saisonText} → Spalte «${kopf}»`);
+  ok(`Zeiträume: 30 Tage → 30 Zeilen, 7 Tage → Stunden, ${saisonText} → Tageswerte`);
 
   // Aufbewahrung
   await geh("/admin/statistik");

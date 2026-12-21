@@ -1,24 +1,60 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { langzeit, letzte48, tagesnamen, anteile, heatmap, saisonKurven, verlauf } from "./auswertung.ts";
-import { montag, veraenderung } from "./zeitraum.ts";
+import { skala, vergleichsPunkte, anteile, heatmap, saisonKurven, verlauf } from "./auswertung.ts";
+import { montag, veraenderung, zeitraum } from "./zeitraum.ts";
 
-test("verlauf: Lücken mit 0 füllen; über 60 Tage Wochen ab Montag", () => {
-  const tage = [
-    { tag: "2027-01-05", besucher: 3, downloads: 1 },
-    { tag: "2027-01-07", besucher: 2, downloads: 4 },
-  ];
-  const kurz = verlauf(tage, "2027-01-04", "2027-01-10");
-  assert.equal(kurz.length, 7);
-  assert.deepEqual(kurz.map((b) => b.besucher), [0, 3, 0, 2, 0, 0, 0]);
+const leer = { tage: [], stunden: [] };
+const werte = { besucher: 3, downloads: 1, seitenaufrufe: 4, freischaltungen: 2 };
 
-  const lang = verlauf(tage, "2026-10-01", "2027-01-10"); // Do bis So: 102 Tage
-  assert.equal(lang[0].von, "2026-10-01");
-  assert.equal(lang[0].bis, "2026-10-04"); // erste, angebrochene Woche bis Sonntag
-  assert.equal(lang[1].von, "2026-10-05"); // Montag
-  const woche = lang.find((b) => b.von === "2027-01-04");
-  assert.deepEqual(woche, { von: "2027-01-04", bis: "2027-01-10", besucher: 5, seitenaufrufe: 0, downloads: 5, freischaltungen: 0, handy: 0 });
-  assert.equal(lang.reduce((s, b) => s + b.downloads, 0), 5);
+test("verlauf: genaue Tageswerte, auch für Saisons, Lücken mit null füllen", () => {
+  const daten = { ...leer, tage: [{ tag: "2027-01-05", ...werte }, { tag: "2027-01-07", ...werte, besucher: 2 }] };
+  const jetzt = Date.parse("2027-01-10T10:45:00Z");
+  const kurz = verlauf(daten, zeitraum("30", "2027-01-10"), jetzt);
+  assert.equal(kurz.length, 30);
+  assert.deepEqual(kurz.slice(-7).map((b) => b.besucher), [0, 3, 0, 2, 0, 0, 0]);
+  const lang = verlauf(daten, zeitraum("saison", "2027-01-10"), jetzt);
+  assert.equal(lang.length, 102);
+  assert.equal(lang[0].tag, "2026-10-01");
+  assert.deepEqual(lang.find((p) => p.tag === "2027-01-05"), daten.tage[0]);
+  assert.equal(lang.reduce((s, b) => s + b.downloads, 0), 2);
+  assert.equal(verlauf(daten, zeitraum("12m", "2027-01-10"), jetzt).length, 365);
+});
+
+test("verlauf: Viertel- und Halbstunden, eine Woche pro Stunde bis zur laufenden", () => {
+  const jetzt = Date.parse("2026-12-08T13:20:00Z");
+  for (const key of ["24h", "48h", "7"]) {
+    const zeit = Date.parse(key === "24h" ? "2026-12-08T13:15:00Z" : "2026-12-08T13:00:00Z");
+    const messung = [{ zeit, ...werte }];
+    const punkte = verlauf({ ...leer, ...(key === "7" ? { stunden: messung } : { fein: messung }) }, zeitraum(key, "2026-12-08", jetzt), jetzt);
+    assert.equal(punkte.length, key === "7" ? 6 * 24 + 15 : 96);
+    assert.deepEqual(punkte.at(-1), { tag: "2026-12-08", zeit, ...werte });
+    assert.equal(punkte.at(-2)?.besucher, 0);
+    assert.equal(punkte[1].zeit! - punkte[0].zeit!, (key === "7" ? 60 : key === "24h" ? 15 : 30) * 60_000);
+  }
+});
+
+test("Tageszoom und Vergleich beachten die Schweizer Zeitumstellung", () => {
+  const tag = (von: string) => verlauf(leer, { key: "tag", von, bis: von }, Date.parse("2027-11-01T00:00Z"));
+  const sommer = tag("2027-03-28"), winter = tag("2027-10-31"), normal = tag("2027-03-27");
+  assert.equal(sommer.length, 23);
+  assert.equal(winter.length, 25);
+  assert.equal(normal.length, 24);
+  assert.equal(winter[2].zeit, Date.parse("2027-10-31T00:00Z"));
+  assert.equal(winter[3].zeit, Date.parse("2027-10-31T01:00Z"));
+  assert.equal(vergleichsPunkte(sommer, normal, 60)[2], normal[3]);
+  assert.equal(vergleichsPunkte(normal, sommer, 60)[2], undefined);
+  assert.equal(vergleichsPunkte(winter, normal, 60)[4], normal[3]);
+});
+
+test("skala: Einerschritte für kleine Mengen, sonst runde Grenzen", () => {
+  assert.deepEqual(skala(0), [0, 1]);
+  assert.deepEqual(skala(6), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(skala(37), [0, 10, 20, 30, 40]);
+  for (const max of [1, 3, 8, 12, 15, 33, 49, 50, 100, 1208]) {
+    const y = skala(max);
+    assert.ok(y.at(-1)! >= max && y.length <= 8);
+    assert.ok(y.every(Number.isInteger));
+  }
 });
 
 test("veraenderung und anteile", () => {
@@ -48,9 +84,9 @@ test("saisonKurven: kumuliert je Saison, ausgerichtet auf den Lagerbeginn", () =
 
 test("heatmap: Schweizer Stunde im Winter (+1) und Sommer (+2), Montag = 0", () => {
   const r = heatmap([
-    { tag: "2027-01-11", stunde: 18, besucher: 3 }, // Montag 19 Uhr
-    { tag: "2027-07-12", stunde: 18, besucher: 2 }, // Montag 20 Uhr (Sommerzeit)
-    { tag: "2027-01-17", stunde: 23, besucher: 1 }, // Sonntag 0 Uhr (Schweizer Datum)
+    { zeit: Date.parse("2027-01-11T18:00Z"), besucher: 3 }, // Montag 19 Uhr
+    { zeit: Date.parse("2027-07-12T18:00Z"), besucher: 2 }, // Montag 20 Uhr (Sommerzeit)
+    { zeit: Date.parse("2027-01-16T23:00Z"), besucher: 1 }, // Sonntag 0 Uhr (Schweizer Datum)
   ]);
   assert.equal(r[0][19], 3);
   assert.equal(r[0][20], 2);
@@ -58,39 +94,8 @@ test("heatmap: Schweizer Stunde im Winter (+1) und Sommer (+2), Montag = 0", () 
   assert.equal(r.flat().reduce((a, b) => a + b), 6);
 });
 
-test("montag und langzeit: Tage bis 60, darüber Wochen mit eindeutigen Besuchern der Woche", () => {
+test("montag: Beginn der Kalenderwoche für die Hinweise", () => {
   assert.equal(montag("2026-12-08"), "2026-12-07");
   assert.equal(montag("2026-12-13"), "2026-12-07");
   assert.equal(montag("2026-12-14"), "2026-12-14");
-  const tage = [{ tag: "2026-12-08", besucher: 3, downloads: 1 }, { tag: "2026-12-09", besucher: 3, downloads: 0 }];
-  const kurz = langzeit({ tage, wochen: [] }, "2026-12-07", "2026-12-13");
-  assert.deepEqual(kurz.map((p) => p.besucher), [0, 3, 3, 0, 0, 0, 0]);
-  // Dieselben 3 Personen an zwei Tagen: Woche zählt 3, nicht 6.
-  const lang = langzeit({ tage, wochen: [{ montag: "2026-12-07", besucher: 3, downloads: 1 }] }, "2026-10-01", "2026-12-13");
-  assert.deepEqual(lang.find((p) => p.von === "2026-12-07"), { von: "2026-12-07", bis: "2026-12-13", besucher: 3, downloads: 1 });
-});
-
-test("tagesnamen: zu jeder Stunde «Heute», nie zwei Namen (oder Name und «jetzt») näher als 12 Stunden", () => {
-  for (let h = 0; h < 24; h++) {
-    for (const monat of [0, 6]) {
-      const { namen, jetzt } = tagesnamen(letzte48([], new Date(Date.UTC(2026, monat, 8, h, 30))));
-      const wann = `${h}:30 UTC, Monat ${monat + 1}`;
-      assert.equal(namen.at(-1)?.name, "Heute", wann);
-      assert.ok(namen.some((n) => n.name === "Gestern"), wann);
-      assert.equal(jetzt, !namen.at(-1)!.rechts, `${wann}: entweder «jetzt» oder «Heute» rechts`);
-      namen.forEach((n, i) => {
-        if (!n.rechts) assert.ok((namen[i + 1]?.von ?? 48) - n.von >= 12, `${wann}: ${n.name} zu knapp`);
-      });
-    }
-  }
-});
-
-test("letzte48: 48 Stunden bis jetzt, Schweizer Zeit, «Heute»/«Gestern», Werte an der richtigen Stunde", () => {
-  const jetzt = new Date("2026-12-08T13:20:00Z"); // 14:20 Uhr in Zürich
-  const s = letzte48([{ stunde: "2026-12-08 13", besucher: 4, downloads: 1 }, { stunde: "2026-12-07 23", besucher: 2, downloads: 0 }], jetzt);
-  assert.equal(s.length, 48);
-  assert.deepEqual(s.at(-1), { tag: "2026-12-08", stunde: 14, tagName: "Heute", label: "Heute 14–15 Uhr", besucher: 4, downloads: 1 });
-  assert.equal(s.find((x) => x.besucher === 2)?.label, "Heute 0–1 Uhr", "23 UTC = 0 Uhr Schweizer Zeit");
-  assert.equal(s[0].label, "Vorgestern 15–16 Uhr");
-  assert.equal(s.filter((x) => x.tagName === "Gestern").length, 24);
 });

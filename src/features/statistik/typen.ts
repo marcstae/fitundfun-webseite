@@ -1,18 +1,18 @@
+export type Werte = { besucher: number; seitenaufrufe: number; downloads: number; freischaltungen: number };
+export type Intervall = Werte & { zeit: number };
+
 export interface Auswertung {
   /** Ältester gespeicherter Tag (für die Saison-Knöpfe), leer ohne Daten. */
   aeltester: string;
   /** Ab diesem Tag sind Besucher über die Saison eindeutig, vorher nur pro Tag (leer: unbekannt). */
   eindeutigAb: string;
-  summen: { besucher: number; besuche: number; seitenaufrufe: number; downloads: number; freischaltungen: number; handy: number };
-  tage: { tag: string; besucher: number; seitenaufrufe: number; downloads: number; freischaltungen: number; handy: number }[];
+  summen: Werte & { besuche: number };
+  tage: (Werte & { tag: string })[];
+  stunden: Intervall[];
+  fein?: Intervall[];
+  letzte48: Intervall[];
   alleTage: { tag: string; besucher: number; downloads: number }[];
-  dokumentTage: { dokument: string; tag: string; downloads: number }[];
   dokumentSeit: { dokument: string; downloads: number; personen: number }[];
-  stunden: { tag: string; stunde: number; besucher: number }[];
-  /** Letzte 48 Stunden je UTC-Stunde («2026-12-08 13»). */
-  letzte48: { stunde: string; besucher: number; downloads: number }[];
-  /** Je Woche (Montag) eindeutige Besucher und Downloads. */
-  wochen: { montag: string; besucher: number; downloads: number }[];
   dokumente: { sammlung: string; dokument: string; name: string; jahr: number; downloads: number; personen: number; zuletzt: string }[];
   seiten: { name: string; anzahl: number }[];
   /** Webmail zusammengefasst als «E-Mail»; dienste: die Webmail-Namen darin, mit Komma getrennt. */
@@ -23,7 +23,7 @@ export interface Auswertung {
   regionen: { name: string; anzahl: number }[];
 }
 /** Antwort mit «teil=kurz» (Vergleichszeitraum, Wochen-Hinweis): nur die Teile, die vom Zeitraum abhängen. */
-export type KurzAuswertung = Pick<Auswertung, "summen" | "tage" | "wochen" | "seiten" | "herkunft">;
+export type KurzAuswertung = Pick<Auswertung, "summen" | "tage" | "stunden" | "fein" | "seiten" | "herkunft">;
 
 /** Eine Person (Besucher-Hash) mit ihren Zahlen; Downloads, Dokumente und Jahre nur geschützte, der Takt auch öffentliche. */
 export interface Person {

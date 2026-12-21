@@ -1,7 +1,7 @@
 # Betriebshandbuch
 
-Ergänzt den Abschnitt «Betrieb» im [README](../README.md): alles rund um den Code, das man zum Weiterarbeiten
-braucht. Begründungen stehen in [entscheidungen.md](entscheidungen.md), offene Aufgaben als
+Hier findest du die [Installation](#installation), den [Deploy](#deploy), die [Wiederherstellung](#wiederherstellung) und die Konfiguration ausserhalb des Codes.
+Begründungen stehen in [entscheidungen.md](entscheidungen.md), offene Aufgaben als
 [GitHub-Issues mit Label `backlog`](https://github.com/marcstae/fitundfun-webseite/issues?q=is%3Aissue+label%3Abacklog).
 Interne Details wie Adressen, Konto- und Tunnel-Kennungen und die genauen Firewall-Regeln stehen nicht in diesem
 öffentlichen Repo, sondern im **privaten Betriebsdokument** auf dem Server:
@@ -37,29 +37,58 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 
 ## 3. Routinen
 
+### Installation
+
+1. Auf dem Linux-Server [Docker Compose](../docker-compose.yml) und Cloudflare Tunnel einrichten. [`.env.example`](../.env.example) als `.env` mit Rechten `600` anlegen. Adressen und das erste Administratorkonto eintragen.
+2. Für `FAMILY_ACCESS_SECRET` und `REVALIDATE_SECRET` jeweils separat `openssl rand -hex 32` ausführen. Den Familienschlüssel getrennt vom Datenbackup sichern. Für `PB_DATA_DIR`, `BACKUP_DIR` und `DEPLOY_BACKUP_DIR` drei getrennte Verzeichnisse verwenden.
+3. Mit `docker compose up -d --build --wait` starten. Im Cockpit das Startpasswort ändern und unter **Konto** das Lagerpasswort setzen.
+
+### Regelmässige Aufgaben
+
 | Wann | Was |
 |---|---|
-| Nach jedem Merge | Deploy laut README (`scripts/deploy.sh`), vorher nachsehen, dass niemand speichert; den Datenvergleich (`scripts/datenstand.py`) macht `deploy.sh` selbst («Datenstand: …» im Log), danach `bash tests/produktion.sh`. |
-| Vor grösseren Änderungen | `bash tests/alle.sh` auf einer Datenkopie, siehe README «Lokal entwickeln». |
-| Update-Runde | Dependabot-PRs prüfen. PocketBase von Hand prüfen, siehe README «Wartung». Issues mit Label `wartung` durchgehen. |
+| Nach jedem Merge | Vor dem [Deploy](#deploy) nachsehen, dass niemand speichert. `scripts/deploy.sh` vergleicht den Datenstand. Anschliessend `bash tests/produktion.sh` ausführen. |
+| Vor grösseren Änderungen | `bash tests/alle.sh` auf einer Datenkopie, siehe [Tests und Build](../README.md#tests-und-build). |
+| Update-Runde | Dependabot-PRs prüfen. PocketBase von Hand prüfen, siehe [Wartung](../README.md#wartung). Issues mit Label `wartung` durchgehen. |
 | Nach DNS-, Cloudflare- oder Domain-Änderungen | `bash tests/produktion.sh`. Er prüft auch DNSSEC, Weiterleitungen und CORS. |
 | Monatlich | Search Console: Seiten indexiert, Sitemap gelesen? |
 | Jedes Jahr am 1. Oktober | nichts zu tun: Das Saison-Salz der Statistik wird automatisch erneuert, alte Saisons verschwinden nach der Aufbewahrung. |
 
-**Backups, drei Ebenen:**
-1. **Cockpit-Backups:** täglich 03:00, Zips in `BACKUP_DIR`, Download und Wiederherstellung im Cockpit. Alte räumt der Zeitplan selbst auf.
-2. **Deploy-Kopien:** vor jedem Deploy, in `DEPLOY_BACKUP_DIR`, die neuesten 5 bleiben (E-16). Meilensteine markiert eine Datei `BEHALTEN`.
-3. **Kopien bei Datenkorrekturen:** `pre-<zweck>-<UTC>` im gleichen Ordner. Solche Kopien nach Prüfung von Hand aufräumen.
+### Deploy
 
-Eine Wiederherstellung im Cockpit meldet alle Familien ab (E-28). In `BACKUP_DIR` liegt bis dahin die Datei `.wiederhergestellt`. Erst beim geplanten Neustart trägt PocketBase den Backup-Namen ein. Bleibt die Datei leer, ist der Ausgang unklar. Den Datenstand vor weiteren Änderungen prüfen.
+Vor dem ersten Einsatz den laufenden Commit mit `git tag deployed <commit>` markieren. Für ältere Datenstände zuerst die Hinweise zum [Schemawechsel](#deploy-und-wiederherstellung-ab-migration-45) und zum [Jimdo-Archiv](#einmaliger-import-des-jimdo-archivs-mit-migration-50) lesen.
+
+1. Nach grüner CI und Merge im Requestlog prüfen, dass niemand im Cockpit speichert.
+2. Auf dem Server im Projektordner `bash scripts/deploy.sh` ausführen. [Das Skript](../scripts/deploy.sh) baut die Images, stoppt PocketBase für die Kopie und vergleicht nach dem Start den [Datenstand](../scripts/datenstand.py).
+3. **Meldet der Vergleich eine Abweichung, läuft die neue Version bereits.** Vor weiteren Schreibzugriffen den Unterschied klären. Nach erfolgreicher Prüfung die öffentliche Website mit `bash tests/produktion.sh` testen.
+
+### Sicherungen
+
+1. **Cockpit-Backups** entstehen täglich um 03:00 Uhr als ZIP in `BACKUP_DIR`. Download, Wiederherstellung und Aufbewahrung verwaltet die Lagerleitung im Cockpit.
+2. **Deploy-Kopien** liegen in `DEPLOY_BACKUP_DIR`. Nach erfolgreichem Vergleich und Cache-Aufbau bleiben standardmässig die neuesten fünf Kopien sowie alle zusätzlich mit `BEHALTEN` markierten Stände (E-16).
+3. **Kopien bei Datenkorrekturen** tragen im selben Ordner den Namen `pre-<zweck>-<UTC>`. Nach der Prüfung von Hand aufräumen.
+
+### Wiederherstellung
+
+- **Inhalte zurückholen.** Unter **Backups** ein ZIP einspielen. PocketBase sichert vorher den aktuellen Stand. Danach gilt das Lagerpasswort aus dem Backup. Alle Familien geben es einmal neu ein. Wurde es zwischenzeitlich geändert, unter **Konto** wieder das neue setzen.
+- **Ein Deployment zurücknehmen.** Schreibzugriffe stoppen, aktuellen Stand sichern und PocketBase anhalten. Deploy-Kopie und dazugehörigen Code gemeinsam wiederherstellen. Nach dem Neustart den Tag `deployed` auf den laufenden Commit setzen. Eine manuelle Rücksicherung lässt Freischaltungen bestehen. Hat sich das Lagerpasswort seither geändert, ein neues setzen.
+- **Zugang wiederherstellen.** Über die Serverkonsole ein temporäres PocketBase-Superuser-Konto anlegen. Das Dashboard über einen SSH-Tunnel öffnen, in `users` ein temporäres Passwort setzen und `muss_passwort_aendern` aktivieren. Das Superuser-Konto anschliessend löschen.
+
+Beim Einspielen im Cockpit legt PocketBase die Datei `.wiederhergestellt` in `BACKUP_DIR` an. Erst beim geplanten Neustart trägt es den Backup-Namen ein und meldet die Familien ab (E-28). Bleibt die Datei leer, ist der Ausgang unklar. Den Datenstand vor weiteren Änderungen prüfen.
 
 Kann PocketBase die Markierung nicht lesen oder die Freischaltungen nicht zurücksetzen, bricht der Start ab. Den Fehler im PocketBase-Log prüfen, die Ursache beheben und erneut starten. Die Markierung stehen lassen, damit der nächste Start die Abmeldung nachholt.
 
 ### Deploy und Wiederherstellung ab Migration 45
 
 - Vor dem Deploy das bisherige `FAMILY_ACCESS_SECRET` separat vom Datenbackup sichern. Migration 46 braucht mindestens 32 Zeichen. Frühere Backups können das Lagerpasswort im Klartext enthalten.
-- Beim Wechsel von zwei Sammlungen auf `dokumente` ändern sich Tabellen, Speicherpfade und die Prüfsumme des Lagerpassworts. Der Datenvergleich meldet das als Abweichung. Die neue Version läuft bereits und der Tag `deployed` zeigt auf diesen Stand. Keine automatische Rücksicherung, da sie zwischenzeitliche Änderungen überschreiben könnte.
-- Den Vergleich prüfen, insbesondere Anzahl pro Lager, IDs, Zeitstempel, Schutzstatus und Dateiinhalt. Mit `python3 scripts/dokumente_pruefen.py <Kopie-vorher> <pb_data>` die Migration von Schema 44 prüfen, bevor jemand Dokumente bearbeitet. Der Vergleich braucht Python ab 3.11. Bei unerwarteten Unterschieden Schreibzugriffe stoppen, die Kopie mit `BEHALTEN` markieren und die Rückkehr zu Code und Daten des vorherigen Stands gemäss README prüfen.
+- Migration 45 führt die beiden Dokumentensammlungen in `dokumente` zusammen. Migration 46 verschlüsselt den Anzeigewert des Lagerpassworts. Beim Wechsel von Schema 44 auf 46 ändern sich Tabellen, Speicherpfade und die Prüfsumme des Lagerpassworts. Der Datenvergleich meldet das mit einem Fehlerstatus. Die neue Version läuft bereits und der Tag `deployed` zeigt auf diesen Stand. Keine automatische Rücksicherung, da sie zwischenzeitliche Änderungen überschreiben könnte.
+- Vor der nächsten Bearbeitung die Dokumente mit Python ab 3.11 vergleichen. `KOPIE_VORHER` ist der Kopiepfad im Deploy-Log, `PB_DATA_DIR` das aktuelle Datenverzeichnis.
+
+  ```sh
+  python3 scripts/dokumente_pruefen.py "$KOPIE_VORHER" "$PB_DATA_DIR"
+  ```
+
+- Anzahl pro Lager, IDs, Zeitstempel, Schutzstatus und Dateiinhalt prüfen. Bei unerwarteten Unterschieden Schreibzugriffe stoppen, die Kopie mit `BEHALTEN` markieren und die [Wiederherstellung von Code und Daten](#wiederherstellung) prüfen.
 - Bei Schlüsselwechsel bleibt die Passwortprüfung über den vorhandenen Hash möglich. Das Cockpit kann den alten Anzeigewert dann nicht entschlüsseln. Das bekannte Passwort erneut speichern, um die Anzeige wiederherzustellen.
 - Aufräumen läuft nur nach erfolgreichem Vergleich und erfolgreicher Cache-Erneuerung. `DEPLOY_BACKUP_BEHALTEN` muss eine positive ganze Zahl sein.
 
@@ -119,7 +148,7 @@ Der Datenvergleich zeigt die neue Sammlung, sechs weitere geschützte Dokumente,
 
 | Was | Wo | Hinweis |
 |---|---|---|
-| Secrets (`.env`) | Server, Projektordner, Rechte 600 | Neu erzeugen nach README «Installation». Sicherungen `.env.vor-*` daneben, nach einiger Zeit löschen. |
+| Secrets (`.env`) | Server, Projektordner, Rechte 600 | Siehe [Installation](#installation). Für eine Rücksetzung benötigte Schlüssel getrennt vom Projekt und vom Datenbackup geschützt aufbewahren. Ablageort im privaten Betriebsdokument vermerken. Überflüssige Kopien löschen. |
 | Daten (`pb_data`) | Server | Sicherung siehe Abschnitt 3 |
 | Interne Details | privates Betriebsdokument auf dem Server | IPs, Kennungen, genaue Regeln, Verlauf der Datenkorrekturen |
 | Lokale Datenkopie für Tests | `.pb-local/` (gitignored) | aus einem Backup-Zip neu erzeugen, siehe `tests/umgebung.sh` |

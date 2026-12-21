@@ -1,3 +1,4 @@
+import { herkunftName } from "./herkunft.ts";
 import { pbZeit } from "./formatierung.ts";
 import { type Spur, type BesuchSpur } from "./typen.ts";
 
@@ -25,7 +26,8 @@ export function ereignisZeilen<T extends Spur>(liste: T[], pauseAb = 10): Zeile<
     const letzte = aus.at(-1);
     const gruppe = letzte?.art === "pause" ? undefined : letzte?.ereignisse;
     const vorher = gruppe?.[0];
-    if (vorher && vorher.besucher === e.besucher && vorher.typ === e.typ && vorher.pfad === e.pfad && vorher.dokument === e.dokument) gruppe.push(e);
+    if (vorher && vorher.besucher === e.besucher && vorher.typ === e.typ && vorher.pfad === e.pfad && vorher.dokument === e.dokument &&
+        herkunftName(vorher.herkunft) === herkunftName(e.herkunft)) gruppe.push(e);
     else aus.push({ art: e.typ, ereignisse: [e] });
   });
   return aus;

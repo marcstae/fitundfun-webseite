@@ -47,9 +47,9 @@ for (let i = 2; i <= 13; i++) {
   const t = t0 + i * 120e3, ip = `198.51.100.${20 + i}`;
   z.push(zeile(h(i), "seite", t, { pfad: `/lager/${neu}`, herkunft: "Gmail", ip }), zeile(h(i), "freischaltung", t + 3000, { ip }), zeile(h(i), "download", t + 6000, { ...intern(A), ip }));
 }
-// Sehr aktive Person: 2100 Seitenaufrufe, die erste über Gmail auf die Lagerseite (Einstieg liegt vor den neuesten 2000).
+// Sehr aktive Person: 2100 Seitenaufrufe, die erste über eine früher gespeicherte Webmail-Domain (Einstieg liegt vor den neuesten 2000).
 const aktiv = { ip: "198.51.100.14", geraet: "computer", system: "Windows", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36" };
-z.push(zeile(h(14), "seite", t0 - 7201e3, { ...aktiv, pfad: `/lager/${neu}`, herkunft: "Gmail" }));
+z.push(zeile(h(14), "seite", t0 - 7201e3, { ...aktiv, pfad: `/lager/${neu}`, herkunft: "appsuite.sunrise.ch" }));
 for (let i = 1; i < 2100; i++) z.push(zeile(h(14), "seite", t0 - 7200e3 + i * 1000, { ...aktiv, pfad: "/" }));
 // Gelöschtes Dokument; HTML in Kennung und Ort mit 3 Fehlversuchen; Passwort erst richtig, später falsch.
 z.push(zeile(h(15), "download", t0, { ...intern("geloeschtesdok1"), ip: "198.51.100.15", herkunft: "Direkt" }));
@@ -91,8 +91,10 @@ const falschHeute = (tagHeute?.falschVon ?? "").split(",").sort().join();
 pruefe("Passwort-Tag: wer an diesem Tag falsch eingab (nicht wer gestern)", falschHeute === [16, 17, 30, 31, 32, 33, 34, 35].map(h).sort().join(), falschHeute);
 pruefe("Personenliste nicht gekürzt", daten.gekuerzt === false, String(daten.gekuerzt));
 const uebersicht = await api(`/api/statistik?von=${tag(t0)}&bis=${tag(t0)}`);
-const kurz = await api(`/api/statistik?von=${tag(t0)}&bis=${tag(t0)}&teil=kurz`);
-pruefe("teil=kurz (Vergleich, Wochen-Hinweis): nur die fünf Teile, Summen wie die volle Auswertung", Object.keys(kurz).sort().join() === "herkunft,seiten,stunden,summen,tage" && JSON.stringify(kurz.summen) === JSON.stringify(uebersicht.summen), Object.keys(kurz).join());
+for (const [teil, felder] of [["vergleich", "stunden,summen,tage"], ["woche", "herkunft,seiten,summen"]]) {
+  const daten = await api(`/api/statistik?von=${tag(t0)}&bis=${tag(t0)}&teil=${teil}`);
+  pruefe(`teil=${teil} liefert nur benötigte Daten, Summen wie in der Übersicht`, Object.keys(daten).sort().join() === felder && JSON.stringify(daten.summen) === JSON.stringify(uebersicht.summen), Object.keys(daten).join());
+}
 pruefe("Übersicht: Raten ohne Seitenaufruf zählt nicht als Besucher (kein DE, kein Linux)", !uebersicht.laender.some((l) => l.name === "DE") && !uebersicht.systeme.some((s) => s.name === "Linux"), JSON.stringify([uebersicht.laender, uebersicht.systeme]));
 
 // ---- Seiten im Browser ----
@@ -162,7 +164,7 @@ try {
   const seiten = await js("[...document.querySelectorAll('main dl > div')].find((d) => d.textContent.includes('Seiten angeschaut'))?.querySelector('dd')?.textContent");
   pruefe("Sehr aktive Person: alle 2100 Seiten gezählt, Verlauf als gekürzt markiert", seiten === "2100" && (await js("document.body.textContent")).includes("neuesten 2000"), `zeigt ${seiten}`);
   const einstieg = await js("[...document.querySelectorAll('main p')].find((p) => p.textContent.trim().startsWith('Einstieg'))?.textContent ?? ''");
-  pruefe("Sehr aktive Person: Einstieg ist die erste Seite, nicht die älteste der neuesten 2000", einstieg.includes(`/lager/${neu}`) && einstieg.includes("Gmail"), einstieg);
+  pruefe("Sehr aktive Person: Einstieg ist die erste Seite, nicht die älteste der neuesten 2000", einstieg.includes(`/lager/${neu}`) && einstieg.includes("Sunrise Mail"), einstieg);
   for (const [pfad, name] of [["/admin/statistik/besucher/0000000000000000", "unbekannte"], ["/admin/statistik/besucher/GROSS", "ungültige"]]) {
     await geh(pfad);
     pruefe(`${name[0].toUpperCase()}${name.slice(1)} Kennung: «nicht gefunden»`, /404|nicht gefunden|could not be found/i.test(await js("document.title + document.body.textContent")));
@@ -174,6 +176,7 @@ try {
   pruefe("Besuche: Tag in der Zukunft und unsinnige Stunde fallen auf heute zurück", (await js("document.querySelectorAll('li:has(> [id^=\"b-\"])').length")) > 0 && !(await js("document.body.textContent.includes('99–100 Uhr')")));
   const aktivZeile = await js(`document.querySelector('li:has(> [id="b-${h(14)}"])')?.textContent ?? ''`);
   pruefe("Besuche: 2099 gleiche Seitenaufrufe nach dem Einstieg stehen als ein Schritt «2099×»", /Startseite\s*2099×/.test(aktivZeile), aktivZeile.slice(0, 120));
+  pruefe("Besuche: alte Domain im Zeitstrahl als Sunrise Mail erkannt", aktivZeile.includes("Sunrise Mail") && !aktivZeile.includes("appsuite.sunrise.ch"));
   pruefe("Besuche: Desktop ohne seitliches Scrollen", await js("document.documentElement.scrollWidth <= innerWidth"));
   const haus = await js(`document.querySelector('li:has(> [id="b-${h(20)}"])')?.textContent ?? ''`);
   pruefe("Besuche: zwei Geräte mit gleicher IP im selben Kanton sind ein Haushalt", /Haushalt/.test(haus) && /2 Geräte aus Genf GE/.test(haus), haus.slice(0, 120));
@@ -196,11 +199,17 @@ try {
   pruefe("Besuche: eine Stunde zeigt nur, wer in dieser Stunde aktiv war", (await js("document.querySelectorAll('li:has(> [id^=\"b-\"])').length")) > 0 && (await js("document.body.textContent.includes('Ganzer Tag')")));
   // Obergrenze: 500 ältere Personen, die Dokument A geladen haben; beide Listen sind dann gekürzt und die Seiten sagen es.
   const alt = Array.from({ length: 500 }, (_, i) => zeile(h(1000 + i), "download", t0 - 40 * 86400e3 + i * 1000, { ...intern(A), ip: `198.51.100.${i % 250}` }));
+  // Eigene Woche mit zwei Personen. Eine kam über eine früher gespeicherte Webmail-Domain und Google. Summierte Quellen ergäben fälschlich 33 %.
+  for (let i = 0; i < 102; i++) {
+    const herkunft = ["Direkt", "Google", "appsuite.sunrise.ch"][i] ?? "";
+    alt.push(zeile(h(i ? 98 : 99), "seite", t0 - 16 * 86400e3 + i * 1000, { pfad: "/", herkunft }));
+  }
   for (let i = 0; i < alt.length; i += 250) sql(`insert into statistik (id,tag,typ,pfad,sammlung,dokument,herkunft,geraet,system,land,region,besucher,created,quelle,ip,ua,ort,asn) values ${alt.slice(i, i + 250).join(",")}`);
   const voll = await api("/api/statistik/hinweise");
   pruefe("Mehr als 500 Personen: Liste gekürzt und als gekürzt gemeldet", voll.gekuerzt === true && voll.personen.length === 500 && voll.personen.some((p) => p.besucher === h(1)), `${voll.gekuerzt}, ${voll.personen.length}`);
   await geh("/admin/statistik/hinweise");
   pruefe("Gekürzte Liste: die Seite sagt es", /nur die 500 zuletzt aktiven Personen/.test(await js("document.querySelector('main')?.textContent ?? ''")));
+  pruefe("Wochenhinweis zählt eine von zwei Personen über E-Mail trotz mehrerer Quellen", (await js("document.querySelector('main').textContent")).includes("50 % der Besucher kamen über E-Mail"));
   const mitDokument = await api(`/api/statistik/hinweise?dokument=${A}`);
   pruefe("«Wer hat es geladen» mit über 500 Personen: als gekürzt gemeldet", mitDokument.dokumentGekuerzt === true && mitDokument.dokument.length === 500, `${mitDokument.dokumentGekuerzt}, ${mitDokument.dokument?.length}`);
   await geh(`/admin/statistik/besucher?dokument=${A}`);

@@ -1,5 +1,5 @@
 import { LAENDER, jahreText, seitenName } from "./formatierung.ts";
-import { ALTE_ADRESSE, adresse, DIREKT } from "./herkunft.ts";
+import { ALTE_ADRESSE, adresse, DIREKT, herkunftName, kategorie } from "./herkunft.ts";
 import { type Person, type Woche, type Gesehen, type PasswortTag } from "./typen.ts";
 import { kurzDatum, zuerichTag, tagPlus, montag } from "./zeitraum.ts";
 
@@ -80,7 +80,6 @@ export function gruende(p: Pick<Person, "fehlversuche" | "freischaltungen" | "ja
 /** Kurzform der Gründe (Abzeichen); leer = nichts Ungewöhnliches. */
 export const hinweise = (p: Parameters<typeof gruende>[0]) => gruende(p).map((g) => g.kurz);
 
-const MAILDIENST = /mail|appsuite/i;
 /** Was dafür spricht, dass eine Lagerfamilie dahintersteckt (zur Einordnung neben den Gründen). */
 export function dafuer(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dokumente" | "einstieg" | "einstiegHerkunft" | "asn"> & Partial<Pick<Person, "einstiegHost">>): string[] {
   const liste: string[] = [];
@@ -88,8 +87,9 @@ export function dafuer(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dok
     liste.push(p.fehlversuche ? `Kannte das Lagerpasswort (dazu ${p.fehlversuche === 1 ? "eine falsche Eingabe" : `${p.fehlversuche} falsche Eingaben`})` : "Kannte das Lagerpasswort, ohne falsche Eingabe");
   else if (!p.freischaltungen && !p.fehlversuche && p.dokumente) liste.push("War auf diesem Gerät schon freigeschaltet, hat das Lagerpasswort also früher eingegeben");
   const lagerseite = /^\/lager\/\d{4}$/.test(p.einstieg);
-  if (p.einstiegHerkunft && p.einstiegHerkunft !== DIREKT && (MAILDIENST.test(p.einstiegHerkunft) || MAIL_NAMEN.has(p.einstiegHerkunft)))
-    liste.push(`Kam über einen Link in einer E-Mail (${p.einstiegHerkunft})`);
+  const quelle = herkunftName(p.einstiegHerkunft);
+  if (kategorie(quelle) === "E-Mail")
+    liste.push(`Kam über einen Link in einer E-Mail (${quelle})`);
   else if (p.einstiegHerkunft === DIREKT && lagerseite)
     liste.push(
       p.einstiegHost === ALTE_ADRESSE
@@ -100,7 +100,6 @@ export function dafuer(p: Pick<Person, "freischaltungen" | "fehlversuche" | "dok
   if (HEIMANSCHLUSS.has(p.asn)) liste.push(`Internetanschluss bei ${anbieter(p.asn)}, wie bei Familien üblich`);
   return liste;
 }
-const MAIL_NAMEN = new Set(["Gmail", "Outlook", "Bluewin", "GMX", "Web.de", "iCloud Mail", "E-Mail"]);
 
 export type Stufe = "familie" | "anschauen" | "offen";
 export const STUFE_TEXT: Record<Stufe, string> = {

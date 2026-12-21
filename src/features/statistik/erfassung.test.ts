@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { anschluss, besucherHash, erfassen, geraet, istBot, salzVergessen, standort, system, zaehltDownload } from "./erfassung.ts";
 import { regionName } from "./formatierung.ts";
-import { browser, DIREKT, herkunft, herkunftIcon } from "./herkunft.ts";
+import { browser, DIREKT, herkunft, herkunftGruppen, herkunftName } from "./herkunft.ts";
+import { verweis } from "./linkquelle.ts";
 import { anbieter } from "./hinweise.ts";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
@@ -54,16 +55,52 @@ test("herkunft: direkt, eigene Seite, Suchmaschinen, WhatsApp, Webmail, unbekann
   assert.equal(herkunft("android-app://com.google.android.gm/", host), "Gmail");
   assert.equal(herkunft("https://l.facebook.com/", host), "Facebook");
   assert.equal(herkunft("https://www.skiclub-beispiel.ch/links", host), "skiclub-beispiel.ch");
-  assert.equal(herkunftIcon("Gmail"), "/icons/gmail.svg");
-  assert.equal(herkunftIcon("Outlook"), "https://icons.duckduckgo.com/ip3/outlook.com.ico");
-  assert.equal(herkunftIcon("skiclub-beispiel.ch"), "https://icons.duckduckgo.com/ip3/skiclub-beispiel.ch.ico");
-  assert.equal(herkunftIcon(DIREKT), null);
-  assert.equal(herkunftIcon("E-Mail"), null);
-  assert.equal(herkunftIcon("<script>"), null);
-  // Frei wählbarer Referrer darf keine Eigenschaft von Object.prototype treffen (Seite stürzte ab).
-  for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) assert.equal(herkunftIcon(name), null, name);
   assert.equal(herkunft("https://constructor/", host), "constructor");
   assert.equal(regionName("CH-constructor"), "Schweiz (constructor)");
+});
+
+test("Maildienste, Apps und Portale auseinanderhalten, nur Herkunft ohne URL-Details melden", () => {
+  const name = (url: string) => herkunft(verweis(url), "fitund.fun");
+  assert.equal(verweis("https://email.bluewin.ch/appsuite/?token=privat#postfach"), "https://email.bluewin.ch");
+  assert.equal(name("https://email.bluewin.ch/appsuite/"), "Bluewin Mail");
+  assert.equal(name("https://webmail.bluewin.ch/"), "Bluewin Mail");
+  assert.equal(name("https://www.bluewin.ch/de/sport/"), "bluewin.ch");
+  assert.equal(name("android-app://ch.swisscom.bluewin/"), "blue News & E-Mail");
+  assert.equal(name("https://appsuite.sunrise.ch/"), "Sunrise Mail");
+  assert.equal(name("https://mail.proton.me/"), "Proton Mail");
+  assert.equal(name("https://3c.gmx.net/mail/"), "GMX");
+  assert.equal(name("https://www.gmx.ch/"), "gmx.ch");
+  assert.equal(name("https://3c.web.de/mail/"), "Web.de");
+  assert.equal(name("https://web.de/"), "web.de");
+  assert.equal(name("https://mail.icloud.com/"), "iCloud Mail");
+  assert.equal(name("https://www.icloud.com/"), "icloud.com");
+  assert.equal(name("https://web.telegram.org/"), "Telegram");
+  assert.equal(name("android-app://org.telegram.messenger/"), "Telegram");
+  assert.equal(name("android-app://com.facebook.orca/"), "Messenger");
+  assert.equal(name("https://chat.whatsapp.com/"), "WhatsApp");
+  assert.equal(name("https://email.bluewin.ch.example.org"), "email.bluewin.ch.example.org");
+  assert.equal(name("https://keinwhatsapp.ch/"), "keinwhatsapp.ch");
+  assert.equal(name("https://com.whatsapp/"), "com.whatsapp");
+  assert.equal(name("file:///test.pdf"), DIREKT);
+  assert.equal(name("https://www.fitund.fun:443/"), "");
+  assert.equal(herkunft("", "fitund.fun", IPHONE + " Instagram 350"), "Instagram");
+  assert.equal(herkunftName("Bluewin"), "Bluewin (Dienst unbekannt)");
+});
+
+test("Messenger und soziale Medien auch für mehrere Apps derselben Person trennen", () => {
+  const quellen = ["Microsoft Teams", "Telegram", "WhatsApp", "Messenger", "Facebook", "Instagram"];
+  const gruppen = herkunftGruppen([{ quellen: JSON.stringify(quellen), anzahl: 1 }]);
+  assert.deepEqual(gruppen.map((g) => [g.name, g.dienste.length]), [["Messenger", 4], ["Social Media", 2]]);
+});
+
+test("Pro Kategorie einmal zählen, auch bei mehreren Diensten oder alten Namen", () => {
+  const gruppen = herkunftGruppen([
+    { quellen: '["Gmail","Bluewin Mail","Google"]', anzahl: 3 },
+    { quellen: '["appsuite.sunrise.ch","Sunrise Mail"]', anzahl: 2 },
+    { quellen: '["Bluewin","constructor","__proto__"]', anzahl: 1 },
+  ]);
+  assert.deepEqual(gruppen.map((g) => [g.name, g.anzahl]), [["E-Mail", 5], ["Suchmaschinen", 3], ["Websites", 1]]);
+  assert.deepEqual(gruppen[0].dienste.map((d) => [d.name, d.anzahl]), [["Bluewin Mail", 3], ["Gmail", 3], ["Sunrise Mail", 2]]);
 });
 
 test("besucherHash: gleich mit gleichem Salz (über Tage), anders mit anderem Salz oder anderer IP", () => {

@@ -79,7 +79,7 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 - **Folgen:** Beim Verkleinern fragt das Cockpit nach.
 
 ### E-09 Statistik-Seite ohne Erklärtexte
-Aufbau und Zeiträume der Übersicht sind seit dem 21. Dezember 2026 in E-33 beschrieben.
+Aufbau und Zeiträume der Übersicht sind seit dem 21. Dezember 2026 in E-33 beschrieben, die Aufschlüsselung nach Dienst in E-34.
 
 - **Datum:** 2026-12-08
 - **Entscheid:** Die Zahlen stehen ohne Hinweistexte. Es gibt keinen Kasten «So wird gezählt». Zeiträume sind 7 Tage, 30 Tage, 12 Monate, Alle und die Saisons. Oben stehen die letzten 48 Stunden und die Langzeit-Kurve, Webmail ist als «E-Mail» zusammengefasst.
@@ -202,7 +202,7 @@ Aufbau und Zeiträume der Übersicht sind seit dem 21. Dezember 2026 in E-33 bes
   - **Was fehlt:** Anmeldeversuche im Cockpit und von Cloudflare blockierte Anfragen stehen weiter nur in den Logs von PocketBase und Cloudflare.
 
 ### E-18 Reiter «Besucher», Hinweise für die ganze Website, Einstiegs-Adresse
-Den Weg von der Tages- zur Stundenansicht und die Zeitreihen der Übersicht aktualisiert E-33.
+Den Weg von der Tages- zur Stundenansicht und die Zeitreihen der Übersicht aktualisiert E-33. Die Abfragen für Vergleich und Wochenhinweis trennt E-34.
 
 - **Datum:** 2026-12-10
 - **Entscheid:** Die Statistik hat drei Reiter:
@@ -351,3 +351,15 @@ Am 21. Dezember 2026 ändern wir die [Statistik-Übersicht](../src/features/stat
 24 und 48 Stunden umfassen 96 Viertel- bzw. Halbstunden einschliesslich des laufenden Intervalls. Die letzten sieben Kalendertage zeigen Stunden, längere Zeiträume einzelne Tage. Die zusätzliche 48-Stunden-Grafik zeigt immer die jüngste Aktivität. Alle Zeiten richten sich nach der Schweiz. PocketBase zählt die vorhandenen Ereignisse je Intervall. Wer mehrmals kommt, kann in mehreren Intervallen erscheinen und zählt in der Besuchersumme der Saison einmal. Die Übersicht erfasst keine zusätzlichen Daten.
 
 Ziehen vergrössert einen Ausschnitt. Ein Tag öffnet den Stundenverlauf, eine Stunde den Besucherzeitstrahl. Auf dem Handy zeigt der erste Tipp die Werte. Die Tabelle führt direkt zum jeweiligen Tag oder zur Stunde. Die Dokumentbalken zählen verschiedene Besucher im gewählten Zeitraum. Die Markierungen zeigen pro Dokument die letzte gespeicherte Änderung. Dazu kann auch eine Umbenennung gehören. Frühere Fassungen sind nicht gespeichert.
+
+### E-34 Herkunft von Seitenaufrufen und Downloads
+
+Am 21. Dezember 2026 ergänzen wir E-09 und E-18. Die [Übersicht](../src/features/statistik/components/ranglisten.tsx) zeigt pro Kategorie die Zahl verschiedener Besucher. Wer über Gmail und Bluewin Mail kommt, zählt bei beiden Diensten und einmal unter «E-Mail». Wer auch über eine Suchmaschine kommt, zählt in beiden Kategorien. Beim Wochenhinweis beziehen sich die Anteile deshalb auf alle verschiedenen Besucher der Woche. Die Übersicht zeigt je Kategorie die zehn häufigsten Quellen.
+
+Die [Zuordnung](../src/features/statistik/herkunft.ts) gilt für Seiten, Downloads, Hinweise und den Verlauf. Der Browser übermittelt der Statistik vom Verweis nur den Servernamen oder die App-Kennung samt Protokoll. Bei Downloads wertet der Server den Referer aus. Bei internen Dokumentlinks fehlt dieser absichtlich. Meldet der Browser `Sec-Fetch-Site: same-origin`, bleibt der Download ohne neue Herkunft. Bekannte Maildomains wie `email.bluewin.ch` zählen als Webmail. Das Portal `bluewin.ch`, die kombinierte App und frühere Einträge «Bluewin» bleiben davon getrennt. Die Symbole stammen aus der Website, damit keine Herkunftsdomain an einen Bilderdienst geht.
+
+Auch für frühere Saisons wird eine gespeicherte Domain bei der Anzeige mit denselben Regeln ausgewertet. In der Rangliste und im Verlauf zählen die frühere Domain und der neue Dienstname als dieselbe Quelle. Die gespeicherten Originalwerte bleiben erhalten. Pauschale Angaben wie «E-Mail» lassen keinen Rückschluss auf den Anbieter zu.
+
+Fehlt ein verwertbarer Hinweis, zeigt die Statistik «Direkt / unbekannt». Der kopierte Dokumentlink bleibt unverändert. Es gibt keine zusätzlichen Cookies oder Datenbankfelder. Das Feld `quelle` für den alten Umami-Import bleibt erhalten.
+
+[PocketBase](../pb/pb_hooks/statistik.js) zählt gleiche Kombinationen von Quellen zusammen. Die Übersicht erhält dafür keine Besucherkennungen. Für den Vergleich reichen Summen und Zeitreihen (`teil=vergleich`), für einen Wochenhinweis Summen, Seiten und Herkunft (`teil=woche`). Der Saisonvergleich braucht pro Tag nur die Downloads.

@@ -68,11 +68,11 @@ test("veraenderung und anteile", () => {
 
 test("saisonKurven: kumuliert je Saison, ausgerichtet auf den Lagerbeginn", () => {
   const tage = [
-    { tag: "2025-12-01", besucher: 1, downloads: 2 },
-    { tag: "2026-01-10", besucher: 1, downloads: 3 },
-    { tag: "2026-12-01", besucher: 1, downloads: 4 },
+    { tag: "2025-12-01", downloads: 2 },
+    { tag: "2026-01-10", downloads: 3 },
+    { tag: "2026-12-01", downloads: 4 },
   ];
-  const kurven = saisonKurven(tage, { 2025: "2026-01-17" }, "downloads", "2026-12-05");
+  const kurven = saisonKurven(tage, { 2025: "2026-01-17" }, "2026-12-05");
   assert.deepEqual(kurven.map((k) => k.jahr), [2026, 2025]);
   const k25 = kurven[1];
   assert.equal(k25.amLager, true);

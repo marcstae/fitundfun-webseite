@@ -8,7 +8,7 @@ export const BLAU = "#257de0";
 export const BLAU_HELL = "#84b9f3"; // Stufe 250 derselben Rampe (ordinal, > 2:1 auf Weiss)
 export const GUT = "#0aac23";
 export const ACHTUNG = "#fbb315";
-export const HERKUNFT_FARBEN = ["#257de0", "#f47230", "#00b894"]; // Slots 1–3, geprüft (validate_palette.js)
+export const ORANGE = "#f47230";
 
 /** Farbe und Text einer Marke im Verlauf (Detailseite) und im Zeitstrahl (Besuche). */
 export function spurMarke(e: Spur): { farbe: string; text: string } {

@@ -63,6 +63,8 @@ pruefe "Download aus dem Cockpit zählt nicht" 3 "$(anzahl download)"
 dl dokumente $PUB -A "$IPHONE" -H 'CF-Connecting-IP: 198.51.100.5' -H "Referer: http://localhost:3100/lager/2026" >/dev/null
 pruefe "Download von der eigenen Seite gezählt" 4 "$(anzahl download)"
 pruefe "Geschützt ohne Lagerpasswort → 303" 303 "$(dl dokumente_intern $INTERN -A "$IPHONE" -H 'CF-Connecting-IP: 198.51.100.6')"
+ziel=$(curl -s -o /dev/null -w '%{redirect_url}' "$W/api/download/dokumente_intern/$INTERN/datei.pdf?alt=1&privat=weg")
+pruefe "Passwortabfrage behält nur Ziel und Hinweis auf die alte Adresse" "weiter=%2Fapi%2Fdownload%2Fdokumente_intern%2F$INTERN%2Fdatei.pdf&alt=1#dokumente" "${ziel#*\?}"
 pruefe "Passwortabfrage zählt nicht" 4 "$(anzahl download)"
 pruefe "Unbekanntes Dokument → 404" 404 "$(dl dokumente aaaaaaaaaaaaaaa -A "$IPHONE")"
 pruefe "404 zählt nicht" 4 "$(anzahl download)"

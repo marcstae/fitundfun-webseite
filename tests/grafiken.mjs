@@ -101,7 +101,7 @@ try {
     assert.equal(daten.summen.besucher, 10);
     assert.equal(daten.dokumente[0].personen, 5);
     assert.equal(daten.seiten[0].anzahl, 10);
-    assert.equal(daten.herkunft.find((h) => h.name === "Direkt").anzahl, 3);
+    assert.equal(daten.herkunft.find((h) => h.quellen === '["Direkt"]').anzahl, 3);
     assert.equal(daten.laender[0].anzahl, 10);
     assert.equal(daten.stunden.length, 1);
   });

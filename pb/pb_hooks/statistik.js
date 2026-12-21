@@ -54,8 +54,6 @@ const RANGLISTEN = [
   ["regionen", "region"],
 ];
 
-const MAIL = ["Gmail", "Outlook", "Bluewin", "GMX", "Web.de", "iCloud Mail"].map((n) => `'${n}'`).join(", ");
-
 const PERSON = {
   besucher: "", erster: "", letzter: "", ip: "", ort: "", region: "", land: "", asn: "", ua: "", geraet: "", system: "",
   seiten: 0, freischaltungen: 0, fehlversuche: 0, downloads: 0, dokumente: 0, jahre: "", proMinute: 0, alleDownloads: 0,
@@ -261,7 +259,7 @@ function intervalle(minuten, filter, parameter) {
 }
 
 /** Schweizer Kalendertage, bei 24/48 Stunden zusätzlich auf die genauen UTC-Grenzen eingeschränkt. */
-function auswerten(von, bis, kurz, fenster) {
+function auswerten(von, bis, teil, fenster) {
   const zeitraum = { von, bis, ...fenster };
   const filter = "s.tag BETWEEN {:von} AND {:bis}" + (fenster ? " AND s.created >= {:ab} AND s.created < {:ende}" : "");
   const ergebnis = {
@@ -271,32 +269,36 @@ function auswerten(von, bis, kurz, fenster) {
       { ...ZAHLEN, besuche: 0 },
       zeitraum
     )[0],
-    tage: abfrage(
+  };
+  if (teil !== "woche") {
+    ergebnis.tage = abfrage(
       `SELECT tag, ${KENNZAHLEN} FROM statistik s WHERE ${filter} AND typ != 'fehlversuch' GROUP BY tag ORDER BY tag`,
       { tag: "", ...ZAHLEN },
       zeitraum
-    ),
-    stunden: intervalle(60, filter, zeitraum),
+    );
+    ergebnis.stunden = intervalle(60, filter, zeitraum);
+    if (fenster) ergebnis.fein = intervalle(fenster.minuten, filter, zeitraum);
+    if (teil === "vergleich") return ergebnis;
+  }
+  Object.assign(ergebnis, {
     seiten: abfrage(
       `SELECT pfad AS name, COUNT(*) AS anzahl FROM statistik s
        WHERE typ = 'seite' AND ${filter} GROUP BY pfad ORDER BY anzahl DESC, pfad LIMIT 10`,
       { name: "", anzahl: 0 },
       zeitraum
     ),
-    // Webmail als eine Zeile «E-Mail» (eine Person über Gmail und Outlook zählt einmal), die Dienste
-    // daneben für die Favicons. Namen wie QUELLEN in src/features/statistik/herkunft.ts.
+    // Gleiche Quellenkombinationen zählen, ohne Besucher-IDs auszugeben. So kann herkunft.ts
+    // die Kategorien ohne doppelte Personen bilden, auch für ältere Einträge.
     herkunft: abfrage(
-      `SELECT CASE WHEN herkunft IN (${MAIL}, 'E-Mail') THEN 'E-Mail' ELSE herkunft END AS name,
-              COUNT(DISTINCT besucher) AS anzahl,
-              COALESCE(GROUP_CONCAT(DISTINCT CASE WHEN herkunft IN (${MAIL}) THEN herkunft END), '') AS dienste
-       FROM statistik s WHERE ${filter} AND typ != 'fehlversuch' AND herkunft != '' GROUP BY name ORDER BY anzahl DESC, name LIMIT 10`,
-      { name: "", anzahl: 0, dienste: "" },
+      `SELECT quellen, COUNT(*) AS anzahl FROM (
+         SELECT json_group_array(DISTINCT herkunft ORDER BY herkunft) AS quellen
+         FROM statistik s WHERE ${filter} AND typ != 'fehlversuch' AND herkunft != '' GROUP BY besucher
+       ) GROUP BY quellen`,
+      { quellen: "", anzahl: 0 },
       zeitraum
     ),
-  };
-  if (fenster) ergebnis.fein = intervalle(fenster.minuten, filter, zeitraum);
-  // «kurz» (Vergleichszeitraum, Wochen-Hinweis): nur diese Teile; die übrigen lesen teils die ganze Tabelle.
-  if (kurz) return ergebnis;
+  });
+  if (teil === "woche") return ergebnis;
   const seit48 = new Date(Date.now() - 48 * 3600 * 1000).toISOString().replace("T", " ");
   Object.assign(ergebnis, {
     // Ältester Tag überhaupt: daraus entstehen die Saison-Knöpfe.
@@ -305,18 +307,17 @@ function auswerten(von, bis, kurz, fenster) {
     eindeutigAb: abfrage("SELECT COALESCE(MAX(statistik_eindeutig_ab), '') AS tag FROM einstellungen", { tag: "" }, zeitraum)[0].tag,
     // Alle Tage (durch die Aufbewahrung begrenzt): Saisons im Vergleich.
     alleTage: abfrage(
-      `SELECT tag, COUNT(DISTINCT besucher) AS besucher,
-              COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads
+      `SELECT tag, COUNT(DISTINCT CASE WHEN typ = 'download' THEN besucher || dokument END) AS downloads
        FROM statistik WHERE typ != 'fehlversuch' GROUP BY tag ORDER BY tag`,
-      { tag: "", besucher: 0, downloads: 0 },
+      { tag: "", downloads: 0 },
       zeitraum
     ),
-    // Downloads je Dokument seit seiner letzten Änderung (neue Fassung, umbenannt …), unabhängig vom Zeitraum.
+    // Reichweite der vorhandenen Dokumente seit der letzten Änderung, über den Dokument-Index.
     dokumentSeit: abfrage(
-      `SELECT s.dokument, COUNT(DISTINCT s.besucher || s.tag) AS downloads, COUNT(DISTINCT s.besucher) AS personen FROM statistik s
-       LEFT JOIN dokumente d ON d.id = s.dokument
-       WHERE s.typ = 'download' AND s.created >= COALESCE(d.updated, '') GROUP BY s.dokument`,
-      { dokument: "", downloads: 0, personen: 0 },
+      `SELECT d.id AS dokument, COUNT(DISTINCT s.besucher) AS personen FROM dokumente d
+       JOIN statistik s ON s.dokument = d.id AND s.created >= d.updated AND s.typ = 'download'
+       GROUP BY d.id`,
+      { dokument: "", personen: 0 },
       zeitraum
     ),
     // Das Schweizer Datum liegt nie vor dem UTC-Datum. So grenzt der Tag-Index die Suche ein.

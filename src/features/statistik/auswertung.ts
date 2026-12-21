@@ -22,12 +22,11 @@ export interface SaisonKurve {
 
 /** Kumulierte Werte je Saison, ausgerichtet auf den Lagerbeginn der Saison (Lager liegen nicht jedes Jahr gleich). */
 export function saisonKurven(
-  alleTage: { tag: string; besucher: number; downloads: number }[],
+  alleTage: Auswertung["alleTage"],
   lagerbeginne: Record<number, string>,
-  feld: "besucher" | "downloads",
   heute = zuerichTag()
 ): SaisonKurve[] {
-  const proTag = new Map(alleTage.map((t) => [t.tag, t[feld]]));
+  const proTag = new Map(alleTage.map((t) => [t.tag, t.downloads]));
   const jahre = [...new Set(alleTage.map((t) => saisonJahr(t.tag)))].sort((a, b) => b - a);
   return jahre.map((jahr) => {
     const start = `${jahr}-10-01`;

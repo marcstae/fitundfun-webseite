@@ -4,7 +4,7 @@ import * as React from "react";
 import { aufbewahrungsWarnung } from "../zeitraum";
 import { toast } from "sonner";
 import { speichern as eintragSpeichern } from "@/lib/cockpit";
-import type { EinstellungenRecord } from "@/lib/pb-types";
+import type { Aufbewahrung } from "../queries";
 
 // Abgeschlossene Saisons zusätzlich zur laufenden; der Standard zeigt immer zwei vollständige.
 const AUFBEWAHRUNG = [
@@ -15,7 +15,7 @@ const AUFBEWAHRUNG = [
 ];
 
 export function AufbewahrungWahl({ initial, aeltester, heute }: {
-  initial: EinstellungenRecord | null;
+  initial: Aufbewahrung | null;
   aeltester: string;
   heute: string;
 }) {

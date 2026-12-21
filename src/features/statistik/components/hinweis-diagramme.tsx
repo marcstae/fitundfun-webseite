@@ -1,7 +1,6 @@
 import { ART } from "./hinweise";
-import { BLAU, GUT, ACHTUNG, HERKUNFT_FARBEN, Legende } from "./legende";
+import { BLAU, GUT, ACHTUNG, ORANGE, Legende } from "./legende";
 import Link from "next/link";
-import { anteile } from "../auswertung";
 import { type PasswortTag, type Woche } from "../typen";
 import { kurzDatum } from "../zeitraum";
 import { cn } from "@/lib/utils";
@@ -29,34 +28,6 @@ export function WochenSaeulen({ wochen, markiert, ueblich }: { wochen: Woche[]; 
         <span>Wochen</span>
         <span>{kurzDatum(reihe.at(-1)!.montag)}</span>
       </div>
-    </div>
-  );
-}
-
-/** Ein Ganzes in Teilen (höchstens 3 Farben + «Andere» grau), mit Zahlen in der Legende. */
-export function SegmentBalken({ teile }: { teile: { name: string; anzahl: number }[] }) {
-  const oben = teile.slice(0, 3);
-  const rest = teile.slice(3).reduce((s, t) => s + t.anzahl, 0);
-  const alle = rest ? [...oben, { name: "Andere", anzahl: rest }] : oben;
-  const summe = alle.reduce((s, t) => s + t.anzahl, 0) || 1;
-  // Gerundet, aber zusammen genau 100 %.
-  const prozent = anteile(alle.map((t) => t.anzahl));
-  const farbe = (i: number) => (i < 3 ? HERKUNFT_FARBEN[i] : "rgb(15 23 42 / 0.25)");
-  return (
-    <div>
-      <div className="flex h-4 gap-[2px] overflow-hidden rounded-[4px]" role="img" aria-label={alle.map((t) => `${t.name} ${t.anzahl}`).join(", ")}>
-        {alle.map((t, i) => (
-          <div key={t.name} title={`${t.name}: ${t.anzahl}`} style={{ width: `${(t.anzahl / summe) * 100}%`, background: farbe(i) }} />
-        ))}
-      </div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-        {alle.map((t, i) => (
-          <li key={t.name} className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm" style={{ background: farbe(i) }} aria-hidden />
-            <span className="font-semibold text-ink">{t.name}</span> {t.anzahl} ({prozent[i]} %)
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -95,7 +66,7 @@ export function DreissigTage({ tage, marker }: { tage: { tag: string; besucher: 
             className="group flex h-full min-w-0 flex-1 flex-col justify-end gap-[2px] rounded-t-[4px] hover:bg-ink/5"
           >
             {t.besucher - t.alt > 0 ? <span className={cn("block rounded-t-[3px] group-hover:opacity-80", t.alt && "rounded-t-none")} style={{ height: `${((t.besucher - t.alt) / max) * 100}%`, background: BLAU }} /> : null}
-            {t.alt ? <span className="block rounded-t-[3px] group-hover:opacity-80" style={{ height: `${(t.alt / max) * 100}%`, background: HERKUNFT_FARBEN[1] }} /> : null}
+            {t.alt ? <span className="block rounded-t-[3px] group-hover:opacity-80" style={{ height: `${(t.alt / max) * 100}%`, background: ORANGE }} /> : null}
             {!t.besucher ? <span className="block" style={{ height: "2px", background: "rgb(15 23 42 / 0.08)" }} /> : null}
           </Link>
         ))}
@@ -121,7 +92,7 @@ export function DreissigTage({ tage, marker }: { tage: { tag: string; besucher: 
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
         <Legende farbe={BLAU} text="Besucher" eckig />
-        <Legende farbe={HERKUNFT_FARBEN[1]} text="davon über die alte Adresse" eckig />
+        <Legende farbe={ORANGE} text="davon über die alte Adresse" eckig />
         {arten.length ? (
           <li className="inline-flex items-center gap-1.5">
             {arten.map((a) => {

@@ -3,13 +3,12 @@ import { SaisonVergleich } from "./saisonvergleich";
 import { Heatmap } from "./heatmap";
 import { Kasten } from "./kasten";
 import { DokumenteLager } from "./dokumente";
-import { GeraeteBalken, Rangliste, herkunftSymbol } from "./ranglisten";
+import { GeraeteBalken, Herkunft, Rangliste } from "./ranglisten";
 import { Kachel } from "./kennzahlen";
-import { type Dokument } from "../queries";
-import type { LagerRecord } from "@/lib/pb-types";
+import type { Dokument, Lager } from "../queries";
 import { heatmap, saisonKurven } from "../auswertung";
 import { LAENDER, pbZeit, regionName, seitenName } from "../formatierung";
-import { type Auswertung, type KurzAuswertung } from "../typen";
+import { type Auswertung, type Vergleich } from "../typen";
 import { kurzDatum, saisonJahr, saisonName, stundenFenster, ZEITRAEUME, type Zeitraum } from "../zeitraum";
 
 export function Uebersicht({
@@ -23,21 +22,21 @@ export function Uebersicht({
   alleLager,
 }: {
   daten: Auswertung;
-  vorher: KurzAuswertung | null;
+  vorher: Vergleich | null;
   vergleich: Zeitraum & { label: string };
   gewaehlt: Zeitraum;
   heute: string;
   jetzt: number;
   dokumente: Dokument[];
-  alleLager: LagerRecord[];
+  alleLager: Lager[];
 }) {
   const { summen } = daten;
   // Tages- und Stundenwerte bleiben beim Wechsel zum Saison-Salz vergleichbar, die Summe nicht.
   const vergleichbar = daten.eindeutigAb && vergleich.von >= daten.eindeutigAb;
-  const messwerte = ({ tage, stunden, fein }: KurzAuswertung) => ({ tage, stunden, fein });
+  const messwerte = ({ tage, stunden, fein }: Vergleich) => ({ tage, stunden, fein });
 
   // Lager der Saison, in der der Zeitraum endet; sonst das veröffentlichte (Dokumentliste).
-  const lagerTag = (l: LagerRecord) => (l.datum_von || "").slice(0, 10);
+  const lagerTag = (l: Lager) => (l.datum_von || "").slice(0, 10);
   const lager =
     alleLager.find((l) => lagerTag(l) && saisonJahr(lagerTag(l)) === saisonJahr(gewaehlt.bis)) ??
     alleLager.find((l) => l.status === "veroeffentlicht") ??
@@ -49,7 +48,7 @@ export function Uebersicht({
   const titelAktuell = saison
     ? `Saison ${saisonName(hervorgehoben)}`
     : (ZEITRAEUME.find((z) => z.key === gewaehlt.key)?.label ?? "");
-  const kurven = saisonKurven(daten.alleTage, lagerbeginne, "downloads", heute).map((k) => ({
+  const kurven = saisonKurven(daten.alleTage, lagerbeginne, heute).map((k) => ({
     jahr: k.jahr,
     label: saisonName(k.jahr),
     aktuell: k.jahr === hervorgehoben,
@@ -93,9 +92,7 @@ export function Uebersicht({
         <Kasten titel="Besuchszeiten" text="Besucher nach Wochentag und Stunde, Schweizer Zeit.">
           <Heatmap raster={heatmap(daten.stunden)} />
         </Kasten>
-        <div className="mt-5">
-          <Rangliste titel="Herkunft" text="Besucher" zeilen={daten.herkunft} symbol={herkunftSymbol} />
-        </div>
+        <Herkunft daten={daten.herkunft} />
         <div>
           <Kasten titel="Geräte" text="Besucher nach Gerät">
             <GeraeteBalken geraete={daten.geraete} />

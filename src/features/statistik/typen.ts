@@ -11,19 +11,19 @@ export interface Auswertung {
   stunden: Intervall[];
   fein?: Intervall[];
   letzte48: Intervall[];
-  alleTage: { tag: string; besucher: number; downloads: number }[];
-  dokumentSeit: { dokument: string; downloads: number; personen: number }[];
+  alleTage: { tag: string; downloads: number }[];
+  dokumentSeit: { dokument: string; personen: number }[];
   dokumente: { sammlung: string; dokument: string; name: string; jahr: number; downloads: number; personen: number; zuletzt: string }[];
   seiten: { name: string; anzahl: number }[];
-  /** Webmail zusammengefasst als «E-Mail»; dienste: die Webmail-Namen darin, mit Komma getrennt. */
-  herkunft: { name: string; anzahl: number; dienste: string }[];
+  /** Anzahl Besucher mit derselben Kombination von Quellen (sortierte JSON-Liste). */
+  herkunft: { quellen: string; anzahl: number }[];
   geraete: { name: string; anzahl: number }[];
   systeme: { name: string; anzahl: number }[];
   laender: { name: string; anzahl: number }[];
   regionen: { name: string; anzahl: number }[];
 }
-/** Antwort mit «teil=kurz» (Vergleichszeitraum, Wochen-Hinweis): nur die Teile, die vom Zeitraum abhängen. */
-export type KurzAuswertung = Pick<Auswertung, "summen" | "tage" | "stunden" | "fein" | "seiten" | "herkunft">;
+export type Vergleich = Pick<Auswertung, "summen" | "tage" | "stunden" | "fein">;
+export type WochenBeleg = Pick<Auswertung, "summen" | "seiten" | "herkunft">;
 
 /** Eine Person (Besucher-Hash) mit ihren Zahlen; Downloads, Dokumente und Jahre nur geschützte, der Takt auch öffentliche. */
 export interface Person {

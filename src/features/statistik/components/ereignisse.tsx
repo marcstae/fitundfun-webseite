@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronDown, Download, Eye, KeyRound, Lock, ShieldX, type LucideIcon } from "lucide-react";
 import { ereignisZeilen, type Zeile } from "../besucher";
 import { TAG_LANG, UHR, pbZeit, seitenName } from "../formatierung";
-import { adresse, ALTE_ADRESSE, DIREKT } from "../herkunft";
+import { adresse, ALTE_ADRESSE, herkunftName } from "../herkunft";
 import { type Spur } from "../typen";
 import { kurzDatum, zuerichTag } from "../zeitraum";
 import { cn } from "@/lib/utils";
@@ -80,7 +80,7 @@ export function EreignisListe({
                   <span className={cn(z.art !== "seite" && "font-semibold")}>{text}</span>
                   {z.art === "download" && erste.jahr ? <span className="ml-1.5 text-xs text-muted">Lager {erste.jahr}</span> : null}
                   {z.ereignisse.length > 1 ? <span className="ml-1.5 text-xs font-bold text-muted">{z.ereignisse.length}×</span> : null}
-                  {erste.herkunft ? <span className="ml-1.5 rounded-md bg-ink/5 px-1.5 py-0.5 text-[11px] font-semibold text-muted">{erste.herkunft}</span> : null}
+                  {erste.herkunft ? <span className="ml-1.5 break-words rounded-md bg-ink/5 px-1.5 py-0.5 text-[11px] font-semibold text-muted">{herkunftName(erste.herkunft)}</span> : null}
                   {alt ? <span className="ml-1.5 rounded-md bg-orange-50 px-1.5 py-0.5 text-[11px] font-bold text-orange-800 ring-1 ring-orange-200">alte Adresse</span> : null}
                 </span>
                 <ChevronDown className="size-4 shrink-0 text-muted transition group-open/z:rotate-180" aria-hidden />
@@ -92,7 +92,7 @@ export function EreignisListe({
                     <span className="min-w-0 break-words">
                       <span className="font-semibold text-ink">{wasText(e)}</span>
                       {e.typ === "download" ? <span className="text-muted"> · {e.sammlung === "dokumente_intern" ? "geschützt" : "öffentlich"}{e.jahr ? ` · Lager ${e.jahr}` : ""}</span> : null}
-                      {e.herkunft ? <span className="text-muted"> · {e.herkunft === DIREKT ? "direkt (Mail-App, Lesezeichen)" : `über ${e.herkunft}`}</span> : null}
+                      {e.herkunft ? <span className="text-muted"> · {herkunftName(e.herkunft)}</span> : null}
                       {e.host && (e.pfad || e.typ === "seite") ? <span className="mt-0.5 block font-mono text-[11px] text-muted">{adresse(e.host, e.pfad)}</span> : null}
                     </span>
                   </li>

@@ -218,7 +218,7 @@ try {
   await pruefe("Geschützter Link ohne Passwort (z. B. aus einer Mail) → Passwortabfrage auf der Lagerseite", async () => {
     assert.ok(internLink, "geschützter Link im HTML");
     assert.equal(await status(internLink), "umleitung");
-    await geh(internLink);
+    await geh(internLink, "http://email.bluewin.ch/appsuite/");
     assert.match(await pfad(), new RegExp(`^${aktuell}\\?weiter=`));
     assert.ok(await bis(() => js("!!document.querySelector('input[name=password]')")), "Passwortfeld öffnet sich von selbst");
   });
@@ -565,6 +565,7 @@ try {
       assert.ok(titel.includes(t), t);
     }
     assert.ok(titel.some((t) => t.startsWith("Dokumente")), "Dokumente des Lagers");
+    assert.ok((await text()).includes("Bluewin Mail"), "Webmail über die Passwortabfrage erkannt");
     assert.ok(Number(await js("document.querySelector('dl dd').textContent")) >= 1, "mindestens ein Besucher (dieser Test)");
     // Saison-Knöpfe hängen nicht vom gewählten Zeitraum ab; genau ein Knopf ist gewählt.
     const saisons = () => js("[...document.querySelectorAll('[role=group][aria-label=Saison] a')].map((a) => a.textContent).join(',')");

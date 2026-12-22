@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" role="img" aria-labelledby="title desc">
+  <title id="title">fit&amp;fun Brigels im Betrieb</title>
+  <desc id="desc">Die Pfeile zeigen, wer eine Anfrage startet. Die Lagerleitung und die Familien erreichen den Webdienst über einen Cloudflare Tunnel. Der Webdienst liest und schreibt in PocketBase und ruft Schnee- und Pistendaten ab. PocketBase schreibt tägliche Sicherungen. Fotoalben ab 2023 öffnen sich im Browser direkt in Immich.</desc>
+  <style>
+    text {font: 20px system-ui, sans-serif; fill: #3d4d66}
+    .title {font-size: 25px; font-weight: 700; fill: #0f1e33}
+    .route {font: 600 18px ui-monospace, monospace}
+    .light {fill: #fff}
+    .soft {fill: #bcd6ea}
+    .link {fill: none; stroke: #2f659f; stroke-width: 2.5; marker-end: url(#tip)}
+  </style>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1L9 5 1 9" fill="none" stroke="#2f659f" stroke-width="1.8"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="600" rx="24" fill="#eaf2f8"/>
+  <g fill="#fff" stroke="#c3d5e4" stroke-width="1.6">
+    <rect x="28" y="26" width="300" height="122" rx="17"/>
+    <rect x="350" y="26" width="622" height="122" rx="17"/>
+    <rect x="700" y="226" width="272" height="142" rx="17"/>
+    <rect x="28" y="438" width="300" height="136" rx="17"/>
+    <rect x="350" y="438" width="300" height="136" rx="17"/>
+    <rect x="700" y="438" width="272" height="136" rx="17"/>
+  </g>
+  <rect x="28" y="226" width="622" height="142" rx="17" fill="#0f1e33"/>
+  <text x="50" y="70" class="title">Lagerleitung</text>
+  <text x="50" y="102">Pflegt Dokumente und</text>
+  <text x="50" y="129">Inhalte im Cockpit.</text>
+  <text x="374" y="70" class="title">Familien</text>
+  <text x="374" y="102">Öffnen Lagerpass, Dokumente und Fotos im Browser.</text>
+  <text x="374" y="129">Für Geschütztes genügt das gemeinsame Lagerpasswort.</text>
+  <path class="link" d="M78 148v70"/>
+  <path class="link" d="M400 148v70"/>
+  <path class="link" d="M750 148v70"/>
+  <text x="95" y="191" class="route">HTTPS · Tunnel</text>
+  <text x="417" y="191" class="route">HTTPS · Tunnel</text>
+  <text x="767" y="191" class="route">HTTPS · Album</text>
+  <text x="51" y="268" class="title light">web · Next.js</text>
+  <text x="626" y="267" class="route soft" text-anchor="end">:3000</text>
+  <text x="51" y="307" class="light">Prüft Sitzung und Lagerpasswort. Reicht geschützte</text>
+  <text x="51" y="337" class="light">Dateien durch, ohne ihre Adresse preiszugeben.</text>
+  <text x="722" y="268" class="title">Immich</text>
+  <text x="722" y="307">Fotoalben der Lager</text>
+  <text x="722" y="337">ab 2023</text>
+  <path class="link" d="M78 368v62"/>
+  <path class="link" d="M400 368v62"/>
+  <text x="95" y="409" class="route">HTTPS</text>
+  <text x="417" y="409" class="route">HTTP · intern</text>
+  <text x="50" y="480" class="title">SLF · Surselva</text>
+  <text x="50" y="518">Schneehöhe, Pisten</text>
+  <text x="50" y="548">und Anlagen</text>
+  <text x="372" y="480" class="title">pb · PocketBase</text>
+  <text x="372" y="518">Inhalte, Dateien, Statistik</text>
+  <text x="372" y="548">SQLite in pb_data, :8090</text>
+  <path class="link" d="M650 506h42"/>
+  <text x="722" y="480" class="title">Sicherungen</text>
+  <text x="722" y="518">Täglich um 03.00 Uhr</text>
+  <text x="722" y="548">als ZIP</text>
+</svg>

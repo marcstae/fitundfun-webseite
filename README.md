@@ -1,101 +1,196 @@
-<h1 align="center"><img src="src/app/icon.png" width="44" height="44" align="absmiddle" alt="Bommelmütze"> fit&amp;fun Brigels</h1>
+# <img src="src/app/icon.png" width="44" height="44" align="absmiddle" alt="Bommelmütze"> fit&amp;fun Brigels
+
+**Ein Link, auch wenn sich der Plan ändert.** Am Abend vor der Abreise ins Familienlager tauschen Kellers und Mosers die Zimmer. Die Lagerleitung ersetzt den Zimmerplan. Wer den Link aus der Mail vom Januar antippt, sieht die neue Fassung.
+
+![Links wählt die Lagerleitung im Cockpit eine neue Datei für den Zimmerplan. Rechts zeigt ein Handy den geänderten Plan. Dazwischen steht «Neue Fassung, gleicher Link».](docs/bilder/zimmerplan.webp)
+
+Auf [fitund.fun](https://fitund.fun) finden die Familien alles für die Skiwoche in Brigels: Packliste, Wochenprogramm, Zimmerplan und später die Fotos. Sie brauchen kein eigenes Konto. Die Lagerleitung pflegt die Seiten im Cockpit.
+
+[Lagerpass](#noch-46-mal-schlafen) · [Lagerhaus](#was-muss-in-den-koffer) · [Dokumente](#ein-schloss-für-den-zimmerplan) · [Fotos](#nach-der-heimreise) · [Cockpit](#das-cockpit-der-lagerleitung) · [Statistik](#ist-der-neue-plan-angekommen) · [Architektur](#architektur-und-datenfluss) · [Demo](#selbst-ausprobieren)
+
+## Noch 46-mal schlafen
+
+«Wie oft müssen wir noch schlafen?» Bis zur Abreise zählt der Lagerpass die Nächte. Daneben steht, wie viel Schnee bei der Messstation Val Miez auf 2191 Metern liegt. Während der Lagerwoche zeigt er, wie viele Pisten und Anlagen offen sind.
 
 <p align="center">
-  <strong><a href="https://fitund.fun">fitund.fun ↗</a></strong> ·
-  <a href="#cockpit">Cockpit</a> ·
-  <a href="#technik">Technik</a> ·
-  <a href="#lokal-entwickeln">Demo</a>
+  <img src="docs/bilder/lagerpass-vorher.webp" width="48%" alt="Vor dem Lager: «Noch 46-mal schlafen» und 79 Zentimeter Schnee">
+  <img src="docs/bilder/lagerpass-woche.webp" width="48%" alt="Während des Lagers: 21 von 23 Pisten und 11 von 12 Anlagen offen, 128 Zentimeter Schnee">
 </p>
 
-**«Wie oft müssen wir noch schlafen?»** Bis zum Familienlager zählt der Lagerpass die Nächte, ab der Anreise die offenen Pisten und Anlagen.
-
-<a href="docs/screenshot-website.webp">
-  <picture>
-    <source media="(max-width: 520px)" srcset="docs/screenshot-lagerpass.webp">
-    <img src="docs/screenshot-website.webp" alt="Der Lagerpass auf dem Handy mit Schneehöhe, Packliste und geschütztem Zimmerplan. Die Gesamtansicht zeigt auch das Lagerhaus Albin und die Startseite mit dem Panorama von Brigels.">
-  </picture>
-</a>
-
-<p align="center"><em>Die Screenshots zeigen Beispieldaten.</em></p>
-
-## Die Skiwoche im Blick
-
-- **Beim Packen** hilft der Blick ins [Lagerhaus Albin](https://fitund.fun/lagerhaus). Das Bettzeug ist da, die Hausschuhe müssen mit.
-- **Beim Frühstück** öffnet ein Tipp auf die Pisten oder Anlagen den passenden Abschnitt im Wintersportbericht. Bei der Schneehöhe stehen Messort und Uhrzeit.
-- **Nach der Heimreise** geht es im [Archiv](https://fitund.fun/lager) zurück bis 2007. Die Fotos der Lager bis und mit 2022 lassen sich direkt auf der Website durchblättern. Ab 2023 öffnen sich die Alben in Immich.
-
-Die [Dokumente](https://fitund.fun/dokumente) stehen direkt unter dem Lagerpass. Für den Zimmerplan, die Teilnehmerliste und die Fotos genügt ein gemeinsames Lagerpasswort. Die Familien brauchen kein eigenes Konto.
-
-## Cockpit
-
-Am Abend vor der Abreise tauschen zwei Familien die Zimmer. Die Lagerleitung ersetzt den Plan im [Cockpit](https://fitund.fun/admin). **Der Link aus der ersten Mail öffnet die neue Fassung.** Auch wer zuerst das Lagerpasswort eingeben muss, landet direkt beim Zimmerplan.
-
-[![Die Cockpit-Übersicht zeigt das veröffentlichte Lager 2027 und den Entwurf für 2028. Häkchen und Hinweise zeigen, welche Angaben noch fehlen.](docs/screenshot-cockpit.webp)](docs/screenshot-cockpit.webp)
+Ein Tipp auf die Pisten oder Anlagen öffnet den passenden Abschnitt im Wintersportbericht. Die Dokumente stehen direkt unter dem Pass.
 
 <details>
-<summary><strong>Ein Lager veröffentlichen und eine Datei ersetzen</strong></summary>
+<summary>Und wenn der Pistenbericht ausfällt?</summary>
 
-1. Unter **Lager** einen Entwurf anlegen, Reisedaten eintragen und Dokumente hochladen. Für Zimmerpläne und Teilnehmerlisten die Voreinstellung **Nur mit Lagerpasswort** beibehalten.
-2. Unter **Konto** das Lagerpasswort prüfen. Ein Passwortwechsel beendet bestehende Freischaltungen.
-3. Die Änderungen speichern, die Vorschau prüfen und das Lager veröffentlichen. Dabei wandert das bisherige Lager automatisch ins Archiv.
-4. Am Zimmerplan **Link kopieren** wählen. Bei Änderungen denselben Eintrag über den Stift öffnen und unter **Neue Fassung** die Datei ersetzen. Löschen und Neuanlegen macht den alten Link ungültig.
+Dann bleiben die Links ohne Zahlen stehen. So sieht ein Ausfall nicht aus wie ein gesperrtes Skigebiet.
+
+| Angabe | Quelle | Abruf | Bei einem Ausfall |
+| --- | --- | --- | --- |
+| Schneehöhe | [SLF](src/features/lager/schnee.ts) | Höchstens alle 30 Minuten | Die letzte Messung bleibt, bis sie dreieinhalb Stunden alt ist. |
+| Pisten und Anlagen | [Surselva Tourismus](src/features/lager/pisten.ts) | Während des Lagers höchstens alle 5 Minuten | Statt der Zahlen steht «Zum Bericht». |
+
+</details>
+
+## Was muss in den Koffer?
+
+Die Hausschuhe müssen mit, das Bettzeug ist schon da. Das steht direkt unter dem Winterplakat vom [Lagerhaus Albin](https://fitund.fun/lagerhaus). Weiter unten geht es ums Parkieren, den Lunch für die Piste, das Zusammenleben im Haus und die Lagerabende.
+
+[![Die Seite zum Lagerhaus Albin mit Winterplakat, Adresse und vier Hinweisen: Bettzeug vorhanden, Hausschuhe mitnehmen, 3 Mahlzeiten, Nachtruhe ab 22 Uhr](docs/bilder/lagerhaus.webp)](https://fitund.fun/lagerhaus)
+
+## Ein Schloss für den Zimmerplan
+
+Packliste und Wochenprogramm öffnen sich sofort. Zimmerplan und Teilnehmerliste enthalten Namen und tragen deshalb ein Schloss. Dafür gibt es ein gemeinsames **Lagerpasswort**.
+
+<p align="center">
+  <img src="docs/bilder/link-passwort.webp" width="32%" alt="Der Link aus der Mail führt zur Abfrage des Lagerpassworts">
+  <img src="docs/bilder/link-zimmerplan.webp" width="32%" alt="Nach dem Freischalten öffnet sich der Zimmerplan. Zimmer 4 und Zimmer 7 sind als neu markiert.">
+  <img src="docs/bilder/link-offen.webp" width="32%" alt="Zurück auf der Lagerseite sind die Schlösser bei Zimmerplan und Teilnehmerliste offen">
+</p>
+
+Der Link aus der Mail führt zuerst zum Passwort und danach direkt zum Plan. Das Gerät merkt sich den Zugang. Beim nächsten Mal genügt ein Tipp.
+
+<details>
+<summary>Wie lange bleibt ein Handy freigeschaltet?</summary>
+
+Höchstens 400 Tage ab dem letzten geöffneten Dokument mit Schloss. Wer jeden Winter dabei ist, gibt das Passwort deshalb selten neu ein. Setzt die Lagerleitung ein anderes Lagerpasswort, müssen alle Geräte das neue eingeben.
+
+</details>
+
+## Nach der Heimreise
+
+Im [Archiv](https://fitund.fun/lager) geht es zurück bis 2007. Bis und mit 2022 lassen sich die Fotos mit dem Lagerpasswort direkt auf der Website durchblättern. Ab 2023 öffnet sich das Album in Immich. Dort können die Familien auch eigene Bilder hochladen.
+
+<p align="center">
+  <img src="docs/bilder/fotos.webp" width="36%" alt="Die Fotos eines früheren Lagers als Raster mit sechs Vorschaubildern">
+  <img src="docs/bilder/foto-gross.webp" width="36%" alt="Ein Bild in der Grossansicht mit Pfeilen zum Blättern">
+</p>
+
+Hier stehen Illustrationen der Website anstelle von Familienfotos.
+
+## Das Cockpit der Lagerleitung
+
+Das Lager 2027 ist online, 2028 liegt als Entwurf bereit. Häkchen zeigen, was schon da ist. Beim Entwurf fehlen noch Dokumente, Fotoalbum und Video. Beim Veröffentlichen wandert das bisherige Lager automatisch ins Archiv.
+
+![Die Cockpit-Übersicht mit dem Entwurf für 2028 und dem aktiven Lager 2027. Häkchen und orange Hinweise zeigen, welche Angaben vorhanden sind.](docs/bilder/cockpit.webp)
+
+**Zwei Personen können gleichzeitig arbeiten.** Eine korrigiert die Adresse des Lagerhauses, die andere den Namen. Beides wird gespeichert. Ändern beide dieselbe Fussnote, gewinnt die erste. Die zweite Person bekommt einen Hinweis und behält ihren Text im Formular.
+
+<p align="center"><img src="docs/bilder/konflikt.webp" width="48%" alt="Die Fussnote «Skischuhe bleiben im Skiraum.» steht noch im Formular. Darunter meldet das Cockpit, dass der Eintrag inzwischen geändert wurde."></p>
+
+<details>
+<summary>Ein Lager veröffentlichen und den Zimmerplan ersetzen</summary>
+
+1. Unter **Lager** einen Entwurf anlegen, die Reisedaten eintragen und Dokumente hochladen. Neue Dokumente sind auf **Nur mit Lagerpasswort** voreingestellt.
+2. Unter **Konto** das Lagerpasswort prüfen.
+3. Speichern, die Vorschau ansehen und das Lager veröffentlichen.
+4. Beim Zimmerplan **Link kopieren** wählen und in die Mail einfügen.
+5. Ändert sich der Plan, denselben Eintrag über den Stift öffnen und die Datei unter **Neue Fassung** ersetzen. Wer das Dokument löscht und neu anlegt, macht den verschickten Link ungültig.
+
+</details>
+
+## Ist der neue Plan angekommen?
+
+Die orange Raute markiert die letzte Änderung an einem Dokument. Danach sieht die Lagerleitung, ob die Downloads steigen. Auch wer den Link direkt aus der Mail öffnet, wird gezählt.
+
+![Die Statistik über 30 Tage mit Besuchern, Seitenaufrufen, Downloads und Freischaltungen. Eine orange Raute markiert die letzte Dokumentänderung.](docs/bilder/statistik.webp)
+
+<details>
+<summary>Was die Statistik speichert und wann sie es löscht</summary>
+
+Die [Erfassung](src/features/statistik/erfassung.ts) kommt ohne eigene Cookies aus. Sie speichert unter anderem IP-Adresse, Browserkennung, Ort und Netz sowie eine Kennung, die pro Saison neu berechnet wird. Besuche mit Cockpit-Anmeldung und erkannte Bots zählen nicht.
+
+Am 1. Oktober beginnt eine neue Saison. Dann löscht PocketBase die IP-Adressen und den Schlüssel der alten Kennungen. Die übrigen Angaben bleiben standardmässig für die laufende und zwei abgeschlossene Saisons. Die Lagerleitung kann diese Frist im Cockpit ändern.
+
+</details>
+
+## Architektur und Datenfluss
+
+Website und Cockpit laufen mit [Docker Compose](docker-compose.yml) auf einem Heimserver. Er baut den Cloudflare Tunnel selbst auf und braucht dafür keine Portfreigabe.
+
+![Lagerleitung und Familien erreichen den Webdienst über einen Tunnel. Dieser liest und schreibt in PocketBase und fragt Schnee- und Pistendaten ab. PocketBase erstellt tägliche Sicherungen. Fotoalben ab 2023 öffnen sich direkt in Immich.](docs/bilder/architektur.svg)
+
+Die Pfeile zeigen, wer die Anfrage startet. Next.js 16 und React 19 liefern Website und Cockpit. PocketBase speichert Inhalte und Dateien. Öffentliche Medien aus dem Cockpit, etwa ein eigenes Hausbild, lädt der Browser direkt über `api.fitund.fun`. Der Code ist nach [Fachbereichen](src/features) gegliedert.
+
+### Der Zimmerplan vom Cockpit bis aufs Handy
+
+1. **Im Cockpit.** Der [Dokumenteditor](src/features/dokumente/dokument-editor.tsx) schickt die neue Datei zusammen mit dem Stand, den die Lagerleitung vor sich hatte. Der [Webdienst](src/app/api/cockpit/%5B...pfad%5D/route.ts) prüft Herkunft und Sitzung und reicht den Upload weiter.
+2. **In PocketBase.** Ein [Hook](pb/pb_hooks/cockpit.js) vergleicht diesen Stand innerhalb der Schreibtransaktion mit der Datenbank. Hat inzwischen jemand die Datei ersetzt, antwortet er mit `409 Conflict`. Sonst kommt die neue Datei an denselben Eintrag. Seine ID bleibt gleich.
+3. **Auf der Website.** Nach dem Speichern verwirft der Webdienst den [Zwischenspeicher](src/lib/cache.ts) der öffentlichen Seiten.
+4. **Beim Antippen.** Der [Download](src/features/dokumente/download.ts) sucht das Dokument über die ID. Der Dateiname im Link dient nur der Lesbarkeit. Fehlt die Freischaltung, leitet `303 See Other` zum Lagerpasswort und merkt sich das Ziel.
+5. **Auf dem Handy.** Der Webdienst holt die Datei aus PocketBase und reicht sie durch. Zugangstoken und interne Adresse bleiben auf dem Server. Mit `max-age=0` fragt der Browser beim nächsten Öffnen wieder nach.
+
+<details>
+<summary>Warum enthalten manche Links «dokumente_intern»?</summary>
+
+Früher lagen geschützte Dokumente in einer eigenen Sammlung. Heute entscheidet ein Feld beim Dokument. [Beide Linkformen](src/features/dokumente/links.ts) funktionieren weiter, auch wenn die Lagerleitung die Sichtbarkeit ändert. Der Server prüft bei jedem Aufruf den aktuellen Schutz.
+
+</details>
+
+### Wo die Daten bleiben
+
+| Ort | Inhalt und Lebensdauer |
+| --- | --- |
+| Browser | Ein signiertes Cookie für die [Freischaltung](src/features/auth/family-access.ts), höchstens 400 Tage. Es enthält das Lagerpasswort nicht. Die [Cockpit-Sitzung](src/features/auth/actions.ts) läuft nach sieben Tagen ab, wenn sie nicht erneuert wird. Skripte können beide Cookies nicht lesen. |
+| Webdienst | Öffentliche Listen für bis zu fünf Minuten sowie die letzten Schnee- und Pistenwerte. Geschützte Angaben gehören nicht in diesen Zwischenspeicher. |
+| PocketBase | Lager, Dokumente, Archivfotos, Kontakte und Statistik in SQLite und im Dateispeicher unter `pb_data`. |
+| Immich | Die Fotos ab 2023. Die Website kennt nur den Link zum Album. |
+| Sicherungen | Täglich um 03.00 Uhr ein ZIP mit Datenbank und Dateien. Zeitplan und Anzahl lassen sich im Cockpit ändern. Vor jedem Deploy kommt eine eigene Kopie dazu. |
+
+### Wie die Angaben geschützt sind
+
+| Situation | Was passiert |
+| --- | --- |
+| Jemand leitet den Link zum Zimmerplan weiter. | Ohne Freischaltung erscheint die Passwortabfrage. |
+| Jemand probiert Passwörter durch. | Nach zehn Fehlversuchen ist für diese IP-Adresse eine Stunde Pause. Für alle zusammen liegt die Grenze bei fünfzig. |
+| Das Lagerpasswort ist in falsche Hände geraten. | Die Lagerleitung setzt ein neues. Alle bisherigen Freischaltungen enden sofort. |
+| Eine alte Sicherung wird eingespielt. | Es gilt das Lagerpasswort aus der Sicherung. Alle Geräte müssen sich neu freischalten. |
+| Eine Anfrage kommt aus einem anderen Land. | Cloudflare lässt die Schweiz, Liechtenstein, Deutschland, Österreich, Frankreich und Italien durch. Verifizierte Suchmaschinen dürfen zusätzlich zugreifen. |
+
+PocketBase speichert das Lagerpasswort als scrypt-Hash. Damit die Lagerleitung es im Konto nachsehen kann, liegt daneben eine verschlüsselte Fassung. Wer den Server verwaltet, kann auf die gespeicherten Daten zugreifen.
+
+<details>
+<summary>Aktualisieren, ohne Dokumente zu verlieren</summary>
+
+Das [Deploy-Skript](scripts/deploy.sh) baut die neue Version, während die alte weiterläuft. Danach stoppt es PocketBase kurz und kopiert die Datenbank samt Dateien. Scheitert die Kopie, startet wieder die bisherige Version.
+
+Nach dem Start vergleicht das Skript den [Datenstand](scripts/datenstand.py) mit der Kopie. Bei einer Abweichung bricht es mit einer Meldung ab und behält alle Kopien. Die neue Version läuft dann bereits. Das [Betriebshandbuch](docs/betrieb.md#deploy) beschreibt die Prüfung und die [Wiederherstellung](docs/betrieb.md#wiederherstellung).
 
 </details>
 
 <details>
-<summary><strong>Statistik und Datenschutz</strong></summary>
+<summary>Fehlersuche, wenn ein Dokument nicht aufgeht</summary>
 
-Wie haben sich die Downloads seit der letzten Korrektur entwickelt? Die orange Raute zeigt, wann sich zuletzt ein Dokument geändert hat. Die Lagerleitung kann einzelne Tage öffnen und die Werte auch als Tabelle lesen.
-
-[![Statistik mit vier Kennzahlen und einem 30-Tage-Diagramm für Besucher und Downloads. Eine orange Raute markiert die letzte Dokumentänderung.](docs/screenshot-statistik.webp)](docs/screenshot-statistik.webp)
-
-Die [Statistik](src/features/statistik/erfassung.ts) erfasst auch direkte Downloads aus Mails. Sie kommt ohne eigene Cookies aus und speichert unter anderem IP-Adresse, Besucher-Hash, Browserkennung, Ort und Netz. Am 1. Oktober löscht PocketBase die bisherigen IP-Adressen und das Salz der abgelaufenen Saison. Die weitere Aufbewahrung legt die Lagerleitung im Cockpit fest.
-
-</details>
-
-## Technik
-
-**Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · PocketBase · SQLite**
-
-Die [Next.js-Routen](src/app) setzen Website und Cockpit aus [Fachbereichen](src/features) zusammen. Dort liegen Oberfläche, Datenzugriff und Tests beieinander.
-
-- **Dauerhafte Links.** Die [Dokument-ID](src/features/dokumente/links.ts) bleibt beim Ersetzen einer Datei erhalten. Bei jedem [Download](src/features/dokumente/download.ts) prüft der Server den aktuellen Schutzstatus, auch bei alten Links mit `dokumente_intern`.
-- **Gleichzeitiges Bearbeiten.** Zwei Personen können parallel den Hausnamen und die Fussnote ändern. Bearbeiten beide dasselbe Feld, meldet [PocketBase](pb/pb_hooks/cockpit.js) einen Konflikt. Die zweite Eingabe bleibt zum Kopieren erhalten.
-- **Schnee und Pisten.** Der [Lagerpass](src/features/lager/lager-kopf.tsx) blendet veraltete [SLF-Messwerte](src/features/lager/schnee.ts) aus. Fehlt der [Bericht von Surselva](src/features/lager/pisten.ts), bleiben die Links ohne Zahlen sichtbar. So lässt sich ein Ausfall von einer Sperrung unterscheiden.
-- **Veröffentlichen.** In [einer Transaktion](pb/pb_hooks/cockpit.pb.js) speichert PocketBase das neue Lager samt Fotoalbum und archiviert das bisherige.
-- **Zugriff.** Ein HttpOnly-Cookie enthält das Token der [Cockpit-Sitzung](src/features/auth/actions.ts). Für [Familien](src/features/auth/family-access.ts) prüft der Server das Lagerpasswort gegen einen scrypt-Hash.
-
-[Architekturentscheidungen](docs/entscheidungen.md) · [Betriebshandbuch](docs/betrieb.md) · [Backlog](https://github.com/marcstae/fitundfun-webseite/issues?q=is%3Aissue+is%3Aopen+label%3Abacklog)
-
-## Lokal entwickeln
-
-Mit **Node.js 26 und npm** kannst du direkt den Code prüfen. Die Unit-Tests brauchen keine Datenbank.
+Zuerst im Cockpit prüfen, ob das Lager veröffentlicht ist und der Eintrag noch existiert. Bei einem gelöschten Dokument meldet der alte Link «Nicht gefunden». Diese Befehle zeigen auf dem Server den Zustand der Container und die letzten Meldungen.
 
 ```sh
-git clone https://github.com/marcstae/fitundfun-webseite.git
-cd fitundfun-webseite
-npm audit --include=dev
-npm ci
-npm test
+docker compose ps
+docker compose logs --since 15m --tail 100 web pb
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3843/
 ```
 
-Für die Website brauchst du ausserdem OpenSSL und [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase/releases) in der [Version aus dem Dockerfile](pb/Dockerfile). Lege die ausführbare Datei für dein System unter `.pb-local/pocketbase` ab.
+Der letzte Aufruf prüft nur die Website auf dem Server selbst. Antwortet sie dort mit `200`, liegt der Fehler eher beim Tunnel, bei DNS oder bei einer Firewall-Regel. Weitere Fälle stehen unter [Stolpersteine](docs/betrieb.md#5-stolpersteine).
 
-<details>
-<summary><strong>Website und Cockpit mit Beispieldaten ausprobieren</strong></summary>
+</details>
 
-Die [Demo](tests/umgebung.sh) erstellt eine eigene Datenbank mit lokalen PDF-Platzhaltern und Testkonten. Du brauchst Bash, Python ab 3.12, die SQLite-Kommandozeile, curl, lsof und die freien Ports 3100 und 8091.
+## Selbst ausprobieren
+
+Die Demo läuft lokal mit eigener Datenbank, Testkonten und PDF-Platzhaltern. Du brauchst **Node.js 26**, Bash, Python ab 3.12, die SQLite-Kommandozeile, OpenSSL, curl und lsof. [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase/releases) muss in der [Version aus dem Dockerfile](pb/Dockerfile) unter `.pb-local/pocketbase` liegen. Die Ports 3100 und 8091 müssen frei sein.
 
 ```bash
+git clone https://github.com/marcstae/fitundfun-webseite.git
+cd fitundfun-webseite
+npm ci
 mkdir -p .test
 S=$(mktemp -d "$PWD/.test/demo.XXXXXXXX")
 TEST_DIR="$S" TEST_DATEN=synthetisch bash tests/umgebung.sh
 ```
 
-- **[Website](http://localhost:3100)** – Öffne ein Dokument mit Schloss. Das Lagerpasswort steht in `$S/lager-pw`.
-- **[Cockpit](http://localhost:3100/admin)** – Melde dich mit `test-cockpit@example.invalid` und dem Passwort aus `$S/ed-pw` an. Für die Screenshots wurden weitere Lager und Statistiken ergänzt.
+Öffne auf der [Website](http://localhost:3100) ein Dokument mit Schloss. Das Lagerpasswort steht in `$S/lager-pw`. Im [Cockpit](http://localhost:3100/admin) meldest du dich mit `test-cockpit@example.invalid` und dem Passwort aus `$S/ed-pw` an. Ersetze dort ein Dokument und öffne den alten Link noch einmal.
 
-Beende beide Server im selben Terminal. Lösche danach nur das erzeugte Demo-Verzeichnis. Es enthält Zugangsdaten und Logs.
+<details>
+<summary>Demo beenden</summary>
+
+Beende beide Server im selben Terminal. Lösche danach nur das angezeigte Verzeichnis. Es enthält Zugangsdaten und Logs.
 
 ```bash
 source tests/prozesse.sh
@@ -106,91 +201,12 @@ echo "$S"
 
 </details>
 
-<details>
-<summary><strong>Mit eigener Datenbank und automatischem Neuladen entwickeln</strong></summary>
+**[Entwickeln, testen und warten →](docs/entwicklung.md)**
 
-Lege in einer frischen Arbeitskopie die lokale Konfiguration an. Falls `.env.local` bereits existiert, ergänze fehlende Werte von Hand und behalte die Schlüssel.
+[Betriebshandbuch](docs/betrieb.md) · [Entscheidungen](docs/entscheidungen.md) · [Offene Aufgaben](https://github.com/marcstae/fitundfun-webseite/issues?q=is%3Aissue+is%3Aopen+label%3Abacklog)
 
-```sh
-(
-  umask 077
-  set -C
-  cat > .env.local <<ENV
-SITE_URL=http://localhost:3000
-NEXT_PUBLIC_PB_URL=http://127.0.0.1:8090
-WEB_INTERNAL_URL=http://localhost:3000
-ADMIN_EMAIL=leitung@example.invalid
-ADMIN_PASSWORD=$(openssl rand -hex 16)
-FAMILY_ACCESS_SECRET=$(openssl rand -hex 32)
-REVALIDATE_SECRET=$(openssl rand -hex 32)
-ENV
-)
-```
+---
 
-**Terminal 1** startet PocketBase. Beim ersten Start versucht Migration 17, die Lagerdokumente von Jimdo zu laden. Behandle die Datenbank deshalb vertraulich. Für einen Lauf ohne diesen Import eignet sich die Demo oben.
+Die Screenshots stammen aus der Demo mit zusätzlichen Beispieldaten. Familien, Zimmerplan, Statistik und Pistenzahlen sind erfunden. Für die Lagerwoche wurde das Datum simuliert.
 
-```sh
-set -a
-. ./.env.local
-set +a
-.pb-local/pocketbase serve --http=127.0.0.1:8090 \
-  --dir=.pb-local/dev-data --migrationsDir=pb/pb_migrations \
-  --hooksDir=pb/pb_hooks --automigrate=false
-```
-
-**Terminal 2** startet Next.js mit `npm run dev -- --hostname 127.0.0.1`. Öffne [localhost:3000](http://localhost:3000) oder das [lokale Cockpit](http://localhost:3000/admin). Melde dich mit `ADMIN_EMAIL` und `ADMIN_PASSWORD` aus `.env.local` an und ändere das Startpasswort.
-
-</details>
-
-## Tests und Build
-
-[![CI auf main](https://github.com/marcstae/fitundfun-webseite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/marcstae/fitundfun-webseite/actions/workflows/ci.yml)
-
-Die [CI](.github/workflows/ci.yml) vergleicht für jeden Pull Request die Metadaten und SHA-256-Prüfsummen der Dokumente vor und nach der Migration ab Schema 44. In Chrome prüft sie unter anderem, ob der Zurück-Knopf ungespeicherte Eingaben schützt.
-
-```sh
-npm run typecheck
-npm run lint
-npm test
-npm run build
-bash tests/deploy-aufraeumen.sh
-E2E=1 bash tests/integration.sh
-```
-
-Beende vor dem Integrationstest die Demo. Beide verwenden dieselben Ports. Für die Browserläufe brauchst du zusätzlich Chrome. Andere Programmpfade kannst du über `CHROME` und `PB_BIN` setzen. **Beim Produktionsbuild muss `E2E` fehlen**, da es zusätzliche Testseiten aktiviert.
-
-<details>
-<summary><strong>Statistik, Backups und Wiederherstellung testen</strong></summary>
-
-Der [Gesamtlauf](tests/alle.sh) verändert Daten und spielt Backups ein. Mit Beispieldaten lässt er sich so starten.
-
-```sh
-TEST_DATEN=synthetisch bash tests/alle.sh
-```
-
-Für den Test mit einer entpackten Datenkopie verwende `bash tests/alle.sh`. Standard ist `.pb-local/pb_data`. Über `TEST_DATEN` kannst du einen anderen Kopiepfad angeben. Verwende dafür niemals das laufende Datenverzeichnis.
-
-Entferne nach der Auswertung das Verzeichnis des jeweiligen Testlaufs unter `.test/`. Es enthält Zugangsdaten, Logs und Screenshots.
-
-</details>
-
-## Betrieb
-
-Website und Cockpit laufen mit PocketBase auf einem Heimserver. Ein Cloudflare Tunnel verbindet ihn mit [fitund.fun](https://fitund.fun). Vor jedem Deploy sichert [das Skript](scripts/deploy.sh) die Datenbank samt Dateien und vergleicht den Datenstand nach dem Start.
-
-[Installation](docs/betrieb.md#installation) · [Deploy](docs/betrieb.md#deploy) · [Sicherungen](docs/betrieb.md#sicherungen) · [Wiederherstellung](docs/betrieb.md#wiederherstellung) · [Fehlersuche](docs/betrieb.md#5-stolpersteine)
-
-## Wartung
-
-Änderungen laufen über einen Branch und einen Pull Request. Nach erfolgreicher CI übernimmt der Inhaber den Merge. [Dependabot](.github/dependabot.yml) prüft npm-Pakete und GitHub Actions.
-
-<details>
-<summary><strong>Versionen, Migrationen und App-Icons pflegen</strong></summary>
-
-- **TypeScript** prüft mit Version 7 über `@typescript/native`. Der Paketname `typescript` verweist für typescript-eslint vorerst auf Version 6. Die Ausnahme ist in [#21](https://github.com/marcstae/fitundfun-webseite/issues/21) dokumentiert.
-- **ESLint 10** läuft mit den Standardeinstellungen von npm. Bei `npm ci` warnen die Versionsangaben von `eslint-plugin-react`, `eslint-plugin-import` und `eslint-plugin-jsx-a11y`. Die [Vergleichstests](docs/entscheidungen.md#e-37-lint-prüfung-parallel-ausführen) dokumentieren den Wechsel.
-- **Next.js** liefert die zur installierten Version passenden Anleitungen unter `node_modules/next/dist/docs/`. Vor Änderungen dort nachlesen.
-- **PocketBase** im [Dockerfile](pb/Dockerfile) samt beiden SHA-256-Prüfsummen aktualisieren. Schemaänderungen als neue [Migration](pb/pb_migrations) anhängen.
-- **App-Icons** in [favicon.svg](docs/favicon.svg) ändern und mit `node scripts/favicon.mjs` neu erzeugen.
-
-</details>
+Das App-Icon, das Titelbild sowie die Illustrationen von Lagerpass und Lagerhaus sind mit KI entstanden.

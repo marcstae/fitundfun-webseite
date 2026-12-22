@@ -26,7 +26,7 @@ async function sticker(bild, groesse, breite) {
   return sharp(weiss).composite([{ input: bild }]).png().toBuffer();
 }
 
-const icon = await sticker(await figur(512, 30), 512, 9);
+const icon = await sticker(await figur(512, 20), 512, 9);
 writeFileSync(new URL("../src/app/icon.png", import.meta.url), icon);
 
 // iOS stellt Transparenz auf dem Homescreen schwarz dar: deckender, heller Hintergrund.

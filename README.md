@@ -1,4 +1,4 @@
-<h1 align="center"><img src="src/app/icon.png" width="44" height="44" align="absmiddle" alt="Skifahrer"> fit&amp;fun Brigels</h1>
+<h1 align="center"><img src="src/app/icon.png" width="44" height="44" align="absmiddle" alt="Bommelmütze"> fit&amp;fun Brigels</h1>
 
 <p align="center">
   <strong><a href="https://fitund.fun">fitund.fun ↗</a></strong> ·

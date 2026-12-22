@@ -1,6 +1,6 @@
 # Entwickeln, testen und warten
 
-Die [Demo im README](../README.md#selbst-ausprobieren) zeigt Website und Cockpit mit Beispieldaten. Hier geht es um die Arbeit am Code. Für den Server gibt es das [Betriebshandbuch](betrieb.md).
+Die [Demo im README](../README.md#demo-starten) zeigt Website und Cockpit mit Beispieldaten. Hier geht es um die Arbeit am Code. Für den Server gibt es das [Betriebshandbuch](betrieb.md).
 
 ## Code prüfen
 
@@ -34,7 +34,7 @@ ENV
 )
 ```
 
-**Terminal 1** startet PocketBase. Beim ersten Start versucht Migration 17, die Lagerdokumente von Jimdo zu laden. Behandle die Datenbank deshalb vertraulich. Für einen Lauf ohne diesen Import eignet sich die [Demo](../README.md#selbst-ausprobieren).
+**Terminal 1** startet PocketBase. Beim ersten Start versucht Migration 17, die Lagerdokumente von Jimdo zu laden. Behandle die Datenbank deshalb vertraulich. Für einen Lauf ohne diesen Import eignet sich die [Demo](../README.md#demo-starten).
 
 ```sh
 set -a

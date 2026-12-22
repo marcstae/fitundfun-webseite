@@ -26,7 +26,7 @@
 
 | 20 | 110 | 1 | 0 |
 | :---: | :---: | :---: | :---: |
-| Lagerjahre<br>seit 2007 | Dokumente<br>übernommen | Passwort<br>für alle | Cookies für<br>Statistik |
+| <sub>Lagerjahre<br>seit 2007</sub> | <sub>Dokumente<br>übernommen</sub> | <sub>Passwort<br>für alle</sub> | <sub>Cookies für<br>Statistik</sub> |
 
 </div>
 

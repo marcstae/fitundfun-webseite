@@ -48,8 +48,8 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 | Wann | Was |
 |---|---|
 | Nach jedem Merge | Vor dem [Deploy](#deploy) nachsehen, dass niemand speichert. `scripts/deploy.sh` vergleicht den Datenstand. Anschliessend `bash tests/produktion.sh` ausführen. |
-| Vor grösseren Änderungen | `bash tests/alle.sh` auf einer Datenkopie, siehe [Tests und Build](../README.md#tests-und-build). |
-| Update-Runde | Dependabot-PRs prüfen. PocketBase von Hand prüfen, siehe [Wartung](../README.md#wartung). Issues mit Label `wartung` durchgehen. |
+| Vor grösseren Änderungen | `bash tests/alle.sh` auf einer Datenkopie, siehe [Tests und Build](entwicklung.md#tests-und-build). |
+| Update-Runde | Dependabot-PRs prüfen. PocketBase von Hand prüfen, siehe [Wartung](entwicklung.md#wartung). Issues mit Label `wartung` durchgehen. |
 | Nach DNS-, Cloudflare- oder Domain-Änderungen | `bash tests/produktion.sh`. Er prüft auch DNSSEC, Weiterleitungen und CORS. |
 | Monatlich | Search Console: Seiten indexiert, Sitemap gelesen? |
 | Jedes Jahr am 1. Oktober | nichts zu tun: Das Saison-Salz der Statistik wird automatisch erneuert, alte Saisons verschwinden nach der Aufbewahrung. |

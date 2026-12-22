@@ -12,7 +12,7 @@ updates:
       npm-minor-patch:
         update-types: [minor, patch]
     ignore:
-      # TypeScript läuft parallel (README «Wartung»): tsc ist TypeScript 7 (@typescript/native),
+      # TypeScript läuft parallel (docs/entwicklung.md «Wartung»): tsc ist TypeScript 7 (@typescript/native),
       # «typescript» ein Alias auf @typescript/typescript6 für typescript-eslint, bis TS 7.1 eine API hat.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]

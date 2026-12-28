@@ -5,7 +5,6 @@
 #     Server und nicht über GitHub: Entwürfe werden so nicht öffentlich.
 #   Auf dem Server, im Ordner der Testseite:
 #     bash scripts/testseite.sh einrichten   einmalig: .env mit eigenen Schlüsseln
-#     bash scripts/testseite.sh login        Passwort für den Browser-Login setzen
 #     bash scripts/testseite.sh mail         SMTP-Benutzer von SMTP2GO und erlaubte Testadressen setzen
 #     bash scripts/testseite.sh start        bauen und starten
 #     bash scripts/testseite.sh daten        neuestes Backup der echten Seite einspielen (ersetzt alle Testdaten)
@@ -37,11 +36,6 @@ deploy() {
   ssh "$SERVER" "cd '$ORDNER' && git reset -q --hard eingang && git clean -qfd && { [ ! -f .env ] || bash scripts/testseite.sh start; }"
 }
 
-# Über stdin, damit das Passwort nicht in der Prozessliste steht.
-verschluesseln() {
-  printf '%s\n%s\n' "$1" "$1" | docker run --rm -i caddy:2.11-alpine caddy hash-password 2>/dev/null | grep -oE '\$2[aby]\$.{56}'
-}
-
 einrichten() {
   [ ! -e .env ] || { echo ".env besteht schon." >&2; exit 1; }
   local basis=$HOME/docker-data/fitundfun-test
@@ -59,32 +53,18 @@ BACKUP_DIR=$basis/pb_backups
 ECHTE_BACKUPS=$HOME/docker-data/fitundfun-webseite/pb_backups
 FAMILY_ACCESS_SECRET=$(openssl rand -hex 32)
 REVALIDATE_SECRET=$(openssl rand -hex 32)
-# Bis «login» gilt ein zufälliges Passwort, das niemand kennt: Die Testseite bleibt zu.
-TEST_LOGIN_HASH='$(verschluesseln "$(openssl rand -hex 24)")'
 # Nur an diese Adressen gehen Mails, kommagetrennt. Alles andere landet bei der ersten.
 MAIL_NUR_AN=
 SMTP2GO_BENUTZER=
 SMTP2GO_PASSWORT=
 ENV
-  echo "Weiter mit: bash scripts/testseite.sh login"
+  echo "Weiter mit: bash scripts/testseite.sh start"
 }
 
 # In einfachen Anführungszeichen: Sonst ersetzen Compose und Bash die $-Teile.
 setzen() {
   (umask 077; { grep -v "^$1=" .env; printf "%s='%s'\n" "$1" "$2"; } > .env.neu)
   mv .env.neu .env
-}
-
-login() {
-  env_laden
-  local eins zwei hash
-  read -rsp "Neues Passwort für test.fitund.fun: " eins; echo
-  read -rsp "Nochmals: " zwei; echo
-  [ -n "$eins" ] && [ "$eins" = "$zwei" ] || { echo "Leer oder nicht gleich." >&2; exit 1; }
-  hash=$(verschluesseln "$eins")
-  setzen TEST_LOGIN_HASH "$hash"
-  echo "Gesetzt. Benutzername: lager"
-  if [ -n "$(docker ps -q --filter "name=^${STACK}-web$")" ]; then env_laden; compose up -d tor; fi
 }
 
 # Nur anmelden, nichts verschicken. Die Zugangsdaten gehen über stdin, nicht in die Prozessliste.
@@ -147,6 +127,6 @@ daten() {
 }
 
 case "${1:-}" in
-  deploy | einrichten | login | mail | start | daten) "$1" ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  deploy | einrichten | mail | start | daten) "$1" ;;
+  *) sed -n '2,10p' "$0"; exit 1 ;;
 esac

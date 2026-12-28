@@ -438,7 +438,7 @@ Fotos mit Personen gehören ins Cockpit und nicht ins öffentliche Repo. Screens
 
 Am 28. Dezember 2026 kam `test.fitund.fun` dazu. Neues wird dort ausprobiert, bevor ein Pull Request entsteht. Die Testseite läuft auf demselben Server mit eigenem Ordner, eigenen Daten, Schlüsseln und Containern. `scripts/testseite.sh` spielt auf Wunsch das neueste echte Backup ein.
 
-Der Zugang ist auf die Schweiz beschränkt und verlangt ein Browser-Passwort. PocketBase ist von aussen nicht erreichbar, Dateien liefert Caddy über dieselbe Adresse aus. Beim Einspielen werden Nachtbackups und wartende Mails der Kopie abgeschaltet. Mails gehen nur an Adressen aus `MAIL_NUR_AN`, alle anderen werden an die erste davon umgeleitet. Ohne Eintrag wird nichts verschickt.
+Der Zugang ist auf die Schweiz beschränkt. Das Browser-Passwort davor entfiel am 28. Dezember 2026, damit die Lagerleitung ohne Umweg testen kann. Geschützte Dokumente, Anmeldung und Cockpit verlangen wie auf der echten Seite ihr eigenes Passwort. PocketBase ist von aussen nicht erreichbar, Dateien liefert Caddy über dieselbe Adresse aus. Beim Einspielen werden Nachtbackups und wartende Mails der Kopie abgeschaltet. Mails gehen nur an Adressen aus `MAIL_NUR_AN`, alle anderen werden an die erste davon umgeleitet. Ohne Eintrag wird nichts verschickt.
 
 Der Stand kommt per SSH auf den Server und nicht über GitHub, weil das Repo öffentlich ist.
 

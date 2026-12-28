@@ -9,22 +9,15 @@
 
 :8080 {
 	header X-Robots-Tag "noindex, nofollow"
-	basic_auth {
-		lager {$TEST_LOGIN_HASH}
-	}
 	handle_path /medien/* {
 		# Nur Dateien, keine andere Schnittstelle von PocketBase. route: in dieser Reihenfolge.
 		route {
 			@datei path /api/files/*
-			reverse_proxy @datei pb:8090 {
-				header_up -Authorization
-			}
+			reverse_proxy @datei pb:8090
 			respond 404
 		}
 	}
 	handle {
-		reverse_proxy web:3000 {
-			header_up -Authorization
-		}
+		reverse_proxy web:3000
 	}
 }

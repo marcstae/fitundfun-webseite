@@ -203,10 +203,12 @@ try {
   for (const z of "Musterw") { await tippe(z); await sleep(260); }
   assert.equal(await vorschlaege(), 2, "Vorschläge schon beim Tippen, auch wenn die Antwort länger dauert als der nächste Buchstabe");
   await passt("Adressvorschläge");
+  assert.match(await text(), /© swisstopo/, "Quellenangabe bei offener Liste");
   await tippe("e");
   assert.equal(await vorschlaege(), 2, "beim Weitertippen bleibt die Liste stehen, bis die neue da ist");
   await js("document.querySelectorAll('[role=option]')[0].click()");
   assert.ok(await bis(async () => (await adresse()) === "Musterweg |5000|Aarau" && (await vorschlaege()) === 0));
+  assert.doesNotMatch(await text(), /swisstopo/, "sonst steht sie nirgends");
   // Das iPhone verlässt das Feld manchmal schon, bevor der Tipp auf den Vorschlag ankommt.
   await setze("kontakt.plz", ""); await setze("kontakt.ort", "");
   await js("document.getElementById('kontakt.strasse').select()");

@@ -53,7 +53,7 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
   const offen = liste.length > 0;
   React.useEffect(() => { if (aktiv >= 0) document.getElementById(`${id}-${aktiv}`)?.scrollIntoView({ block: "nearest" }); }, [aktiv, id]);
   return (
-    <div>
+    <div className="relative">
       <Input {...props} id={id} ref={feld} value={kontakt.strasse} className={cn("scroll-mt-28", props.className)}
         role="combobox" aria-expanded={offen} aria-controls={`${id}-liste`} aria-autocomplete="list" aria-activedescendant={aktiv >= 0 ? `${id}-${aktiv}` : undefined}
         onChange={(e) => {
@@ -82,6 +82,8 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
           </li>
         ))}
       </ul>
+      {/* swisstopo verlangt die Quellenangabe (E-46). In der Ecke wie auf einer Landkarte: braucht keinen Platz. */}
+      <span hidden={!offen} className="pointer-events-none absolute right-1.5 bottom-1 rounded bg-white/85 px-1 text-[0.625rem] leading-tight text-muted">© swisstopo</span>
       <p role="status" className="sr-only">{offen ? `${liste.length} ${liste.length === 1 ? "Vorschlag" : "Vorschläge"}` : ""}</p>
     </div>
   );

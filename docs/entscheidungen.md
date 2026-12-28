@@ -501,7 +501,7 @@ Grundlage sind Empfehlungen zu [Gruppierung und Weissraum](https://www.braze.com
 
 Beim Tippen der Strasse schlägt das Formular Adressen aus dem amtlichen Verzeichnis vor (seit dem 28. Dezember 2026). Ein Tipp füllt Strasse, Postleitzahl und Ort aus. Gewählt wurde die Suche von [geo.admin.ch](https://docs.geo.admin.ch/access-data/search.html) statt Google Maps: amtliche Daten, kostenlos, ohne Schlüssel und ohne Konto.
 
-Die Abfrage läuft über unseren Server. swisstopo sieht deshalb die getippte Strasse, aber weder Gerät noch Person. Gespeichert wird nichts. Der Dienst liefert höchstens 50 beliebige Treffer. Darum fragt der Server zusätzlich gezielt nach dem Kanton, aus dem die Anfrage kommt, und stellt die getippte Hausnummer voran.
+Die Abfrage läuft über unseren Server. swisstopo sieht deshalb die getippte Strasse, aber weder Gerät noch Person. Gespeichert wird nichts. Die [Nutzungsbedingungen](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste) verlangen eine Quellenangabe: «© swisstopo» steht winzig in der Ecke der offenen Liste, sonst nirgends. Der Dienst liefert höchstens 50 beliebige Treffer. Darum fragt der Server zusätzlich gezielt nach dem Kanton, aus dem die Anfrage kommt, und stellt die getippte Hausnummer voran.
 
 Es bleibt ein Vorschlag. Adressen im Ausland oder in Neubauten tippt man einfach fertig, ebenso wenn der Dienst ausfällt. Füllt das iPhone die Adresse selbst aus und steht sie genau so im Verzeichnis, bleibt das Feld still. Sonst erscheinen Vorschläge. Als angemessen gelten laut Betreiber im Schnitt 20 Anfragen pro Minute, davon sind wir weit entfernt.
 

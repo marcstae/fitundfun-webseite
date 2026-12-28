@@ -94,7 +94,7 @@ export function LagerhausEditor({ seite: initial }: { seite: SeiteRecord | null 
 
   return (
     <div className="space-y-5">
-      <Block titel="Winterplakat" text="Name und Adresse stehen auf dem Plakat. Das Hausbild erscheint, wenn alle Hinweise zugeklappt sind. Ohne Foto sieht man die Anreise.">
+      <Block titel="Winterplakat" text="Name und Adresse stehen auf dem Plakat. Am Computer erscheint das Hausbild, wenn alle Hinweise zugeklappt sind. Ohne Foto sieht man dort die Anreise.">
         <fieldset disabled={saving} className="min-w-0">
           <MediaField
             label="Eigenes Hausbild"

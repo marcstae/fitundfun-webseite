@@ -40,7 +40,6 @@ export function SiteHeader({
   const zuletztGescrollt = React.useRef(0);
   const pathname = usePathname();
   const isHome = pathname === "/";
-  const aufBild = isHome || pathname === "/lagerhaus";
   const lagerHref = aktuellesJahr ? `/lager/${aktuellesJahr}` : null;
   const isActive = (href: string) =>
     href === "/lager"
@@ -124,7 +123,7 @@ export function SiteHeader({
       <header
         className={cn(
           "top-0 z-40 pt-[env(safe-area-inset-top)]",
-          aufBild
+          isHome
             ? "absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)]"
             : "sticky bg-sand"
         )}
@@ -162,8 +161,7 @@ export function SiteHeader({
               "md:mr-0 md:px-4",
               isHome
                 ? "text-white [filter:drop-shadow(0_1px_6px_rgba(0,0,0,0.45))]"
-                : "text-ink md:bg-white md:hover:bg-ink md:hover:text-white md:hover:opacity-100",
-              pathname === "/lagerhaus" && "md:bg-[#fffaf0]"
+                : "text-ink md:bg-white md:hover:bg-ink md:hover:text-white md:hover:opacity-100"
             )}
           >
             <span className="translate-y-px">Menü</span>

@@ -43,7 +43,7 @@ git add -A; git commit -qm a; mkdir -p "$T/server/docker-compose/fitundfun-test"
 soll "nur was auf der Testseite läuft" 1 "läuft ein anderer Stand"
 echo geändert > pb/pb_migrations/1.js; git commit -qam m; test_auf; soll "bestehende Migration geändert" 1 "Bestehende Migration geändert"
 git reset -q --hard HEAD~1; sed -i.bak 's/$/ /;s/PFLICHT/ANDERE/' docker-compose.yml; rm docker-compose.yml.bak; git commit -qam c; test_auf; soll "Pflichtwert fehlt auf der echten Seite" 1 "fehlt ANDERE"
-git reset -q --hard HEAD~1; echo neu > pb/pb_migrations/2.js; git add -A; git commit -qm n; test_auf
+git reset -q --hard HEAD~1; echo neu > pb/pb_migrations/2.js; sed -i.bak 's/deploy"/neues deploy"/' scripts/deploy.sh; rm scripts/deploy.sh.bak; git add -A; git commit -qm n; test_auf
 soll "Probe ersetzt Testdaten nur nach Rückfrage" 1 "Das ersetzt alle Testdaten"
 [ ! -e "$T/deploy.log" ] && [ ! -e "$T/pr" ] || { echo "✘ bis hier darf nichts passiert sein"; exit 1; }
 touch "$T/ci-rot"; PROBE=ja soll "rote CI hält an" 1 "CI ist nicht grün"; rm "$T/ci-rot"
@@ -56,7 +56,7 @@ git fetch -q; git merge -q --no-edit origin/main; test_auf; PROBE=ja soll "nach 
 (cd "$T/andere"; git fetch -q; git merge -q --no-ff --no-edit origin/neu; git push -q origin main)
 (cd "$T/server/docker-compose/fitundfun-webseite"; log /api/collections/seiten/records/x)
 soll "nicht, während jemand speichert" 1 "wurde gespeichert"
-(cd "$T/server/docker-compose/fitundfun-webseite"; log /api/files/token; git pull -q)
+(cd "$T/server/docker-compose/fitundfun-webseite"; log /api/files/token)
 soll "nach dem Merge: ausrollen und prüfen" 0 "Live:"
-[ "$(tail -n 2 "$T/deploy.log" | tr '\n' ' ')" = "deploy geprüft " ] || { echo "✘ Reihenfolge"; cat "$T/deploy.log"; exit 1; }
+[ "$(tail -n 2 "$T/deploy.log" | tr '\n' ' ')" = "neues deploy geprüft " ] || { echo "✘ Reihenfolge oder altes deploy.sh"; cat "$T/deploy.log"; exit 1; }
 echo "✔ live: alle Schritte in der richtigen Reihenfolge"

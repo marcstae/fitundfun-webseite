@@ -207,15 +207,23 @@ try {
   assert.equal(await vorschlaege(), 2, "beim Weitertippen bleibt die Liste stehen, bis die neue da ist");
   await js("document.querySelectorAll('[role=option]')[0].click()");
   assert.ok(await bis(async () => (await adresse()) === "Musterweg |5000|Aarau" && (await vorschlaege()) === 0));
+  // Das iPhone verlässt das Feld manchmal schon, bevor der Tipp auf den Vorschlag ankommt.
+  await setze("kontakt.plz", ""); await setze("kontakt.ort", "");
+  await js("document.getElementById('kontakt.strasse').select()");
+  await tippe("Musterw");
+  assert.ok(await bis(async () => (await vorschlaege()) === 2));
+  await js("(async () => { const v = document.querySelectorAll('[role=option]')[1]; document.activeElement.blur(); await new Promise((r) => setTimeout(r, 50)); v.click(); })()");
+  assert.ok(await bis(async () => (await adresse()) === "Musterweg 12|8000|Zürich"), "Antippen füllt PLZ und Ort aus, auch wenn das Feld den Fokus schon verloren hat");
+  await js("document.activeElement.blur()");
+  assert.ok(await bis(async () => (await vorschlaege()) === 0));
   // Wort aus der iPhone-Tastatur: kein Tastendruck, trotzdem Vorschläge. Danach stimmt die Adresse genau: still.
   const ersetze = (w) => js(`(() => { const e = document.getElementById("kontakt.strasse"); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ${JSON.stringify(w)}); e.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertReplacementText" })); })()`);
   await ersetze("Musterstrasse");
   assert.ok(await bis(async () => (await vorschlaege()) === 2), "Wortvorschlag der Tastatur");
   await setze("kontakt.plz", "8000");
   await ersetze("Musterweg 12");
-  await sleep(600);
-  assert.equal(await vorschlaege(), 0, "genau diese Adresse steht schon da");
-  await setze("kontakt.plz", "5000");
+  assert.ok(await bis(async () => (await vorschlaege()) === 0), "genau diese Adresse steht schon da");
+  await setze("kontakt.plz", "5000"); await setze("kontakt.ort", "Aarau");
   await ersetze("Musterweg ");
   await js("window.adresseAus = true");
   await tippe("7");

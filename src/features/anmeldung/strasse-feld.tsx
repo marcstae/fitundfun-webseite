@@ -70,7 +70,8 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
           else if (e.key === "Enter" && aktiv >= 0) { e.preventDefault(); waehlen(liste[aktiv]); }
           else if (e.key === "Escape") zu();
         }}
-        onBlur={zu} />
+        // Verzögert: Das iPhone nimmt den Fokus manchmal weg, bevor der Tipp auf den Vorschlag ankommt.
+        onBlur={() => { clearTimeout(suche.current.uhr); suche.current.uhr = setTimeout(zu, 300); }} />
       <ul id={`${id}-liste`} role="listbox" aria-label="Adressvorschläge" hidden={!offen} className="mt-1.5 max-h-[16.5rem] overflow-y-auto overscroll-contain rounded-xl border border-ink/15 bg-white shadow-lg">
         {liste.map((v, i) => (
           // preventDefault: Das Feld behält den Fokus, sonst schlösse sich die Liste vor dem Tippen.

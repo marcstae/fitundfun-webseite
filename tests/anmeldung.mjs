@@ -93,8 +93,9 @@ try {
   await sleep(800);
   assert.deepEqual(post.mails.map((m) => m.to[0]).sort(), ["leitung@example.ch", "petra@example.ch"]);
   const [zurFamilie, zurLeitung] = ["petra@", "leitung@"].map((a) => post.mails.find((m) => m.to[0].startsWith(a)));
-  assert.equal(zurFamilie.custom_headers[0].value, "leitung@example.ch");
+  assert.deepEqual(zurFamilie.custom_headers, [], "Antworten gehen an die fitundfun-Adresse, keine private Adresse in der Mail");
   assert.equal(zurLeitung.custom_headers[0].value, "petra@example.ch");
+  assert.deepEqual([zurFamilie, zurLeitung].map((m) => m.text_body.endsWith("Liebe Grüsse\nAndreas Locher")), [true, false]);
   assert.equal(zurLeitung.subject, "Anmeldung 2098: Petra Muster, 1 Person");
   for (const m of post.mails) {
     assert.equal(m.attachments[0].filename, "Anmeldung-2098-Muster.pdf");
@@ -331,10 +332,10 @@ try {
   await b.hydriert("#betreff");
   await setze("betreff", "Einladung <Lager>");
   await js("document.querySelector('[contenteditable]').focus()");
-  await send("Input.insertText", { text: "Hoi zäme" });
+  await send("Input.insertText", { text: "Bald ist Lager. " });
   await klick("Zur Anmeldung");
   await klick("Noch nicht Angemeldete");
-  assert.ok(await bis(() => js("document.querySelector('iframe').srcdoc.includes('/lager/2098/anmeldung') && document.querySelector('iframe').srcdoc.includes('Hoi zäme')")), "Vorschau folgt den Eingaben");
+  assert.ok(await bis(() => js("document.querySelector('iframe').srcdoc.includes('/lager/2098/anmeldung') && document.querySelector('iframe').srcdoc.includes('Bald ist Lager') && document.querySelector('iframe').srcdoc.includes('Liebe Grüsse<br')")), "Vorschau folgt den Eingaben, der Gruss steht schon da");
   await klick("Speichern");
   assert.ok(await bis(() => js("/emails\\/[a-z0-9]{15}$/.test(location.pathname)")));
   const rund = await js("location.pathname.split('/').pop()");
@@ -397,7 +398,7 @@ try {
   await geh(`/admin/rechnungen/${petra}`);
   assert.match(await text(), /Storniert, Nr\. 2098-001/);
   await geh(`/admin/emails/${rund}`);
-  assert.ok(await js("document.querySelector('iframe').srcdoc.includes('Hoi zäme')"));
+  assert.ok(await js("document.querySelector('iframe').srcdoc.includes('Bald ist Lager')"));
   ok("Löschfristen: nach 60 Tagen keine Allergien, PDFs und Mails mehr, nach zwei Jahren keine Anmeldung. Rechnungen bleiben");
 } finally {
   await b?.schliessen();

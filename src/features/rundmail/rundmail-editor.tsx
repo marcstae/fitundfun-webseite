@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PostStatus } from "@/features/anmeldung/post-status";
 import type { Postzeile } from "@/features/anmeldung/queries";
-import { MAIL_LOGO } from "@/features/post/mail";
+import { GRUSS, MAIL_LOGO } from "@/features/post/mail";
 import { cockpit, CockpitFehler, speichern } from "@/lib/cockpit";
 import type { DokumentRecord } from "@/lib/pb-types";
 import { cn } from "@/lib/utils";
@@ -24,13 +24,13 @@ const PRO_TAG = 180;
 const KARTE = "rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-7";
 type Formular = Pick<Rundmail, "betreff" | "inhalt" | "knopf" | "dokumente" | "gruppe"> & { ohne: string[] };
 
-export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemeldete, post, antwortAn, ich, heute, website, oeffentlich, anmeldungOffen }: {
+export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemeldete, post, ich, heute, website, oeffentlich, anmeldungOffen }: {
   rundmail: Rundmail | null; lager: { id: string; jahr: number; zeitraum: string }; dokumente: DokumentRecord[]; adressen: Adresse[]; angemeldete: Empfaenger[]; post: Postzeile[];
-  antwortAn: string; ich: string; heute: number; website: string; oeffentlich: boolean; anmeldungOffen: boolean;
+  ich: string; heute: number; website: string; oeffentlich: boolean; anmeldungOffen: boolean;
 }) {
   const router = useRouter();
   const start = React.useMemo<Formular>(() => ({
-    betreff: rundmail?.betreff ?? "", inhalt: rundmail?.inhalt ?? "", knopf: rundmail?.knopf ?? "", dokumente: rundmail?.dokumente ?? [], gruppe: rundmail?.gruppe ?? "alle", ohne: rundmail?.ohne ?? [],
+    betreff: rundmail?.betreff ?? "", inhalt: rundmail?.inhalt ?? `<p>Hoi zäme</p><p><br></p>${GRUSS}`, knopf: rundmail?.knopf ?? "", dokumente: rundmail?.dokumente ?? [], gruppe: rundmail?.gruppe ?? "alle", ohne: rundmail?.ohne ?? [],
   }), [rundmail]);
   const { wert: f, setWert, dirty, alsGespeichert } = useFormular(start);
   const [saving, setSaving] = React.useState(false);
@@ -46,7 +46,6 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
     verlinkt && !oeffentlich ? "Das Lager ist noch nicht veröffentlicht. Die Links funktionieren erst danach." : "",
     f.knopf === "anmeldung" && oeffentlich && !anmeldungOffen ? "Die Anmeldung ist zurzeit nicht offen." : "",
     gewaehlt.length + heute > PRO_TAG ? `Heute gehen noch ${Math.max(0, PRO_TAG - heute)} E-Mails hinaus, der Rest in den nächsten Tagen.` : "",
-    antwortAn ? "" : "Unter «Einstellungen» fehlt die Adresse, an die Antworten gehen.",
   ].filter(Boolean);
 
   const save = async () => {
@@ -79,8 +78,8 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
     <div className="mt-6">
       {rundmail ? (
         <div className="mb-5 flex flex-wrap items-center gap-2">
-          <Button disabled={gesperrt || !gewaehlt.length || !antwortAn} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, gewaehlt.length)); }}><Send /> An {anzahl} senden</Button>
-          <Button variant="outline" className="bg-white" disabled={gesperrt || !antwortAn} onClick={() => { const an = window.prompt("Testmail an:", ich); if (an) los(() => testSenden(rundmail.id, an)); }}>Testmail</Button>
+          <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, gewaehlt.length)); }}><Send /> An {anzahl} senden</Button>
+          <Button variant="outline" className="bg-white" disabled={gesperrt} onClick={() => { const an = window.prompt("Testmail an:", ich); if (an) los(() => testSenden(rundmail.id, an)); }}>Testmail</Button>
           <Button variant="ghost" disabled={laeuft} onClick={() => { if (window.confirm("Diesen Entwurf löschen?")) los(async () => { await cockpit(`rundmails/${rundmail.id}`, "DELETE"); router.push(`/admin/emails?lager=${lager.id}`); return { ok: true, meldung: "Entwurf gelöscht" }; }); }}>Löschen</Button>
         </div>
       ) : null}

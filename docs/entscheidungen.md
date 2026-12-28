@@ -134,7 +134,7 @@ Aufbau und Zeiträume der Übersicht sind seit dem 21. Dezember 2026 in E-33 bes
 - **Nachtrag 2026-12-11:** Google sah trotzdem 403. Grund war Cloudflares «AI Crawler and Agent access policies» mit «Training: Block»: Cloudflare zählt Googlebot, BingBot und Applebot auch zu den Training-Crawlern. «Training» steht jetzt auf «Allow (do not block)» (wie bei `geissbergyogis.ch`). KI-Crawler und Archive sperrt weiterhin die eigene Firewall-Regel. `robots.txt` bittet Google mit `Google-Extended: Disallow`, die Seite nicht für das Training von Gemini zu nutzen; die Suche bleibt. Die KI-Antworten in der Google-Suche lassen sich davon nicht trennen. Die Zone `marcstaeuble.ch` erlaubt weiterhin ganz Europa, ihre anderen Dienste sind davon betroffen.
 
 ### E-15 DNSSEC und Mail-Schutz
-Seit E-42 verschickt die Domain Mails über SMTP2GO. SPF und DMARC bleiben streng, die Mails bestehen über die DKIM-Signatur.
+Seit E-42 verschickt die Domain Mails über SMTP2GO und empfängt sie über Cloudflare Email Routing. SPF erlaubt darum zusätzlich Cloudflare. DMARC bleibt streng, die eigenen Mails bestehen über die DKIM-Signatur von SMTP2GO.
 
 - **Datum:** 2026-12-08
 - **Entscheid:**
@@ -453,6 +453,8 @@ Bisher füllten die Familien ein Dokument aus, und die Lagerleitung tippte es ab
 **Das PDF ist die Unterlage der Lagerleitung.** Es hat eine Zeile je Person und zeigt die Lagerwoche als Kästchen. Das Original bleibt bei Korrekturen erhalten. Dokumente enthalten Angaben und keine Anleitungen.
 
 **Löschfristen.** 60 Tage nach dem Lager verschwinden Allergien, PDFs und die Mails zur Anmeldung, nach zwei Jahren die ganze Anmeldung. Backups enthalten sie bis zum Ablauf ihrer eigenen Aufbewahrung.
+
+**Antworten gehen an die Adresse auf `fitund.fun`.** In keiner Mail an die Familien steht eine private Adresse. Wohin Antworten gelangen, entscheidet allein die Weiterleitung bei Cloudflare. Wechselt die Zuständigkeit, ändert sich nur diese Regel.
 
 Das Logo steckt in der Mail, weil die Ländersperre aus E-14 Bildabrufe der Mailanbieter blockieren kann.
 

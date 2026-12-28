@@ -32,7 +32,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
         <p className="mt-6 rounded-2xl bg-white p-5">Das Lager {lager.jahr} hat noch kein Datum. <Link href={`/admin/lager/${lager.id}`} className="font-bold text-accent">Datum eintragen</Link></p>
       ) : hin ? (
         <RundmailEditor key={r?.updated ?? "neu"} rundmail={r} lager={{ id: lager.id, jahr: lager.jahr, zeitraum: lagerAngaben(lager).zeitraum }} dokumente={dokumente} adressen={adressen} angemeldete={angemeldete}
-          post={post} antwortAn={planung?.mail_an ?? ""} ich={planung?.mail_an || email} heute={heute} website={siteUrl()}
+          post={post} ich={planung?.mail_an || email} heute={heute} website={siteUrl()}
           oeffentlich={lager.status !== "entwurf"} anmeldungOffen={!!planung && lager.status === "veroeffentlicht" && istOffen({ ab: planung.anmeldung_ab, bis: planung.anmeldung_bis }, zuerichTag())} />
       ) : (
         <div className="mt-2">

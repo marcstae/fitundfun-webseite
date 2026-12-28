@@ -4,7 +4,7 @@ import { pbWebsite } from "@/lib/pb";
 import type { LagerRecord } from "@/lib/pb-types";
 import { siteUrl } from "@/lib/site";
 import { telefonAnzeige } from "@/lib/telefon";
-import { absaetze, betreffZeile, mailInhalt, type Mail } from "@/features/post/mail";
+import { absaetze, betreffZeile, GRUSS, mailInhalt, type Mail } from "@/features/post/mail";
 import { anmeldungPdf } from "./anmeldung-pdf";
 import { besonderes } from "./besonderes";
 import { alterAm, istOffen, NIVEAU, pruefen, skitage, SPORT, type Angaben, type Fehler, type Person } from "./personen";
@@ -44,10 +44,11 @@ function mails(angaben: Angaben, lager: Lager, mailAn: string): Mail[] {
   const liste = personen.map((p) => personZeile(p, lager));
   const pdf = dateiname(lager.jahr, kontakt.nachname);
   const familie: Mail = {
-    an: kontakt.email, antwort_an: mailAn, pdf, betreff: betreffZeile(`Anmeldung fürs Lager ${lager.jahr}`),
+    an: kontakt.email, pdf, betreff: betreffZeile(`Anmeldung fürs Lager ${lager.jahr}`),
     ...mailInhalt({
       zeitraum: lager.zeitraum, titel: `${eine ? "Deine" : "Eure"} Anmeldung ist da`,
       inhalt: absaetze(`Hoi ${kontakt.vorname}`, `Danke, wir freuen uns auf ${eine ? "dich" : "euch"}. Stimmt etwas nicht, antworte einfach auf diese Mail.`),
+      gruss: GRUSS,
       fakten: [...liste, ...(bemerkung ? [["Bemerkung", bemerkung] as [string, string]] : [])],
     }),
   };

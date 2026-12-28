@@ -37,15 +37,14 @@ export async function adressenEinfuegen(liste: Empfaenger[]): Promise<Antwort> {
 async function einlegen(id: string, test: string | null, erwartet: number): Promise<Antwort> {
   const daten = await rundmailLaden(id);
   if (!daten?.rundmail) return { ok: false, meldung: "Diese E-Mail gibt es nicht mehr." };
-  const { rundmail: r, planung, lager } = daten;
+  const { rundmail: r, lager } = daten;
   if (r.status !== "entwurf") return { ok: false, meldung: "Diese E-Mail ist schon verschickt." };
-  if (!planung?.mail_an) return { ok: false, meldung: "Zuerst unter «Einstellungen» eintragen, wohin Antworten gehen." };
   const ohne = new Set(r.ohne ?? []);
   const an = test ? [test] : empfaengerListe(r.gruppe, daten.adressen, daten.angemeldete).map((e) => e.email).filter((e) => !ohne.has(e));
   // Seit dem Öffnen der Seite hat sich jemand angemeldet oder eine Adresse geändert: zuerst zeigen, dann senden.
   if (!test && an.length !== erwartet) { revalidatePath("/admin", "layout"); return { ok: false, meldung: `Die Empfänger haben sich geändert, es sind jetzt ${an.length}. Bitte nochmals prüfen.` }; }
   if (!an.length) return { ok: false, meldung: "Es ist niemand ausgewählt." };
-  const mail = { antwort_an: planung.mail_an, betreff: (test ? "Test: " : "") + betreffZeile(r.betreff), ...rundmailInhalt(r, lagerAngaben(lager), daten.dokumente, siteUrl()) };
+  const mail = { betreff: (test ? "Test: " : "") + betreffZeile(r.betreff), ...rundmailInhalt(r, lagerAngaben(lager), daten.dokumente, siteUrl()) };
   const antwort = await pbWebsite(`/api/rundmail/${id}/senden`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand: r.updated, an, mail, test: !!test }) });
   if (antwort.ok) after(postVersenden);
   revalidatePath("/admin", "layout");

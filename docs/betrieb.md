@@ -78,8 +78,9 @@ Entscheid und Schutz stehen in E-41. Alle Befehle verweigern die Arbeit, wenn di
 
 1. In der `.env` stehen `SMTP2GO_API_KEY` und `MAIL_NUR_AN`. Auf der echten Seite ist `MAIL_NUR_AN=*`, auf der Testseite stehen dort die eigenen Adressen. Ohne beide Werte geht keine Mail hinaus.
 2. Bei SMTP2GO bleiben Öffnungs- und Klickverfolgung **aus**. Sonst führen Links über eine fremde Adresse.
-3. Nach Änderungen an DNS oder SMTP2GO eine Testmail an Gmail, Bluewin, Proton und Outlook schicken. Im Quelltext müssen DKIM und DMARC auf `pass` stehen.
-4. Kommt eine Mail nicht an, zeigt das Cockpit sie beim Eintrag. «Nochmals senden» erlaubt eine andere Adresse. Was SMTP2GO angenommen hat und später zurückkommt, steht nur im Protokoll von SMTP2GO.
+3. Antworten der Familien gehen an den Absender auf `fitund.fun`. Cloudflare leitet sie weiter (**E-Mail → Email Routing**). In der Testphase ist das Ziel der Inhaber. **Vor der ersten echten Einladung** dort die Adresse der Lagerleitung als Ziel hinzufügen. Sie muss den Link in der Bestätigungsmail von Cloudflare anklicken. Danach die Regel umstellen und eine Antwort testen. Die Zieladressen stehen im privaten Betriebsdokument.
+4. Nach Änderungen an DNS oder SMTP2GO eine Testmail an Gmail, Bluewin, Proton und Outlook schicken. Im Quelltext müssen DKIM und DMARC auf `pass` stehen.
+5. Kommt eine Mail nicht an, zeigt das Cockpit sie beim Eintrag. «Nochmals senden» erlaubt eine andere Adresse. Was SMTP2GO angenommen hat und später zurückkommt, steht nur im Protokoll von SMTP2GO.
 
 ### Sicherungen
 

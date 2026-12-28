@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { absaetze, betreffZeile, empfaenger, mailInhalt } from "./mail.ts";
+import { absaetze, betreffZeile, empfaenger, GRUSS, mailInhalt } from "./mail.ts";
 
 test("Nur mit «*» gehen Mails an die echte Adresse", () => {
   assert.deepEqual(empfaenger("familie@example.ch", "Hallo", "*"), { an: "familie@example.ch", betreff: "Hallo" });
@@ -25,4 +25,10 @@ test("Text aus dem Editor bleibt formatiert und im Nur-Text lesbar", () => {
   assert.match(html, /b=1&amp;c=2/);
   assert.match(text, /Hoi zäme\n\n- Eins\n\n- Zwei/);
   assert.match(text, /Anmelden: https:\/\/fitund.fun\/a\?b=1&c=2/);
+});
+
+test("Automatische Mails enden mit dem Gruss, nach den Angaben", () => {
+  const { html, text } = mailInhalt({ zeitraum: "", titel: "Rechnung", inhalt: absaetze("Hoi Petra"), fakten: [["Betrag", "CHF 10.00"]], gruss: GRUSS });
+  assert.ok(html.indexOf("CHF 10.00") < html.indexOf("Liebe Grüsse<br"));
+  assert.ok(text.endsWith("Betrag: CHF 10.00\n\nLiebe Grüsse\nAndreas Locher"));
 });

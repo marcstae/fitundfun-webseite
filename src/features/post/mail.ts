@@ -1,18 +1,24 @@
 import { richTextToPlainText, sanitizeRichText } from "../../lib/sanitize.ts";
 
-/** Fertige Mail für den Ausgangskorb. `pdf` ist der Name, unter dem das PDF des Eintrags angehängt wird. */
-export interface Mail { an: string; antwort_an: string; betreff: string; html: string; text: string; pdf?: string }
+/**
+ * Fertige Mail für den Ausgangskorb. `pdf` ist der Name, unter dem das PDF des Eintrags angehängt wird.
+ * Antworten der Familien gehen an den Absender auf fitund.fun, Cloudflare leitet sie weiter. `antwort_an`
+ * braucht nur die Meldung an die Lagerleitung: Sie antwortet damit direkt der Familie.
+ */
+export interface Mail { an: string; antwort_an?: string; betreff: string; html: string; text: string; pdf?: string }
 
 const sicher = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** Im Betreff keine Zeilenumbrüche, sonst liessen sich weitere Kopfzeilen einschleusen. */
 export const betreffZeile = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 200);
 
 export const MAIL_LOGO = "brigels.png";
+/** Andreas plant das Lager und unterschreibt alle Mails an die Familien. */
+export const GRUSS = "<p>Liebe Grüsse<br>Andreas Locher</p>";
 const SCHRIFT = "font-family:Archivo,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 const TINTE = "#0f1e33", GRAU = "#55617a";
 
 /** Gestaltung aller Mails: Logo und Datum wie auf den PDFs. Tabellen und Inline-Stile, weil Outlook nichts anderes kann. */
-export function mailInhalt({ zeitraum, titel, inhalt, fakten = [], links = [], knopf }: {
+export function mailInhalt({ zeitraum, titel, inhalt, fakten = [], links = [], knopf, gruss = "" }: {
   zeitraum: string;
   titel: string;
   /** Formatierter Text aus dem Editor oder einfache Absätze. */
@@ -21,9 +27,11 @@ export function mailInhalt({ zeitraum, titel, inhalt, fakten = [], links = [], k
   /** Dokumente, je eine Zeile zum Antippen. */
   links?: { text: string; url: string }[];
   knopf?: { text: string; url: string };
+  /** Schluss nach den Angaben, für automatische Mails. Bei Rundmails steht er im Text und bleibt änderbar. */
+  gruss?: string;
 }): { html: string; text: string } {
   const absatz = `margin:0 0 14px;font-size:16px;line-height:1.55;color:${TINTE}`;
-  const rich = sanitizeRichText(inhalt)
+  const gestalten = (text: string) => sanitizeRichText(text)
     .replace(/<p>/g, `<p style="${absatz}">`)
     .replace(/<(ul|ol)>/g, `<$1 style="${absatz};padding-left:22px">`)
     .replace(/<h([23])>/g, `<h$1 style="margin:22px 0 8px;font-size:18px;line-height:1.3;color:${TINTE}">`)
@@ -43,13 +51,15 @@ export function mailInhalt({ zeitraum, titel, inhalt, fakten = [], links = [], k
 </tr></table></td></tr>
 <tr><td style="padding:26px 26px 12px">
 <h1 style="margin:0 0 14px;font-size:25px;line-height:1.2;color:${TINTE}">${sicher(titel)}</h1>
-${rich}
+${gestalten(inhalt)}
 ${zeilen ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border-bottom:1px solid #dbe3ec">${zeilen}</table>` : ""}
 ${dokumente ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border-bottom:1px solid #dbe3ec">${dokumente}</table>` : ""}
 ${knopf ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 18px"><tr><td style="border-radius:12px;background:#2563eb"><a href="${sicher(knopf.url)}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">${sicher(knopf.text)}</a></td></tr></table>` : ""}
+${gestalten(gruss)}
 </td></tr></table></td></tr></table></body></html>`;
-  const absaetze = sanitizeRichText(inhalt).replace(/<li>/g, "<li>- ").split(/<\/(?:p|li|h2|h3)>|<br\s*\/?>/).map(richTextToPlainText).filter(Boolean);
-  const text = [titel, ...absaetze, fakten.map(([s, w]) => `${s}: ${w.replace(/\n/g, ", ")}`).join("\n"), links.map((l) => `${l.text}: ${l.url}`).join("\n"), knopf ? `${knopf.text}: ${knopf.url}` : ""]
+  const absaetze = (text: string) => sanitizeRichText(text).replace(/<li>/g, "<li>- ").split(/<\/(?:p|li|h2|h3)>/)
+    .map((a) => a.split(/<br\s*\/?>/).map(richTextToPlainText).filter(Boolean).join("\n")).filter(Boolean);
+  const text = [titel, ...absaetze(inhalt), fakten.map(([s, w]) => `${s}: ${w.replace(/\n/g, ", ")}`).join("\n"), links.map((l) => `${l.text}: ${l.url}`).join("\n"), knopf ? `${knopf.text}: ${knopf.url}` : "", ...absaetze(gruss)]
     .filter(Boolean).join("\n\n");
   return { html, text };
 }

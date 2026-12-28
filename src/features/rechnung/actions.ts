@@ -6,7 +6,7 @@ import { lagerAngaben } from "@/features/anmeldung/annehmen";
 import { anmeldungenListe, anmeldungLaden } from "@/features/anmeldung/queries";
 import { requireEditor } from "@/features/auth/admin-auth";
 import { planungLaden } from "@/features/planung/queries";
-import { absaetze, mailInhalt } from "@/features/post/mail";
+import { absaetze, GRUSS, mailInhalt } from "@/features/post/mail";
 import { postVersenden } from "@/features/post/versand";
 import { formatTag } from "@/lib/datum";
 import { pbWebsite } from "@/lib/pb";
@@ -68,8 +68,8 @@ export async function neuBerechnen(id: string): Promise<Antwort> {
 async function eineSenden(id: string): Promise<Antwort> {
   const daten = await rechnungLaden(id);
   if (!daten) return { ok: false, meldung: "Diese Rechnung gibt es nicht mehr." };
-  const { rechnung: r, lager, planung, ersetzt } = daten;
-  const fehlt = r.status === "entwurf" ? hindernis(r, planung, daten.anmeldung?.status) : "Diese Rechnung ist schon verschickt.";
+  const { rechnung: r, lager, ersetzt } = daten;
+  const fehlt = r.status === "entwurf" ? hindernis(r, daten.planung, daten.anmeldung?.status) : "Diese Rechnung ist schon verschickt.";
   if (fehlt) return { ok: false, meldung: fehlt };
   const reserviert = await ruf(`/${id}/nummer`, "POST", { stand: r.updated });
   if (!reserviert.ok) return { ok: false, meldung: VERALTET };
@@ -77,10 +77,11 @@ async function eineSenden(id: string): Promise<Antwort> {
   const pdf = await pdfErzeugen(daten, nummer);
   const vorname = r.an.name.split(" ")[0];
   const mail = {
-    an: r.email, antwort_an: planung?.mail_an ?? "", betreff: `Rechnung fürs Lager ${lager.jahr}`, pdf: `Rechnung-${nummer}.pdf`,
+    an: r.email, betreff: `Rechnung fürs Lager ${lager.jahr}`, pdf: `Rechnung-${nummer}.pdf`,
     ...mailInhalt({
       zeitraum: lagerAngaben(lager).zeitraum, titel: `Rechnung fürs Lager ${lager.jahr}`,
       inhalt: absaetze(`Hoi ${vorname}`, `Im Anhang ist die Lagerrechnung.${ersetzt ? ` Sie ersetzt die Rechnung ${ersetzt}.` : ""} Stimmt etwas nicht, antworte einfach auf diese Mail.`),
+      gruss: GRUSS,
       fakten: [["Betrag", `CHF ${franken(r.total)}`], ...(r.total > 0 ? [["Zahlbar bis", `${formatTag(r.frist)} ${r.frist.slice(0, 4)}`] as [string, string]] : []), ["Rechnung", nummer]],
     }),
   };

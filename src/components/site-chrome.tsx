@@ -28,6 +28,21 @@ export function SiteChrome({
     return () => window.removeEventListener("pageshow", onShow);
   }, [router]);
 
+  useEffect(() => {
+    // iPhone-Safari rechnet nach dem Schliessen der Tastatur bei klebenden Leisten («Weiter», «Speichern») noch mit
+    // der alten Lage: Der Tipp trifft, was darunter liegt. Ein Scroll-Ruck um einen Pixel stellt das richtig.
+    // Zweimal, weil die Tastatur je nach Gerät verschieden schnell verschwindet.
+    const ruck = () => {
+      if (document.activeElement?.matches("input:not([type=radio], [type=checkbox]), textarea, [contenteditable=true]")) return;
+      for (const top of [1, -1]) scrollBy({ top, behavior: "instant" });
+    };
+    const onFocusOut = () => {
+      if (matchMedia("(pointer: coarse)").matches) for (const ms of [350, 800]) setTimeout(ruck, ms);
+    };
+    document.addEventListener("focusout", onFocusOut);
+    return () => document.removeEventListener("focusout", onFocusOut);
+  }, []);
+
   if (admin) return <main className="min-h-dvh bg-sand">{children}</main>;
 
   // Nur auf der bildschirmfüllenden Startseite geben die beiden Knöpfe beim Hochwischen nach.

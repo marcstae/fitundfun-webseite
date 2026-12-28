@@ -14,7 +14,7 @@ test("Vorschläge: Strasse, PLZ und Ort getrennt, ohne Nummer zum Weitertippen",
 
 test("Unpassendes, Nebengebäude, Doppeltes und Fremdes fallen weg", () => {
   assert.deepEqual(kurz("xyzqqq", "Zeisigweg 1 <b>8600 Dübendorf</b>"), []);
-  assert.deepEqual(kurz("bahnhof", "Bahnhofstrasse 2.1 <b>5000 Aarau</b>", "Bahnhofstrasse 2 <b>5000 Aarau</b>", "Bahnhofstrasse 2 <b>5000 Aarau</b>"), ["Bahnhofstrasse 2|5000|Aarau"]);
+  assert.deepEqual(kurz("bahnhof", "Bahnhofstrasse 2.1 <b>5000 Aarau</b>", "Bahnhofstrasse 1a.1 <b>5000 Aarau</b>", "Bahnhofstrasse 2 <b>5000 Aarau</b>", "Bahnhofstrasse 2 <b>5000 Aarau</b>"), ["Bahnhofstrasse 2|5000|Aarau"]);
   assert.deepEqual(kurz("bahnhof", "Bahnhof<img src=x> 1 <b>5000 Aarau</b>", null, 5, "Bahnhofstrasse 1"), []);
   for (const kaputt of [null, {}, { results: 1 }, "x", { results: [{}] }]) assert.deepEqual(vorschlaege(kaputt, "bahn"), []);
   assert.equal(kurz("bahn", ...Array.from({ length: 45 }, (_, i) => `Bahnhofstrasse ${i} <b>5000 Aarau</b>`)).length, 30);

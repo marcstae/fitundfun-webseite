@@ -180,6 +180,7 @@ Der Datenvergleich zeigt die neue Sammlung, sechs weitere geschützte Dokumente,
 |---|---|
 | `curl` bekommt 403 | Bot-Regel: Browser-Kennung setzen (`-A "Mozilla/5.0 … Chrome/…"`). `/login` und `/admin` stellen auch Browsern eine kurze, unsichtbare Prüfung. |
 | Browser: «DNS-Adresse nicht gefunden», `dig` liefert SERVFAIL | Ein Resolver hält nach einem Nameserver-Wechsel noch alte Daten. Mit DNS-over-HTTPS prüfen (`tests/produktion.sh` macht das). Öffentliche Resolver heilen nach Ablauf der TTL. |
+| iPhone: Ein Tipp auf eine Leiste am unteren Rand trifft, was darunter liegt | Fehler in Safari (gesehen am 29. Dezember 2026): Nach dem Schliessen der Tastatur stimmt die Lage klebender Leisten (`position: sticky`) beim Tippen nicht. Der Scroll-Ruck in [`site-chrome.tsx`](../src/components/site-chrome.tsx) behebt es für alle Seiten. Chrome zeigt den Fehler nicht, prüfen lässt er sich nur im iOS-Simulator oder auf dem iPhone. |
 | Cockpit meldet 403 beim Speichern | `SITE_URL` muss der öffentlichen Browser-Adresse inklusive Protokoll und ggf. Port entsprechen. Die alte Domain leitet auf diese Adresse weiter. |
 | Anmeldungen teilen sich ein Limit | Prüfen, ob der Tunnel `CF-Connecting-IP` setzt und der Proxy diesen Wert bis zum Webserver erhält. Direkte Zugriffe am Tunnel vorbei gesperrt lassen. |
 | Mehrere Einträge in `einstellungen` | Vor einer Bereinigung Backup erstellen und die Felder, Dateien und Aufbewahrungsfrist abgleichen. Bei uneindeutiger Frist bleibt das Löschen alter Statistikereignisse ausgesetzt. |

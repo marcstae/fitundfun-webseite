@@ -53,7 +53,8 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
   const offen = liste.length > 0;
   React.useEffect(() => { if (aktiv >= 0) document.getElementById(`${id}-${aktiv}`)?.scrollIntoView({ block: "nearest" }); }, [aktiv, id]);
   return (
-    <div className="relative">
+    // Offen über der Fussleiste mit «Weiter»: Über der Tastatur bleibt auf dem Handy sonst Platz für nur drei Vorschläge.
+    <div className={cn("relative", offen && "z-30")}>
       <Input {...props} id={id} ref={feld} value={kontakt.strasse} className={cn("scroll-mt-28", props.className)}
         role="combobox" aria-expanded={offen} aria-controls={`${id}-liste`} aria-autocomplete="list" aria-activedescendant={aktiv >= 0 ? `${id}-${aktiv}` : undefined}
         onChange={(e) => {

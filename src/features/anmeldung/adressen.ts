@@ -15,8 +15,8 @@ export function vorschlaege(daten: unknown, gesucht: string, kanton = ""): Vorsc
   const liste = new Map<string, Vorschlag & { rang: number }>();
   for (const { attrs } of treffer) {
     const m = typeof attrs?.label === "string" && attrs.label.match(/^(.+?)\s*<b>(\d{4}) (.+)<\/b>$/);
-    // «12.1» sind Garagen und Anbauten.
-    if (!m || /[<>]/.test(m[1] + m[3]) || /\d\.\d/.test(m[1]) || !klar(m[1]).split(/[\s'’.-]+/).some((wort) => wort.startsWith(anfang))) continue;
+    // «12.1» und «1a.1» sind Garagen und Anbauten.
+    if (!m || /[<>]/.test(m[1] + m[3]) || /\d[a-z]?\.\d/.test(m[1]) || !klar(m[1]).split(/[\s'’.-]+/).some((wort) => wort.startsWith(anfang))) continue;
     liste.set(attrs!.label as string, { strasse: m[1].replace(/ #$/, " "), plz: m[2], ort: m[3], rang: (nummer && klar(m[1]).endsWith(` ${nummer}`) ? 2 : 0) + (kanton && String(attrs!.detail).endsWith(` ch ${kanton.toLowerCase()}`) ? 1 : 0) });
   }
   return [...liste.values()].sort((a, b) => b.rang - a.rang).slice(0, 30).map(({ strasse, plz, ort }) => ({ strasse, plz, ort }));

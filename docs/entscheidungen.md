@@ -446,6 +446,8 @@ Der Stand kommt per SSH auf den Server und nicht über GitHub, weil das Repo öf
 
 Bisher füllten die Familien ein Dokument aus, und die Lagerleitung tippte es ab. Jetzt melden sie sich hinter dem Lagerpasswort auf der Seite des Lagers an. Das Formular ist fürs iPhone gebaut und hat drei Schritte: Kontakt, Personen, Absenden. Eingaben bleiben bis zum Absenden auf dem Gerät.
 
+**Der Knopf gehört zum Lagerpass.** Er steht dort unten neben der Frist, in der Form der übrigen Knöpfe. So folgen die Dokumente weiterhin direkt auf den Pass (E-25). Ersetzt wurde ein blauer Balken über die ganze Breite, der zwischen Pass und Dokumenten wie ein Fremdkörper wirkte. Ausserhalb des Anmeldezeitraums sieht der Pass aus wie vorher.
+
 **Zuerst speichern, dann senden.** Anmeldung, PDF und Mails entstehen in einer Transaktion. Alle Mails liegen im Ausgangskorb `post`. Ist SMTP2GO nicht erreichbar, folgt später ein neuer Versuch. Bleibt offen, ob eine Mail ankam, entscheidet die Lagerleitung, automatisch wird sie nicht wiederholt. Jedes Formular hat eine eigene Kennung, darum zählt ein Doppelklick einmal. Verschickt wird per SMTP mit einem eigenen Benutzer statt über die Schnittstelle von SMTP2GO. So braucht es keinen API-Schlüssel, und ein anderer Anbieter wäre nur eine Adresse in der `.env`.
 
 **Schreiben nur über den Webserver.** PocketBase ist öffentlich erreichbar. Anmeldungen, Rechnungen und Mails lassen sich deshalb weder mit dem Familienkonto noch ohne Konto lesen oder anlegen. Tarife und Konto liegen in `lagerplanung`, weil `lager` öffentlich lesbar ist.

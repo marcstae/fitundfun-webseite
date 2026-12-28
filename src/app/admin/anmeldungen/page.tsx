@@ -31,7 +31,7 @@ export default async function AnmeldungenPage({ searchParams }: { searchParams: 
   return (
     <div>
       <Seitenkopf titel="Anmeldungen" pfad="/admin/anmeldungen" auswahl={auswahl} aktiv={lager.id}>
-        {offen ? <AlleBestaetigen lagerId={lager.id} anzahl={offen} /> : null}
+        {offen ? <AlleBestaetigen lagerId={lager.id} anzahl={offen} doppelt={aktiv.filter((a) => !a.bestaetigt && doppelt.has(a.kontakt.email.toLowerCase())).length} /> : null}
         {aktiv.length ? <Button asChild variant="outline" className="bg-white"><a href={`/api/anmeldung/export?lager=${lager.id}`}><Download /> Excel</a></Button> : null}
         <Button asChild><Link href={`/admin/anmeldungen/neu?lager=${lager.id}`}><Plus /> Erfassen</Link></Button>
       </Seitenkopf>

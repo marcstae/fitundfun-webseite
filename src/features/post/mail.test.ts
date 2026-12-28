@@ -16,6 +16,8 @@ const karte = { name: BOESE, neben: BOESE, spalten: [["kalender", BOESE, BOESE]]
 
 test("Angaben aus dem Formular landen nie als HTML in der Mail", () => {
   const teile = [marken([{ text: BOESE, warnen: true }]), personenKarten(BOESE, [karte]), zeilen(BOESE, [{ symbol: "mail", text: BOESE, url: `mailto:${BOESE}` }]), notiz(BOESE, BOESE + "\nZeile 2"), betragFeld(BOESE, BOESE, [[BOESE, BOESE]])];
+  // Auch aus einem Attribut wie href="mailto:…" kommt niemand heraus.
+  for (const t of teile) assert.ok(!/"\s*(on\w+=|>\s*<img src=x)/i.test(t.html));
   const { html, text } = mailInhalt({ zeitraum: BOESE, titel: BOESE, vorschau: BOESE, inhalt: absaetze(BOESE), teile });
   assert.ok(!/<script|<img src=x/.test(html));
   assert.ok(html.includes("&lt;script&gt;1&lt;/script&gt;") && html.includes("<br>Zeile 2"));

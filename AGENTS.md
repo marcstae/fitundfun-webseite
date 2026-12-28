@@ -31,8 +31,6 @@ Rules:
 
 Not lazy about: understanding the problem (read it fully and trace the real flow before picking a rung, a small diff you don't understand is just laziness dressed up as efficiency), input validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs (the platform is never the spec ideal, a clock drifts, a sensor reads off), anything explicitly requested. Lazy code without its check is unfinished: non-trivial logic leaves ONE runnable check behind, the smallest thing that fails if the logic breaks (an assert-based demo/self-check or one small test file; no frameworks, no fixtures). Trivial one-liners need no test.
 
-<!-- BEGIN:nextjs-agent-rules -->
-
 ## Projektwissen
 
 Vor der Arbeit lesen: [`docs/betrieb.md`](docs/betrieb.md) (Betrieb, Konfiguration ausserhalb des Codes, Stolpersteine), [`docs/entscheidungen.md`](docs/entscheidungen.md) (warum etwas so ist) und die GitHub-Issues mit Label `backlog` (offene Aufgaben). Neues Wissen gehört dorthin, nicht nur in eine Chat-Sitzung: öffentlich und ohne Secrets oder interne Kennungen ins Repo, interne Details ins private Betriebsdokument auf dem Server (siehe `docs/betrieb.md`). Ein neuer Entscheid ist ein neuer Eintrag `E-NN`; Aufgaben für später ein Issue nach der Vorlage `.github/ISSUE_TEMPLATE/backlog.md`.
@@ -42,6 +40,8 @@ Vor der Arbeit lesen: [`docs/betrieb.md`](docs/betrieb.md) (Betrieb, Konfigurati
 - **Versionen:** Zu Beginn jeder Arbeit in [`docs/entwicklung.md`](docs/entwicklung.md#wartung) nachsehen, wann zuletzt geprüft wurde. Liegt das über vier Wochen zurück, alle Produkte der Tabelle gegen die neueste stabile Version prüfen, die offiziellen Release Notes lesen und das Upgrade vorschlagen. Eine Lücke, die uns betrifft, sofort schliessen, sonst eine Woche warten. Keine Vorabversionen. Danach Datum und Tabelle nachführen.
 - **Neue Abhängigkeit oder neuer Dienst:** in dieselbe Tabelle eintragen. Was dort fehlt, prüft niemand.
 - **Pentest:** mindestens einmal im Jahr vor dem Öffnen der Anmeldung und nach Änderungen an Login, Freischaltung, Dateizugriff, Upload oder öffentlichen Schnittstellen. Ist er fällig, von sich aus ansprechen. Umfang und Regeln stehen in [`docs/betrieb.md`](docs/betrieb.md#pentest). Funde gehören nie in öffentliche Issues oder Commits, solange sie offen sind.
+
+<!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
 

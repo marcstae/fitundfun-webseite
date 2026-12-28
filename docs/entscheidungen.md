@@ -282,6 +282,8 @@ Für eine rückwirkende Korrektur reicht die alte Browserkennung allein nicht au
 
 ### E-24 Winterplakat für das Lagerhaus
 
+Die randlose Gestaltung ist seit dem 28. Dezember 2026 durch E-39 abgelöst. Plakat, Motive und Texte bleiben.
+
 Am 14. Dezember 2026 wurde für `/lagerhaus` das Winterplakat gewählt (E-05). Das Motiv ist eine Illustration des Ferienheims Albin nach der [Winteransicht des Hauses](https://www.ferienheim-albin.ch/). Das Video und die Gestaltung der Startseite bleiben eigenständig. Das Plakat hat keine kleine Überschrift über dem Namen, damit unter den Knöpfen Luft bleibt. Das Haus heisst darauf «Lagerhaus Albin», der Routenknopf «Google Maps».
 
 Die Symbole Anreise, Essen, Bett und Spiele bestimmen die Motive auch nach dem Umsortieren. Das Hausbild aus dem Cockpit erscheint bei geschlossenen Hinweisen und bei anderen Symbolen. Ohne eigenes Foto dient die Anreise als Hausbild. Die Illustrationen in `public/lagerhaus` wurden mit Bildgenerierung erstellt. Der Blick von der Via Plaun Rueun über den Hang, das Dachzimmer und der Spielraum orientieren sich an den [Fotos des Ferienheims Albin](https://www.ferienheim-albin.ch/unser-haus).
@@ -399,3 +401,11 @@ Mit den bisherigen React-Regeln lief die Kombination aus Oxlint und ESLint langs
 ### E-38 npm-Pakete vor der Installation prüfen
 
 Seit dem 21. Dezember 2026 prüft die [CI](../.github/workflows/ci.yml) mit [`npm audit --include=dev`](https://docs.npmjs.com/cli/v11/commands/npm-audit/) die Versionen aus `package-lock.json`. Auch Entwicklungswerkzeuge wie ESLint führen Code in der CI aus. Meldet npm eine bekannte Schwachstelle, stoppt der Lauf vor der Installation. Die Prüfung ersetzt keine Sicherheitsupdates für Pakete ausserhalb des regulären Supports.
+
+### E-39 Lagerhaus im Stil der übrigen Seiten
+
+Am 28. Dezember 2026 wurde für `/lagerhaus` die breite Variante gewählt (E-05). Das Winterplakat steht jetzt in einer Karte wie der Lagerpass. Kurzfakten und Hinweise sehen aus wie die Dokumentenliste. Farben, Schriftgrössen, Knöpfe und Kopfzeile entsprechen den übrigen Seiten, die Sonderregeln für das Lagerhaus fallen weg. Die Kurzfakten verwenden dieselben Symbole wie das Cockpit. Nicht gewählt wurde eine schmale Spalte wie auf den Jahresseiten.
+
+Ab 1024 px steht das Bild links neben den Hinweisen. Sind alle zugeklappt, erscheint dort das Hausbild aus dem Cockpit oder ohne eigenes Foto die Anreise. Auf schmaleren Bildschirmen steht das Bild im geöffneten Hinweis. Das eigene Foto erscheint dort nur bei Symbolen ohne Illustration.
+
+Next.js verkleinert die Illustrationen passend zum Gerät. Bilder zugeklappter Hinweise laden erst beim Öffnen. Auf einem simulierten Handy mit gedrosseltem Netz war das Plakat nach 1,6 statt 4,1 Sekunden da, geladen wurden 493 statt 919 KB. Das eigene Hausbild kommt unverkleinert von PocketBase.

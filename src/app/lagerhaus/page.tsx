@@ -1,31 +1,54 @@
+import Image from "next/image";
 import { ArrowUpRight, MapPin, Plus } from "lucide-react";
 import { INHALT_ICONS } from "@/features/inhalte/inhalt-icons";
 import { getSeite } from "@/features/inhalte/oeffentlich";
 import { type IconKey, LAGERHAUS_EINLEITUNG, lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
+import { cn } from "@/lib/utils";
 import { publicFileUrl } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
-import styles from "./winterplakat.module.css";
 
 export const metadata = {
   title: "Lagerhaus",
   description: "Unser Lagerhaus in Brigels: Bettzeug, Verpflegung, Anreise und praktische Infos für unser Familienlager.",
 };
 
-function FaktSymbol({ icon }: { icon: IconKey }) {
+const ANREISE = "/lagerhaus/ankunft.webp";
+const MOTIVE: Partial<Record<IconKey, string>> = {
+  auto: ANREISE,
+  essen: "/lagerhaus/lunch.webp",
+  bett: "/lagerhaus/dachzimmer.webp",
+  spiel: "/lagerhaus/spielraum.webp",
+};
+
+// Zeilen wie in der Dokumentenliste, Knöpfe wie auf der Kontaktseite.
+const ZEILE = "flex min-h-[4.5rem] items-center gap-3.5 px-3 py-3 min-[381px]:px-4";
+const ZEILENTITEL = "font-semibold leading-snug text-ink min-[381px]:text-[1.02rem]";
+const KNOPF =
+  "inline-flex min-h-12 grow items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition sm:grow-0 sm:px-4 sm:text-base";
+// Ab lg steht das Bild links neben den Hinweisen, das offene Thema deckt das Hausbild zu.
+const BILD_LINKS = "lg:absolute lg:inset-y-4 lg:left-4 lg:h-[calc(100%-2rem)] lg:w-[calc(50%-1.5rem)]";
+
+function Kachel({ icon }: { icon: IconKey }) {
   const Icon = INHALT_ICONS[icon];
-  return ["bett", "schuhe", "essen", "mond"].includes(icon) ? (
-    <svg aria-hidden="true" viewBox="0 0 80 70">
-      <use href={`/lagerhaus/fakten.svg#${icon}`} />
-    </svg>
-  ) : <Icon aria-hidden strokeWidth={1.25} />;
+  return (
+    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/10 text-[color-mix(in_srgb,var(--color-accent)_75%,var(--color-ink))]">
+      <Icon className="size-[1.35rem]" aria-hidden />
+    </span>
+  );
 }
 
-function Themenbild({ icon, foto }: { icon?: IconKey; foto?: string }) {
-  const hausbild = !icon || !["auto", "essen", "bett", "spiel"].includes(icon);
+function Themenbild({ src, className }: { src: string; className: string }) {
   return (
-    <div aria-hidden="true" className={styles.bild} data-motiv={icon}>
-      {hausbild && foto && <img src={foto} alt="" loading="lazy" className="size-full object-cover" />}
-    </div>
+    <Image
+      src={src}
+      alt=""
+      width={1280}
+      height={960}
+      sizes="(min-width: 64rem) 32rem, 92vw"
+      // Das eigene Hausbild liegt bei PocketBase; Next.js verkleinert nur Bilder der Website.
+      unoptimized={!src.startsWith("/")}
+      className={cn("rounded-xl object-cover", BILD_LINKS, className)}
+    />
   );
 }
 
@@ -33,67 +56,88 @@ export default async function LagerhausPage() {
   const seite = await getSeite("lagerhaus");
   const haus = lagerhausInhalt(seite?.daten);
   const einleitung = sanitizeRichText(seite?.inhalt ?? LAGERHAUS_EINLEITUNG);
-  const foto = seite?.bilder?.[0] ? publicFileUrl("seiten", seite.id, seite.bilder[0]) : undefined;
+  const hausbild = seite?.bilder?.[0] ? publicFileUrl("seiten", seite.id, seite.bilder[0]) : ANREISE;
   const ersteInfo = haus.infos.findIndex(({ titel, text }) => titel && text);
+  const infosTitel = haus.infos.length > 0 && haus.infosTitel;
 
   return (
-    <div className={styles.seite}>
-      <header className={styles.plakat}>
-        <div className={styles.titel}>
-          <h1>{haus.name}</h1>
-          <p className="flex items-center gap-1.5 font-semibold">
-            <MapPin className="size-[1.15em] shrink-0" aria-hidden />
-            {haus.adresse}
-          </p>
+    <div className="mx-auto max-w-6xl space-y-8 wrap-anywhere px-3 pb-10 pt-3 sm:space-y-10 sm:px-6 sm:pt-6 lg:px-8">
+      <header className="@container overflow-hidden rounded-[1.25rem] bg-white drop-shadow-[0_3px_6px_rgb(24_55_86/6.5%)]">
+        {/* Bei langen Texten wächst der Himmel. Das Haus bleibt unten. */}
+        <div className="relative isolate overflow-hidden bg-[#b7d1dc] px-[5.15cqw] pb-[53cqw] pt-[clamp(18px,5.25cqw,34px)] sm:pb-[44cqw] lg:min-h-[36.3cqw] lg:px-12 lg:pb-[13cqw] lg:pt-10">
+          <Image
+            src="/lagerhaus/winterplakat.webp"
+            alt=""
+            width={2079}
+            height={756}
+            preload
+            // Auf dem Handy breiter als der Bildschirm, scharf genug ist es mit dessen Breite.
+            sizes="(min-width: 72rem) 68rem, 100vw"
+            className="absolute bottom-0 right-0 -z-10 w-[152%] max-w-none [mask-image:linear-gradient(transparent,black_4%)] sm:w-[126%] lg:w-full"
+          />
+          <div className="lg:max-w-[34cqw]">
+            <h1 className="camp-display hyphens-auto text-[min(10.7cqw,3.5rem)] leading-[1.05] text-ink lg:text-[6.1cqw]">{haus.name}</h1>
+            <p className="mt-1.5 flex items-start gap-1.5 text-[clamp(0.8125rem,3.8cqw,1.125rem)] font-semibold leading-snug text-ink">
+              <MapPin className="mt-[0.14em] size-[1.1em] shrink-0" aria-hidden />
+              {haus.adresse}
+            </p>
+          </div>
         </div>
-        <div className={styles.links}>
-          <a href={mapsUrl(haus)} target="_blank" rel="noopener noreferrer" className={styles.route}>
-            Google Maps <ArrowUpRight aria-hidden />
+        <div className="flex flex-wrap gap-2 p-3 sm:px-[5.15cqw] lg:px-12">
+          <a href={mapsUrl(haus)} target="_blank" rel="noopener noreferrer" className={`${KNOPF} bg-accent text-white hover:bg-ink`}>
+            Google Maps <ArrowUpRight className="size-4 shrink-0" aria-hidden />
           </a>
           {haus.website && (
-            <a href={haus.website} target="_blank" rel="noopener noreferrer">
-              Website des Hauses <ArrowUpRight aria-hidden />
+            <a href={haus.website} target="_blank" rel="noopener noreferrer" className={`${KNOPF} border border-ink/15 text-ink hover:bg-sand`}>
+              Website des Hauses <ArrowUpRight className="size-4 shrink-0 text-accent" aria-hidden />
             </a>
           )}
         </div>
       </header>
 
       {haus.fakten.length > 0 && (
-        <ul aria-label="Kurzfakten" className={styles.fakten}>
+        <ul aria-label="Kurzfakten" className="grid overflow-hidden rounded-2xl bg-white sm:grid-cols-2 lg:grid-cols-4">
           {haus.fakten.map(({ icon, titel, text }, index) => (
-            <li key={index}>
-              <FaktSymbol icon={icon} />
-              {titel && <h2>{titel}</h2>}
-              {text && <p>{text}</p>}
+            // Trennlinien rechts und unten; am Kartenrand schneidet overflow-hidden sie ab.
+            <li key={index} className={`${ZEILE} -mb-px -mr-px border-b border-r border-ink/[0.07] lg:items-start lg:p-5`}>
+              <Kachel icon={icon} />
+              <div className="min-w-0">
+                {titel && <h2 className={ZEILENTITEL}>{titel}</h2>}
+                {text && <p className="mt-0.5 text-sm leading-snug text-muted">{text}</p>}
+              </div>
             </li>
           ))}
         </ul>
       )}
 
-      <div className={styles.infos}>
-        <Themenbild foto={foto} />
-        <div>
-          {haus.infos.length > 0 && haus.infosTitel && <h2>{haus.infosTitel}</h2>}
-          {einleitung && <div className="richtext my-5" dangerouslySetInnerHTML={{ __html: einleitung }} />}
-          {haus.infos.map(({ icon, titel, text }, index) => {
-            const Icon = INHALT_ICONS[icon];
-            const label = <><Icon className="size-5 shrink-0" aria-hidden />{titel || text}</>;
-            if (!titel || !text) return <p key={index} className={styles.zeile}>{label}</p>;
-            return (
-              <details key={index} name="lagerhaus" open={index === ersteInfo}>
-                <summary className={styles.zeile}>
-                  {label}
-                  <Plus className="ml-auto size-5 shrink-0" aria-hidden />
-                </summary>
-                <p className="pb-5">{text}</p>
-                <Themenbild icon={icon} foto={foto} />
-              </details>
-            );
-          })}
-        </div>
-      </div>
-
-      {haus.hinweis && <footer className="border-t border-ink/20 py-7 text-sm">{haus.hinweis}</footer>}
+      {(einleitung || haus.infos.length > 0 || haus.hinweis) && (
+        <section aria-labelledby={infosTitel ? "infos-titel" : undefined}>
+          {infosTitel && <h2 id="infos-titel" className="camp-display mb-3 px-1 text-2xl text-ink">{infosTitel}</h2>}
+          <div className={cn("divide-y divide-ink/[0.07] overflow-hidden rounded-2xl bg-white", haus.infos.length > 0 && "lg:relative lg:min-h-[30rem] lg:pl-[50%]")}>
+            {haus.infos.length > 0 && <Themenbild src={hausbild} className="hidden border-0 lg:block" />}
+            {einleitung && (
+              <div className="richtext px-3 py-4 leading-relaxed text-ink/85 min-[381px]:px-4" dangerouslySetInnerHTML={{ __html: einleitung }} />
+            )}
+            {haus.infos.map(({ icon, titel, text }, index) => {
+              const kopf = <><Kachel icon={icon} /><span className={`${ZEILENTITEL} min-w-0 flex-1`}>{titel || text}</span></>;
+              if (!titel || !text) return <p key={index} className={ZEILE}>{kopf}</p>;
+              return (
+                <details key={index} name="lagerhaus" open={index === ersteInfo} className="group">
+                  <summary className={`${ZEILE} cursor-pointer list-none transition hover:bg-accent/5 active:bg-sand focus-visible:outline-offset-[-3px] [&::-webkit-details-marker]:hidden`}>
+                    {kopf}
+                    <Plus className="size-5 shrink-0 text-muted transition-transform group-open:rotate-45" aria-hidden />
+                  </summary>
+                  <div className="space-y-4 px-3 pb-4 min-[381px]:px-4">
+                    <p className="leading-relaxed text-ink/85">{text}</p>
+                    <Themenbild src={MOTIVE[icon] ?? hausbild} className="aspect-[3/2] w-full object-[50%_75%] sm:aspect-[16/9] lg:aspect-auto lg:object-center" />
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+          {haus.hinweis && <p className="mt-2 px-1 text-xs text-muted">{haus.hinweis}</p>}
+        </section>
+      )}
     </div>
   );
 }

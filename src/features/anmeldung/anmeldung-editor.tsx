@@ -2,14 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useAktion } from "@/components/edit/aktion";
+import { danachWechseln } from "@/components/edit/leave-guard";
 import { DirtySaveBar, useFormular } from "@/components/edit/save-dialog";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { bestaetigen, erfassen, korrigieren } from "./actions";
+import { erfassen, korrigieren } from "./actions";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
 import { alterAm, datumAusText, type Fehler, type Kontakt } from "./personen";
 import type { Anmeldung } from "./queries";
@@ -28,15 +27,14 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
   const [fehler, setFehler] = React.useState<Fehler>({});
   const [offen, setOffen] = React.useState(anmeldung ? -1 : 0);
   const [saving, setSaving] = React.useState(false);
-  const { laeuft, los } = useAktion();
   const setze = (neu: Partial<Formular>) => setWert((alt) => ({ ...alt, ...neu }));
   const vergessen = (praefix: string) => setFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !k.startsWith(praefix))));
 
-  const save = async (status: "angemeldet" | "storniert" = anmeldung?.status ?? "angemeldet") => {
+  const save = async () => {
     setSaving(true);
     try {
       const angaben = { kontakt: f.kontakt, personen: f.personen, bemerkung: f.bemerkung };
-      const e = anmeldung ? await korrigieren(anmeldung.id, anmeldung.updated, angaben, f.notiz, status) : await erfassen(lager.id, schluessel, angaben, f.notiz);
+      const e = anmeldung ? await korrigieren(anmeldung.id, anmeldung.updated, angaben, f.notiz) : await erfassen(lager.id, schluessel, angaben, f.notiz);
       if (!e.ok) {
         toast.error(e.meldung);
         const erster = e.fehler && Object.keys(e.fehler)[0];
@@ -50,8 +48,9 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
       }
       setFehler({});
       alsGespeichert(f);
-      toast.success(status !== (anmeldung?.status ?? "angemeldet") ? (status === "storniert" ? "Storniert" : "Wieder angemeldet") : "Gespeichert ✓");
-      if (anmeldung) router.refresh(); else router.replace(`/admin/anmeldungen/${e.id}`);
+      toast.success("Gespeichert ✓");
+      // Zurück zur Ansicht: Dort sieht man das Ergebnis und kann bestätigen.
+      danachWechseln(() => { router.replace(`/admin/anmeldungen/${e.id}`); router.refresh(); });
     } catch {
       toast.error("Speichern fehlgeschlagen. Deine Eingaben sind noch da, bitte nochmals versuchen.");
     } finally {
@@ -61,12 +60,6 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
 
   return (
     <div className="space-y-5">
-      {anmeldung?.status === "angemeldet" && !anmeldung.bestaetigt ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button type="button" disabled={dirty || saving || laeuft} onClick={() => los(() => bestaetigen(lager.id, anmeldung.id), `Definitiv zusagen? Die Bestätigung geht an ${anmeldung.kontakt.email}.`)}><Check /> Bestätigen</Button>
-          {dirty ? <p className="text-sm font-semibold text-red-800">Zuerst speichern.</p> : null}
-        </div>
-      ) : null}
       <section className={KARTE}>
         <h2 className="mb-5 font-display text-2xl text-ink">Kontakt</h2>
         <KontaktFelder autofill={false} kontakt={f.kontakt} setKontakt={(kontakt) => { setze({ kontakt }); vergessen("kontakt"); }} fehler={fehler} />
@@ -113,12 +106,6 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
           </div>
         ))}
       </section>
-      {anmeldung ? (
-        <Button type="button" variant="outline" disabled={saving || dirty} title={dirty ? "Zuerst speichern" : undefined}
-          onClick={() => { if (anmeldung.status === "storniert" || window.confirm("Diese Anmeldung stornieren? Sie bleibt gespeichert und lässt sich wieder aktivieren.")) void save(anmeldung.status === "storniert" ? "angemeldet" : "storniert"); }}>
-          {anmeldung.status === "storniert" ? "Wieder anmelden" : "Anmeldung stornieren"}
-        </Button>
-      ) : null}
       <DirtySaveBar dirty={dirty} saving={saving} onSave={() => void save()} label={anmeldung ? undefined : "Neue Anmeldung"} />
     </div>
   );

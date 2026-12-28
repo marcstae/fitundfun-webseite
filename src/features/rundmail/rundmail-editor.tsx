@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Monitor, Send, Smartphone, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { danachWechseln } from "@/components/edit/leave-guard";
 import { MinimalEditor } from "@/components/edit/minimal-editor";
 import { DirtySaveBar, useFormular } from "@/components/edit/save-dialog";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
       const neu = await speichern<Rundmail>("rundmails", rundmail?.id, rundmail ? { ...daten, vorher: JSON.stringify(rundmail) } : { ...daten, lager: lager.id, status: "entwurf" });
       alsGespeichert(f);
       toast.success("Gespeichert ✓");
-      if (rundmail) router.refresh(); else router.replace(`/admin/emails/${neu.id}`);
+      if (rundmail) router.refresh(); else danachWechseln(() => router.replace(`/admin/emails/${neu.id}`));
     } catch (e) {
       toast.error(e instanceof CockpitFehler && e.status === 409 && e.response.message ? e.response.message : "Speichern fehlgeschlagen. Deine Eingaben sind noch da, bitte nochmals versuchen.");
     } finally {
@@ -80,7 +81,7 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
         <div className="mb-5 flex flex-wrap items-center gap-2">
           <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, gewaehlt.length)); }}><Send /> An {anzahl} senden</Button>
           <Button variant="outline" className="bg-white" disabled={gesperrt} onClick={() => { const an = window.prompt("Testmail an:", ich); if (an) los(() => testSenden(rundmail.id, an)); }}>Testmail</Button>
-          <Button variant="ghost" disabled={laeuft} onClick={() => { if (window.confirm("Diesen Entwurf löschen?")) los(async () => { await cockpit(`rundmails/${rundmail.id}`, "DELETE"); router.push(`/admin/emails?lager=${lager.id}`); return { ok: true, meldung: "Entwurf gelöscht" }; }); }}>Löschen</Button>
+          <Button variant="dangerOutline" disabled={laeuft} onClick={() => { if (window.confirm("Diesen Entwurf löschen?")) los(async () => { await cockpit(`rundmails/${rundmail.id}`, "DELETE"); router.push(`/admin/emails?lager=${lager.id}`); return { ok: true, meldung: "Entwurf gelöscht" }; }); }}>Löschen</Button>
         </div>
       ) : null}
       {hinweise.length ? <ul className="mb-5 space-y-1">{hinweise.map((h) => <li key={h} className="flex items-start gap-1.5 text-sm font-semibold text-amber-900"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {h}</li>)}</ul> : null}
@@ -136,9 +137,22 @@ function Haken({ an, setAn, children }: { an: boolean; setAn: (an: boolean) => v
   return <label className="flex min-h-11 cursor-pointer items-center gap-3 py-1 font-semibold text-ink"><input type="checkbox" checked={an} onChange={(e) => setAn(e.target.checked)} className="size-5 shrink-0 accent-[var(--color-accent)]" /> {children}</label>;
 }
 
-/** Zeigt die Mail wie im Postfach. Ohne Rechte im Rahmen: Links und Skripte tun dort nichts. */
+/**
+ * Zeigt die Mail wie im Postfach. Der Rahmen erlaubt keine Skripte. Direkt hineingeschrieben statt über srcDoc: Das
+ * legte bei jeder Änderung einen Eintrag im Verlauf an, und «Zurück» ging durch alle Zwischenstände.
+ */
 export function Vorschau({ html }: { html: string }) {
   const [handy, setHandy] = React.useState(true);
+  const rahmen = React.useRef<HTMLIFrameElement>(null);
+  React.useEffect(() => {
+    const dok = rahmen.current?.contentDocument;
+    if (!dok) return;
+    const oben = dok.documentElement?.scrollTop ?? 0;
+    dok.open();
+    dok.write(html.replaceAll('src="cid:', 'src="/mail/'));
+    dok.close();
+    dok.documentElement.scrollTop = oben;
+  }, [html]);
   return (
     <section aria-label="Vorschau" className="rounded-[1.5rem] border border-ink/10 bg-ink/[0.04] p-3 sm:p-4">
       <div className="mb-3 flex justify-center gap-1" role="group" aria-label="Vorschau auf">
@@ -146,7 +160,7 @@ export function Vorschau({ html }: { html: string }) {
           <button key={label} type="button" aria-pressed={handy === w} onClick={() => setHandy(w)} className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-bold", handy === w ? "bg-ink text-white" : "text-muted hover:text-ink")}><Icon className="size-4" aria-hidden /> {label}</button>
         ))}
       </div>
-      <iframe title="Vorschau der E-Mail" sandbox="" srcDoc={html.replaceAll('src="cid:', 'src="/mail/')} className={cn("mx-auto block h-[42rem] w-full rounded-xl border border-ink/10 bg-white", handy ? "max-w-[375px]" : "max-w-[680px]")} />
+      <iframe title="Vorschau der E-Mail" sandbox="allow-same-origin" ref={rahmen} className={cn("mx-auto block h-[42rem] w-full rounded-xl border border-ink/10 bg-white", handy ? "max-w-[375px]" : "max-w-[680px]")} />
     </section>
   );
 }

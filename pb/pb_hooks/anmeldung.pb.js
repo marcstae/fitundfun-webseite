@@ -46,7 +46,7 @@ routerAdd("PUT", "/api/anmeldung/{id}", (e) => {
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("anmeldungen", e.request.pathValue("id"));
     if (record.getString("updated") !== daten.stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
-    for (const feld of ["status", "kontakt", "personen", "bemerkung", "notiz"]) if (feld in daten) record.set(feld, daten[feld]);
+    for (const feld of ["kontakt", "personen", "bemerkung", "notiz"]) if (feld in daten) record.set(feld, daten[feld]);
     record.set("pdf+", pdf);
     tx.save(record);
   });
@@ -64,6 +64,42 @@ routerAdd("POST", "/api/anmeldung/{id}/bestaetigen", (e) => {
     require(`${__hooks}/post.js`).einlegen(tx, e.requestInfo().body.mail, "anmeldungen", record.id);
   });
   return e.noContent(204);
+});
+
+// Stornieren oder wieder anmelden. Danach braucht es eine neue Zusage.
+routerAdd("POST", "/api/anmeldung/{id}/status", (e) => {
+  require(`${__hooks}/zugang.js`).nurWebsite(e);
+  const { status, stand } = e.requestInfo().body;
+  $app.runInTransaction((tx) => {
+    const record = tx.findRecordById("anmeldungen", e.request.pathValue("id"));
+    if (record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    record.set("status", status);
+    record.set("bestaetigt", "");
+    tx.save(record);
+  });
+  return e.noContent(204);
+});
+
+// Version der Excel-Liste: dieselbe, solange der Inhalt gleich bleibt.
+routerAdd("POST", "/api/export/{lager}", (e) => {
+  require(`${__hooks}/zugang.js`).nurWebsite(e);
+  const { stand } = e.requestInfo().body;
+  let version;
+  $app.runInTransaction((tx) => {
+    const lager = e.request.pathValue("lager");
+    let [record] = tx.findRecordsByFilter("exporte", "lager = {:lager}", "", 1, 0, { lager });
+    if (!record) {
+      record = new Record(tx.findCollectionByNameOrId("exporte"));
+      record.set("lager", lager);
+    }
+    if (record.getString("stand") !== stand) {
+      record.set("stand", stand);
+      record.set("version", record.getInt("version") + 1);
+      tx.save(record);
+    }
+    version = record.getInt("version");
+  });
+  return e.json(200, { version });
 });
 
 // Im Formular versprochen: 60 Tage nach dem Lager sind Allergien weg, auch aus PDFs und Mails. Nach zwei Jahren

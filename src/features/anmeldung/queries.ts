@@ -28,6 +28,15 @@ export async function anmeldungenListe(lagerId: string) {
   return pb.collection("anmeldungen").getFullList<Anmeldung>({ filter: pb.filter("lager = {:id}", { id: lagerId }), sort: "-created" });
 }
 
+/** Was auf die Zusage wartet, das Älteste zuerst: Wer zuerst kam, wird zuerst geprüft. */
+export const zuPruefen = (alle: Anmeldung[]) => alle.filter((a) => a.status === "angemeldet" && !a.bestaetigt).reverse();
+
+/** Dieselbe Mailadresse zweimal: vermutlich hat sich eine Familie doppelt angemeldet. */
+export function moeglicheDoppel(alle: Anmeldung[]): Set<string> {
+  const aktiv = alle.filter((a) => a.status === "angemeldet"), adresse = (a: Anmeldung) => a.kontakt.email.toLowerCase();
+  return new Set(aktiv.filter((a) => aktiv.some((b) => b.id !== a.id && adresse(b) === adresse(a))).map((a) => a.id));
+}
+
 /** Mails zu Einträgen einer Art, die nicht angekommen sind. Damit zeigt die Liste, wo etwas zu tun ist. */
 export async function offenePost(art: "anmeldungen" | "rechnungen" | "rundmails") {
   const pb = await editorPB();

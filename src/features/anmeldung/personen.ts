@@ -121,5 +121,38 @@ export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute
 /** Offen vom ersten bis und mit letztem Tag, Schweizer Zeit. Ohne Zeitraum geschlossen. */
 export const istOffen = ({ ab, bis }: { ab: string; bis: string }, heute: string) => !!ab && !!bis && ab <= heute && heute <= bis;
 
-/** «Hoi …»: eine Familie mit dem Nachnamen, eine einzelne Person mit dem Vornamen. */
-export const anrede = (kontakt: Pick<Kontakt, "vorname" | "nachname">, anzahl: number) => (anzahl === 1 ? kontakt.vorname : `Familie ${kontakt.nachname}`);
+type Name = Pick<Kontakt, "vorname" | "nachname">;
+const gleich = (a: string, b: string) => a.trim().localeCompare(b.trim(), "de", { sensitivity: "base" }) === 0;
+export const aufzaehlen = (teile: string[]) => new Intl.ListFormat("de-CH").format(teile);
+
+/** Kleine Wörter vor dem Namen («van», «Dalla») verbinden keine Familien. */
+const ZUSATZ = /^(van|von|vom|zu|de|del|della|dalla|di|da|dos|el|al|la|le|der|den|ten|ter)$/i;
+const teileVon = (nachname: string) => nachname.split(/[\s-]+/).filter((t) => t && !ZUSATZ.test(t));
+
+/** Nachname, unter dem mindestens zwei Angemeldete mit der Kontaktperson verwandt aussehen. Aus «Meier-Huber» und «Meier» wird «Meier». */
+function familienname(kontakt: Name, personen: Name[]): string | null {
+  const eigene = teileVon(kontakt.nachname);
+  const namen = personen.map((p) => p.nachname.trim()).filter((n) => teileVon(n).some((t) => eigene.some((e) => gleich(t, e))));
+  if (namen.length < 2) return null;
+  const anzahl = (name: string) => namen.filter((n) => gleich(n, name)).length;
+  return namen.sort((a, b) => anzahl(b) - anzahl(a) || a.length - b.length)[0];
+}
+const kommtMit = (kontakt: Name, personen: Name[]) => personen.some((p) => gleich(p.vorname, kontakt.vorname) && gleich(p.nachname, kontakt.nachname));
+
+/** «Hoi …»: die Familie, wenn mehrere so heissen, sonst die Person, die angemeldet hat. */
+export function anrede(kontakt: Name, personen: Name[]): string {
+  const familie = familienname(kontakt, personen);
+  return familie ? `Familie ${familie}` : kontakt.vorname;
+}
+
+/** Zusage in einem Satz. Meldet ein Elternteil nur die Kinder an, ist nicht er dabei, sondern sie. */
+export function zusage(kontakt: Name, personen: Name[]): string {
+  if (!kommtMit(kontakt, personen)) return `${aufzaehlen(personen.map((p) => p.vorname))} ${personen.length === 1 ? "ist" : "sind"} dabei`;
+  return personen.length === 1 ? "Du bist dabei" : "Ihr seid dabei";
+}
+
+/** Wer kommt, als Titel für die Lagerleitung. */
+export function werKommt(kontakt: Name, personen: Name[]): string {
+  const familie = familienname(kontakt, personen), voll = personen.map((p) => `${p.vorname} ${p.nachname}`);
+  return familie ? `Familie ${familie}` : voll.length <= 2 ? voll.join(" und ") : `${voll[0]} und ${voll.length - 1} weitere`;
+}

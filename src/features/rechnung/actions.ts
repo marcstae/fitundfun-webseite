@@ -82,7 +82,7 @@ async function eineSenden(id: string): Promise<Antwort> {
     an: r.email, betreff: `Rechnung fürs Lager ${lager.jahr}`, pdf: `Rechnung-${nummer}.pdf`,
     ...mailInhalt({
       zeitraum: lagerAngaben(lager).zeitraum, titel: `Rechnung fürs Lager ${lager.jahr}`,
-      inhalt: absaetze(`Hoi ${anrede(daten.anmeldung!.kontakt, daten.anmeldung!.personen.length)}`, `Im Anhang ist die Lagerrechnung.${ersetzt ? ` Sie ersetzt die Rechnung ${ersetzt}.` : ""} Stimmt etwas nicht, genügt eine Antwort auf diese Mail.`),
+      inhalt: absaetze(`Hoi ${anrede(daten.anmeldung!.kontakt, daten.anmeldung!.personen)}`, `Im Anhang ist die Lagerrechnung.${ersetzt ? ` Sie ersetzt die Rechnung ${ersetzt}.` : ""} Stimmt etwas nicht, genügt eine Antwort auf diese Mail.`),
       gruss: GRUSS,
 vorschau: `CHF ${franken(r.total)}${r.total > 0 ? `, zahlbar bis ${formatTag(r.frist)}` : ""}`,
       teile: [betragFeld(r.total < 0 ? "Guthaben" : "Zu bezahlen", `CHF ${franken(Math.abs(r.total))}`, [...(r.total > 0 ? [["Zahlbar bis", `${formatTag(r.frist)} ${r.frist.slice(0, 4)}`] as [string, string]] : []), ["Rechnung", nummer]])],

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alterAm, datumAusText, istOffen, naechte, pruefen, skitage, tage } from "./personen.ts";
+import { anrede, werKommt, zusage, alterAm, datumAusText, istOffen, naechte, pruefen, skitage, tage } from "./personen.ts";
 
 const LAGER = { von: "2028-02-05", bis: "2028-02-12" };
 const HEUTE = "2027-11-03";
@@ -61,4 +61,30 @@ test("Anmeldefenster schliesst beide Tage ein und ist ohne Angaben zu", () => {
   const f = { ab: "2027-11-01", bis: "2027-12-19" };
   assert.deepEqual(["2027-10-31", "2027-11-01", "2027-12-19", "2027-12-20"].map((t) => istOffen(f, t)), [false, true, true, false]);
   assert.equal(istOffen({ ab: "", bis: "" }, "2027-11-01"), false);
+});
+
+test("Anrede und Zusage für alle Namensformen der bisherigen Lager (Namen erfunden)", () => {
+  const n = (voll: string) => { const [vorname, ...nach] = voll.split(" "); return { vorname, nachname: nach.join(" ") }; };
+  // [Fall, Kontakt, Angemeldete, Hoi …, Zusage, Titel für die Lagerleitung]
+  const faelle: [string, string, string[], string, string, string][] = [
+    ["allein", "Petra Muster", ["Petra Muster"], "Petra", "Du bist dabei", "Petra Muster"],
+    ["allein, anders getippt", "petra  MUSTER", ["Petra Muster"], "petra", "Du bist dabei", "Petra Muster"],
+    ["Mutter meldet ein Kind an", "Claudia Muster", ["Jonas Muster"], "Claudia", "Jonas ist dabei", "Jonas Muster"],
+    ["Mutter meldet ein Kind mit anderem Namen an", "Claudia Merz", ["Jonas Wyss"], "Claudia", "Jonas ist dabei", "Jonas Wyss"],
+    ["Mutter meldet zwei Kinder an", "Claudia Muster", ["Lina Muster", "Ben Muster"], "Familie Muster", "Lina und Ben sind dabei", "Familie Muster"],
+    ["Vater mit gleichem Vornamen wie der Sohn", "Max Muster", ["Max Muster", "Lea Muster"], "Familie Muster", "Ihr seid dabei", "Familie Muster"],
+    ["Paar gleicher Name", "Petra Muster", ["Petra Muster", "Reto Muster"], "Familie Muster", "Ihr seid dabei", "Familie Muster"],
+    ["Paar verschiedene Namen", "Markus Merz", ["Markus Merz", "Béatrice Wyss"], "Markus", "Ihr seid dabei", "Markus Merz und Béatrice Wyss"],
+    ["Mutter mit Kindern, anderer Name", "Beata Merz", ["Beata Merz", "Moana Wyss", "Wanda Wyss"], "Beata", "Ihr seid dabei", "Beata Merz und 2 weitere"],
+    ["Doppelname, Kinder einfach", "Sandra Meier-Huber", ["Sandra Meier-Huber", "Tim Meier", "Nora Meier"], "Familie Meier", "Ihr seid dabei", "Familie Meier"],
+    ["Doppelname ohne Bindestrich, ein Kind", "Sandra Meier Huber", ["Sandra Meier Huber", "Tim Huber"], "Familie Huber", "Ihr seid dabei", "Familie Huber"],
+    ["zweiteiliger Name", "Mauro Dalla Valle", ["Mauro Dalla Valle", "Nino Dalla Valle"], "Familie Dalla Valle", "Ihr seid dabei", "Familie Dalla Valle"],
+    ["Zusatz klein geschrieben", "Julia van Dijk", ["Julia van Dijk", "Tom van Dijk"], "Familie van Dijk", "Ihr seid dabei", "Familie van Dijk"],
+    ["nur der Zusatz ist gleich", "Julia van Dijk", ["Julia van Dijk", "Tom van Dam"], "Julia", "Ihr seid dabei", "Julia van Dijk und Tom van Dam"],
+    ["Akzente und Bindestrich im Vornamen", "Anne-Louise Müller", ["Anne-Louise Müller", "Séraphine Müller"], "Familie Müller", "Ihr seid dabei", "Familie Müller"],
+    ["ein Name mit, einer ohne Umlaut", "Petra Mueller", ["Petra Müller"], "Petra", "Petra ist dabei", "Petra Müller"],
+    ["Familie mit Gspänli", "Petra Muster", ["Petra Muster", "Lina Muster", "Zoé Wyss"], "Familie Muster", "Ihr seid dabei", "Familie Muster"],
+    ["Freunde", "Tim Merz", ["Tim Merz", "Kai Wyss", "Jan Frei", "Leo Kunz"], "Tim", "Ihr seid dabei", "Tim Merz und 3 weitere"],
+  ];
+  for (const [fall, k, p, hoi, dabei, titel] of faelle) assert.deepEqual([anrede(n(k), p.map(n)), zusage(n(k), p.map(n)), werKommt(n(k), p.map(n))], [hoi, dabei, titel], fall);
 });

@@ -10,11 +10,11 @@ const p = (neu: Partial<Person>): Person => ({ vorname: "A", nachname: "Muster",
 test("Zusammenzug zählt Nächte, Skipässe je Stufe, Gruppen und Essen", () => {
   const z = zusammenzug([p({}), p({ vegetarisch: true }), p({ vorname: "Kind", geburtsdatum: "2016-02-05", allergien: "Nüsse" }),
     p({ vorname: "Kurz", anreise: "2028-02-10", skipass_von: "2028-02-11", sport: "snowboard", leiter: true }), p({ vorname: "Ohne", sport: "", niveau: "", skipass_von: "", skipass_bis: "" })], LAGER, LEERE_TARIFE);
-  assert.deepEqual([z.personen, z.vegetarisch, z.allergien], [5, 1, ["Kind Muster: Nüsse"]]);
-  assert.deepEqual(z.naechte, [["Sa", 4], ["So", 4], ["Mo", 4], ["Di", 4], ["Mi", 4], ["Do", 5], ["Fr", 5]]);
-  assert.deepEqual(z.skipaesse, [["Erwachsene ab 18, 6 Tage (So–Fr)", 2], ["Erwachsene ab 18, 1 Tag (Fr)", 1], ["Junior 6–17, 6 Tage (So–Fr)", 1]]);
-  assert.deepEqual(z.gruppen, [["Ski mittel", 3], ["Snowboard mittel", 1]]);
-  assert.deepEqual(z.leiter, ["Kurz Muster (Snowboard)"]);
+  assert.deepEqual([z.personen, z.vegetarisch, z.allergien], [5, ["A Muster"], [{ name: "Kind Muster", text: "Nüsse" }]]);
+  assert.deepEqual(z.naechte.map((n) => `${n.tag}${n.anzahl}`), ["Sa4", "So4", "Mo4", "Di4", "Mi4", "Do5", "Fr5"]);
+  assert.deepEqual(z.skipaesse.map((s) => [s.anzahl, s.stufe, s.tage, s.zeitraum]), [[2, "Erwachsene ab 18", 6, "So–Fr"], [1, "Junior 6–17", 6, "So–Fr"], [1, "Erwachsene ab 18", 1, "Fr"]]);
+  assert.deepEqual(z.gruppen.map((g) => [g.sport, ...g.niveaus.map((n) => n.anzahl)]), [["Ski", 0, 3, 0], ["Snowboard", 0, 1, 0]]);
+  assert.deepEqual(z.leiter, [{ name: "Kurz Muster", sport: "Snowboard" }]);
 });
 
 test("Export: keine Formeln, Anführungszeichen und Umbrüche bleiben heil", () => {

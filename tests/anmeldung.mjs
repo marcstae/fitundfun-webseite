@@ -73,12 +73,12 @@ try {
   // ---------------- PocketBase ist öffentlich erreichbar ----------------
   const familie = { Authorization: (await pb("POST", "collections/users/auth-with-password", { identity: "familie@fitundfun.local", password: lies("fam-secret") }, {})).daten.token };
   assert.ok(familie.Authorization);
-  for (const kopf of [{}, familie]) for (const sammlung of ["anmeldungen", "post", "lagerplanung", "rechnungen", "adressen", "rundmails"]) {
+  for (const kopf of [{}, familie]) for (const sammlung of ["anmeldungen", "post", "lagerplanung", "rechnungen", "adressen", "rundmails", "exporte"]) {
     const liste = await pb("GET", `collections/${sammlung}/records`, undefined, kopf);
     assert.ok(liste.status >= 400 || liste.daten.totalItems === 0, `${sammlung} lesbar`);
     assert.ok((await pb("POST", `collections/${sammlung}/records`, { lager }, kopf)).status >= 400, `${sammlung} beschreibbar`);
   }
-  for (const [m, pfad] of [["GET", `anmeldung/${lager}`], ["POST", "anmeldung"], ["PUT", `anmeldung/${lager}`], ["POST", "post/naechste"], ["PUT", `post/${lager}`], ["POST", `post/${lager}/nochmals`], ["GET", `post/${lager}/pdf`], ["POST", "rechnung"], ["PUT", `rechnung/${lager}`], ["DELETE", `rechnung/${lager}`], ["POST", `rechnung/${lager}/nummer`], ["POST", `rechnung/${lager}/senden`], ["POST", `anmeldung/${lager}/bestaetigen`], ["POST", `rechnung/${lager}/status`], ["POST", `rundmail/${lager}/senden`]]) {
+  for (const [m, pfad] of [["GET", `anmeldung/${lager}`], ["POST", "anmeldung"], ["PUT", `anmeldung/${lager}`], ["POST", "post/naechste"], ["PUT", `post/${lager}`], ["POST", `post/${lager}/nochmals`], ["GET", `post/${lager}/pdf`], ["POST", "rechnung"], ["PUT", `rechnung/${lager}`], ["DELETE", `rechnung/${lager}`], ["POST", `rechnung/${lager}/nummer`], ["POST", `rechnung/${lager}/senden`], ["POST", `anmeldung/${lager}/bestaetigen`], ["POST", `anmeldung/${lager}/status`], ["POST", `export/${lager}`], ["POST", `rechnung/${lager}/status`], ["POST", `rundmail/${lager}/senden`]]) {
     assert.equal((await pb(m, pfad, m === "GET" ? undefined : {}, familie)).status, 403, `${m} ${pfad}`);
   }
   assert.equal((await fetch(W + "/api/post", { method: "POST" })).status, 401);
@@ -118,6 +118,13 @@ try {
   assert.equal(csv.split("\r\n").length, 17, "Kopf, eine und fünfzehn Personen");
   assert.ok(csv.includes(`"'=HYPERLINK(""https://example.invalid"")"`) && csv.startsWith("\uFEFF"));
   assert.ok((await fetch(`${W}/api/anmeldung/export?lager=${lager}`, { redirect: "manual" })).status !== 200);
+  // Excel-Version: gleicher Inhalt, gleiche Nummer. Jede Änderung ergibt eine neue.
+  const version = async () => (await fetch(`${W}/api/anmeldung/export?lager=${lager}`, { headers: editor })).headers.get("content-disposition").match(/Anmeldungen-2098-Version-(\d+)\.csv/)?.[1];
+  assert.deepEqual([await version(), await version()], ["1", "1"]);
+  assert.equal((await melden(angaben("version@example.ch", [person("Vera")]))).status, 200);
+  assert.deepEqual(await Promise.all([version(), version(), version()]), ["2", "2", "2"], "auch gleichzeitig");
+  schreiben("delete from post where an='version@example.ch' or betreff like '%Vera%'; delete from anmeldungen where json_extract(kontakt,'$.email')='version@example.ch'");
+  assert.equal(await version(), "3", "auch wenn jemand wegfällt");
   ok("15 Personen mit langen Namen und Sonderzeichen. Mail ohne fremdes HTML, Export ohne Formeln");
 
   // ---------------- Mailversand ----------------
@@ -186,6 +193,21 @@ try {
   assert.equal(await js("document.querySelectorAll('[aria-invalid=true]').length"), 7);
   assert.ok(await bis(() => js("document.activeElement.id === 'kontakt.vorname'")), "Fokus auf dem ersten Fehler");
   await passt("Kontakt mit Fehlern");
+  // Adressvorschläge, mit nachgestellter Antwort: Tests brauchen kein Internet.
+  assert.equal((await fetch(W + "/api/adresse", { method: "POST", headers: { Origin: "https://example.invalid" }, body: '{"q":"Musterweg"}' })).status, 403);
+  assert.deepEqual(await (await fetch(W + "/api/adresse", { method: "POST", headers: { Origin: W }, body: '{"q":"M"}' })).json(), []);
+  await js(`(() => { const echt = window.fetch; window.fetch = (u, o) => String(u) !== "/api/adresse" ? echt(u, o) : window.adresseAus ? Promise.reject(new TypeError("weg")) : Promise.resolve(Response.json([{ strasse: "Musterweg ", plz: "5000", ort: "Aarau" }, { strasse: "Musterweg 12", plz: "8000", ort: "Zürich" }])); })()`);
+  const tippe = async (t) => { await js("document.getElementById('kontakt.strasse').focus()"); for (const z of t) await send("Input.insertText", { text: z }); };
+  const vorschlaege = () => js("document.querySelectorAll('[role=option]').length"), adresse = () => js("['strasse', 'plz', 'ort'].map((n) => document.getElementById('kontakt.' + n).value).join('|')");
+  await tippe("Musterw");
+  assert.ok(await bis(async () => (await vorschlaege()) === 2));
+  await passt("Adressvorschläge");
+  await js("document.querySelectorAll('[role=option]')[0].click()");
+  assert.ok(await bis(async () => (await adresse()) === "Musterweg |5000|Aarau" && (await vorschlaege()) === 0));
+  await js("window.adresseAus = true");
+  await tippe("7");
+  await sleep(500);
+  assert.deepEqual([await adresse(), await vorschlaege()], ["Musterweg 7|5000|Aarau", 0], "fällt der Dienst aus, tippt man einfach weiter");
   for (const [k, v] of Object.entries(angaben("formular@example.ch").kontakt)) await setze("kontakt." + k, v);
   await klick("Weiter");
   assert.equal(await wert("personen.0.vorname"), "Petra", "erste Person vorausgefüllt");
@@ -230,8 +252,11 @@ try {
   await groesse(1280, 900);
   await geh(`/admin/anmeldungen?lager=${lager}`);
   const liste = await text();
-  for (const teil of ["Offen bis", "Mail nicht angekommen", "Ben Muster: Haselnüsse", `${anzahl()} Anmeldungen`]) assert.ok(liste.includes(teil), teil);
-  await geh(`/admin/anmeldungen/${eintrag}`);
+  for (const teil of ["Offen bis", "Mail nicht angekommen", `${anzahl()} Anmeldungen warten auf deine Bestätigung`, "Allergien"]) assert.ok(liste.includes(teil), teil);
+  await b.hydriert("[aria-controls=zahlen-einzelheiten]");
+  await js("[...document.querySelectorAll('[aria-controls=zahlen-einzelheiten]')].at(-1).click()");
+  assert.ok(await bis(async () => /Haselnüsse\nBen Muster/.test(await text())), "Allergien mit Namen erst auf Tippen");
+  await geh(`/admin/anmeldungen/${eintrag}?aendern=1`);
   await b.hydriert("#notiz");
   await setze("kontakt.ort", "Baden");
   await klick("Speichern");
@@ -241,29 +266,40 @@ try {
   ok("Cockpit-Liste und Korrektur: Hinweise sichtbar, das Original des PDFs bleibt");
 
   // ---------------- Definitive Zusage ----------------
-  const bestaetigt = () => Number(sql(`select count(*) from anmeldungen where lager='${lager}' and bestaetigt!=''`));
-  await b.hydriert("#notiz");
-  await setze("notiz", "ungespeichert");
-  assert.ok(await js("[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Bestätigen').disabled"), "erst speichern, dann bestätigen");
-  await geh(`/admin/anmeldungen/${eintrag}`);
-  await b.hydriert("#notiz");
-  konsole.length = 0; // Chrome meldet die Rückfrage wegen der ungespeicherten Notiz
+  const bestaetigt = () => Number(sql(`select count(*) from anmeldungen where lager='${lager}' and bestaetigt!=''`)), wartend = () => sql(`select id from anmeldungen where lager='${lager}' and status='angemeldet' and bestaetigt='' order by created`).split("\n").filter(Boolean);
+  assert.ok(await bis(() => js("location.search === ''")), "nach dem Speichern zurück zur Ansicht");
+  await geh(`/admin/anmeldungen?lager=${lager}`);
+  assert.ok(!(await js("[...document.querySelectorAll('button')].some((x) => /bestätigen/i.test(x.textContent))")), "kein Knopf, der alles auf einmal bestätigt");
+  await js("[...document.querySelectorAll('a')].find((x) => x.textContent.trim() === 'Jetzt prüfen').click()");
+  const reihe = wartend();
+  assert.equal(reihe[0], eintrag);
+  assert.ok(await bis(() => js(`location.pathname.endsWith('${eintrag}')`)));
+  const knopf = (t) => `[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === '${t}')`;
+  assert.ok(await bis(() => js(`!!${knopf("Bestätigen")}`)));
+  await b.hydriert("main button");
+  for (const breite of [320, 390, 1280]) { await groesse(breite, 800); await sleep(150); assert.ok(await js("document.documentElement.scrollWidth <= innerWidth"), `Prüfen bei ${breite} px`); }
   const vorZusage = post.mails.length;
-  await js("(() => { const k = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Bestätigen'); k.click(); k.click(); })()");
+  await js(`(() => { const k = ${knopf("Bestätigen")}; k.click(); k.click(); })()`);
   assert.ok(await bis(() => post.mails.length === vorZusage + 1));
   assert.deepEqual([post.mails.at(-1).to[0], post.mails.at(-1).subject, post.mails.at(-1).attachments.length, bestaetigt()], ["petra@example.ch", "Bestätigt: Lager 2098", 0, 1]);
   assert.match(post.mails.at(-1).text_body, /^Du bist dabei\n\nHoi Petra\n\nDie Anmeldung ist bestätigt\./);
+  assert.ok(await bis(() => js(`location.pathname.endsWith('${reihe[1]}')`)), "danach gleich die nächste");
   assert.equal((await pb("POST", `anmeldung/${eintrag}/bestaetigen`, { mail: {} }, intern)).status, 409, "nur einmal");
-  const abgemeldet = sql(`select id from anmeldungen where lager='${lager}' and bestaetigt='' order by created limit 1`), wer = sql(`select json_extract(kontakt,'$.email') from anmeldungen where id='${abgemeldet}'`);
-  schreiben(`update anmeldungen set status='storniert' where id='${abgemeldet}'`);
-  await geh(`/admin/anmeldungen?lager=${lager}`);
+  // Stornieren führt ebenfalls weiter und verschickt nichts. Wieder angemeldet, braucht es eine neue Zusage.
+  assert.ok(await bis(() => js(`!!${knopf("Stornieren")} && !${knopf("Stornieren")}.disabled`)));
   await b.hydriert("main button");
-  await klick(`${anzahl("and a.status='angemeldet'") - 1} bestätigen`);
-  assert.ok(await bis(() => bestaetigt() === anzahl("and a.status='angemeldet'")));
-  await sleep(1500);
-  assert.equal(post.mails.slice(vorZusage).filter((m) => m.to[0] === wer).length, 0, "Storniertes bekommt keine Zusage");
-  schreiben(`update anmeldungen set status='angemeldet' where id='${abgemeldet}'`);
-  ok("Definitive Zusage: einzeln und für alle, jede Familie genau einmal, Stornierte nie");
+  await klick("Stornieren");
+  assert.ok(await bis(() => sql(`select status from anmeldungen where id='${reihe[1]}'`) === "storniert"));
+  assert.ok(await bis(() => js(`location.pathname.endsWith('${reihe[2]}')`)));
+  assert.equal((await pb("POST", `anmeldung/${reihe[1]}/bestaetigen`, { mail: {} }, intern)).status, 409, "Storniertes bekommt keine Zusage");
+  assert.equal((await pb("POST", `anmeldung/${reihe[1]}/status`, { status: "angemeldet", stand: "alt" }, intern)).status, 409);
+  await geh(`/admin/anmeldungen/${reihe[1]}`);
+  await b.hydriert("main button");
+  await klick("Wieder anmelden");
+  assert.ok(await bis(() => wartend().includes(reihe[1])));
+  await sleep(700);
+  assert.equal(post.mails.length, vorZusage + 1);
+  ok("Zusage: eine nach der andern, jede genau einmal. Storniertes bekommt keine Mail und braucht danach eine neue Zusage");
 
   // ---------------- Rechnungen ----------------
   const stufe = (name, ab, bis_, mehr) => ({ name, ab, bis: bis_, ...mehr });
@@ -371,7 +407,7 @@ try {
   await send("Input.insertText", { text: "Bald ist Lager. " });
   await klick("Zur Anmeldung");
   await klick("Noch nicht Angemeldete");
-  assert.ok(await bis(() => js("document.querySelector('iframe').srcdoc.includes('/lager/2098/anmeldung') && document.querySelector('iframe').srcdoc.includes('Bald ist Lager') && document.querySelector('iframe').srcdoc.includes('Liebe Grüsse<br')")), "Vorschau folgt den Eingaben, der Gruss steht schon da");
+  assert.ok(await bis(() => js("document.querySelector('iframe').contentDocument.documentElement.innerHTML.includes('/lager/2098/anmeldung') && document.querySelector('iframe').contentDocument.documentElement.innerHTML.includes('Bald ist Lager') && document.querySelector('iframe').contentDocument.documentElement.innerHTML.includes('Liebe Grüsse<br')")), "Vorschau folgt den Eingaben, der Gruss steht schon da");
   await klick("Speichern");
   assert.ok(await bis(() => js("/emails\\/[a-z0-9]{15}$/.test(location.pathname)")));
   const rund = await js("location.pathname.split('/').pop()");
@@ -451,7 +487,7 @@ try {
   await geh(`/admin/rechnungen/${petra}`);
   assert.match(await text(), /Storniert, Nr\. 2098-001/);
   await geh(`/admin/emails/${rund}`);
-  assert.ok(await js("document.querySelector('iframe').srcdoc.includes('Bald ist Lager')"));
+  assert.ok(await js("document.querySelector('iframe').contentDocument.documentElement.innerHTML.includes('Bald ist Lager')"));
   ok("Löschfristen: nach 60 Tagen keine Allergien, PDFs und Mails mehr, nach zwei Jahren keine Anmeldung. Rechnungen bleiben");
 } finally {
   await b?.schliessen();

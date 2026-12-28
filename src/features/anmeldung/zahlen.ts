@@ -12,29 +12,34 @@ export function fensterText(fenster: { ab: string; bis: string } | null, status:
   return heute < fenster.ab ? `Öffnet am ${formatTag(fenster.ab)}` : `Geschlossen seit ${formatTag(fenster.bis)}`;
 }
 
-function zaehlen(liste: string[]): [text: string, anzahl: number][] {
-  const n = new Map<string, number>();
-  for (const x of liste) n.set(x, (n.get(x) ?? 0) + 1);
-  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-}
+const NIVEAUS = Object.keys(NIVEAU) as (keyof typeof NIVEAU)[];
+const voll = (p: Person) => `${p.vorname} ${p.nachname}`;
 
-/** Was die Lagerleitung für Küche, Skipass-Bestellung und Gruppen braucht. */
+/** Was die Lagerleitung für Betten, Skipass-Bestellung, Gruppen und Küche braucht. */
 export function zusammenzug(personen: Person[], lager: { von: string; bis: string }, tarife: Tarife | null) {
-  const mitSkipass = personen.filter((p) => skitage(p));
+  const skipaesse = new Map<string, { stufe: string; tage: number; zeitraum: string; anzahl: number }>();
+  for (const p of personen) {
+    const n = skitage(p);
+    if (!n) continue;
+    const stufe = tarife && stufeFuer(tarife.skipass, alterAm(p.geburtsdatum, lager.von), p.ausweis);
+    const zeile = { stufe: stufe ? stufenText(stufe) : "Ohne Tarif", tage: n, zeitraum: `${kurz(p.skipass_von)}${n > 1 ? `–${kurz(p.skipass_bis)}` : ""}`, anzahl: 0 };
+    const key = JSON.stringify(zeile);
+    skipaesse.set(key, skipaesse.get(key) ?? zeile);
+    skipaesse.get(key)!.anzahl++;
+  }
   return {
     personen: personen.length,
-    vegetarisch: personen.filter((p) => p.vegetarisch).length,
-    allergien: personen.filter((p) => p.allergien).map((p) => `${p.vorname} ${p.nachname}: ${p.allergien}`),
-    leiter: personen.filter((p) => p.leiter).map((p) => `${p.vorname} ${p.nachname}${p.sport ? ` (${SPORT[p.sport]})` : ""}`),
     /** Übernachtungen je Nacht, damit Teilwochen in der Küchen- und Bettenplanung stimmen. */
-    naechte: tage(lager.von, lager.bis).slice(0, -1).map((tag) => [kurz(tag), personen.filter((p) => p.anreise <= tag && tag < p.abreise).length] as [string, number]),
-    gruppen: zaehlen(personen.filter((p) => p.sport).map((p) => `${SPORT[p.sport as keyof typeof SPORT]}${p.niveau ? ` ${NIVEAU[p.niveau].toLowerCase()}` : ""}`)),
-    skipaesse: zaehlen(mitSkipass.map((p) => {
-      const n = skitage(p), stufe = tarife && stufeFuer(tarife.skipass, alterAm(p.geburtsdatum, lager.von), p.ausweis);
-      return `${stufe ? `${stufenText(stufe)}, ` : ""}${n} ${n === 1 ? "Tag" : "Tage"} (${kurz(p.skipass_von)}${n > 1 ? `–${kurz(p.skipass_bis)}` : ""})`;
-    })),
+    naechte: tage(lager.von, lager.bis).slice(0, -1).map((tag) => ({ tag: kurz(tag), anzahl: personen.filter((p) => p.anreise <= tag && tag < p.abreise).length })),
+    skipaesse: [...skipaesse.values()].sort((a, b) => b.anzahl - a.anzahl || b.tage - a.tage || a.stufe.localeCompare(b.stufe)),
+    /** Ski und Snowboard je Niveau, in der Reihenfolge von NIVEAU. */
+    gruppen: (["ski", "snowboard"] as const).map((sport) => ({ sport: SPORT[sport], niveaus: NIVEAUS.map((n) => ({ name: NIVEAU[n], anzahl: personen.filter((p) => p.sport === sport && p.niveau === n).length })) })),
+    leiter: personen.filter((p) => p.leiter).map((p) => ({ name: voll(p), sport: p.sport ? SPORT[p.sport] : "" })),
+    allergien: personen.filter((p) => p.allergien).map((p) => ({ name: voll(p), text: p.allergien })),
+    vegetarisch: personen.filter((p) => p.vegetarisch).map(voll),
   };
 }
+export type Zusammenzug = ReturnType<typeof zusammenzug>;
 
 /** Eine Zeile für Excel: Semikolon, Anführungszeichen, und nichts, was Excel als Formel ausführt. */
 export const csvZeile = (werte: (string | number | boolean)[]) => werte.map((w) => {

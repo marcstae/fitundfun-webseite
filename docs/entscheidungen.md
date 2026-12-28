@@ -450,7 +450,7 @@ Bisher füllten die Familien ein Dokument aus, und die Lagerleitung tippte es ab
 
 **Schreiben nur über den Webserver.** PocketBase ist öffentlich erreichbar. Anmeldungen, Rechnungen und Mails lassen sich deshalb weder mit dem Familienkonto noch ohne Konto lesen oder anlegen. Tarife und Konto liegen in `lagerplanung`, weil `lager` öffentlich lesbar ist.
 
-**Eingegangen ist noch nicht zugesagt.** Nach dem Absenden bekommt die Familie eine Mail, dass die Anmeldung eingegangen ist. Definitiv dabei ist sie erst, wenn die Lagerleitung im Cockpit bestätigt, einzeln oder alle zusammen. Dann folgt die zweite Mail. Rechnungen setzen keine Bestätigung voraus.
+**Eingegangen ist noch nicht zugesagt.** Nach dem Absenden bekommt die Familie eine Mail, dass die Anmeldung eingegangen ist. Definitiv dabei ist sie erst, wenn die Lagerleitung im Cockpit bestätigt. Dann folgt die zweite Mail. Bestätigen geht nur auf der Seite der einzelnen Anmeldung, danach folgt gleich die nächste. Ein Knopf für alle zusammen wurde verworfen, weil niemand die Anmeldungen dann anschaut. Wer storniert und wieder angemeldet wird, braucht eine neue Zusage. Rechnungen setzen keine Bestätigung voraus.
 
 **Das PDF ist die Unterlage der Lagerleitung.** Format wie bei den bisherigen Dokumenten: Anmeldung quer, Rechnung hoch. Es hat eine Zeile je Person und zeigt die Lagerwoche als Kästchen: Ausgefüllt heisst anwesend, mit Kreuz mit Skipass, ein Strich heisst nicht da. Ein leeres Kästchen läse sich wie «nicht da». Alles bleibt auch schwarz-weiss gedruckt lesbar. Das Original bleibt bei Korrekturen erhalten. Dokumente enthalten Angaben und keine Anleitungen.
 
@@ -491,6 +491,22 @@ Am 28. Dezember 2026 wurde die Textliste durch Bausteine ersetzt. Oben stehen wi
 
 Symbole stehen immer neben einem Wort. Sie sind PNG, weil Outlook kein SVG zeigt, und kommen mit `node scripts/mailbilder.mjs` aus derselben Sammlung wie im Cockpit. Ohne Bilder bleibt jede Mail verständlich, dazu gibt es immer eine Fassung als reinen Text. Neue Mails setzen die Bausteine aus `src/features/post/mail.ts` zusammen.
 
-Anrede ist «Hoi Familie …», bei einer einzelnen Person der Vorname. Die Mails stehen für Andreas allein, deshalb kein «wir».
+Anrede ist «Hoi Familie …», wenn mindestens zwei Angemeldete den Nachnamen der Kontaktperson teilen, auch als Teil eines Doppelnamens. Sonst ist es ihr Vorname. Meldet ein Elternteil nur die Kinder an, heisst es «Lina und Ben sind dabei» statt «Ihr seid dabei». Die Regeln stammen aus den Namensformen der Teilnehmerlisten 2009 bis 2026 und sind mit erfundenen Namen getestet. Die Mails stehen für Andreas allein, deshalb kein «wir».
 
 Grundlage sind Empfehlungen zu [Gruppierung und Weissraum](https://www.braze.com/resources/articles/order-confirmation-email), zur [Reihenfolge in Bestätigungsmails](https://moosend.com/blog/transactional-email-best-practices/) und zu [blockierten Bildern](https://www.litmus.com/blog/the-ultimate-guide-to-email-image-blocking).
+
+### E-46 Adressvorschläge von swisstopo
+
+Beim Tippen der Strasse schlägt das Formular Adressen aus dem amtlichen Verzeichnis vor (seit dem 28. Dezember 2026). Ein Tipp füllt Strasse, Postleitzahl und Ort aus. Gewählt wurde die Suche von [geo.admin.ch](https://docs.geo.admin.ch/access-data/search.html) statt Google Maps: amtliche Daten, kostenlos, ohne Schlüssel und ohne Konto.
+
+Die Abfrage läuft über unseren Server. swisstopo sieht deshalb die getippte Strasse, aber weder Gerät noch Person. Gespeichert wird nichts. Der Dienst liefert höchstens 50 beliebige Treffer. Darum fragt der Server zusätzlich gezielt nach dem Kanton, aus dem die Anfrage kommt, und stellt die getippte Hausnummer voran.
+
+Es bleibt ein Vorschlag. Adressen im Ausland oder in Neubauten tippt man einfach fertig, ebenso wenn der Dienst ausfällt. Füllt das iPhone die Adresse selbst aus, erscheinen keine Vorschläge. Als angemessen gelten laut Betreiber im Schnitt 20 Anfragen pro Minute, davon sind wir weit entfernt.
+
+### E-47 Cockpit: Zuerst die Aufgabe, dann die Zahlen
+
+Auf der Seite «Anmeldungen» steht zuoberst, was zu tun ist. Eine Anmeldung öffnet sich zum Lesen und nicht als Formular, unten stehen die drei möglichen Schritte. Die Zahlen fürs Lager waren vorher vier Textkästen. Jetzt sind es vier Zahlen, und ein Tipp öffnet genau ein Thema in der Form, die man dafür braucht: Personen pro Nacht als Balken, Skipässe als Bestellliste, Gruppen nach Niveau als Feld, Allergien mit Namen.
+
+**Farben der Knöpfe im Lagerbetrieb:** Grün sagt zu oder schliesst ab (Bestätigen, Bezahlt). Rot storniert oder löscht. Blau ist alles andere, auch Senden. Gelb markiert, was auf die Lagerleitung wartet.
+
+**Excel-Version:** Die Nummer steigt nur, wenn sich der Inhalt der Liste seit dem letzten Download geändert hat. Sie steht auf dem Knopf und im Dateinamen.

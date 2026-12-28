@@ -129,7 +129,7 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
       });
       if (antwort.ok) {
         try { localStorage.removeItem(ort); } catch {}
-        setFertig({ name: anrede(geprueft.angaben.kontakt, personen.length), email: geprueft.angaben.kontakt.email });
+        setFertig({ name: anrede(geprueft.angaben.kontakt, geprueft.angaben.personen), email: geprueft.angaben.kontakt.email });
         scrollTo({ top: 0 });
       } else if (antwort.status === 422) {
         zeigeFehler(((await antwort.json()) as { fehler: Fehler }).fehler);

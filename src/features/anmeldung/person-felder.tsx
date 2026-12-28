@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatTagMitWochentag } from "@/lib/datum";
 import { cn } from "@/lib/utils";
+import { StrasseFeld } from "./strasse-feld";
 import { alterAm, datumAusText, NIVEAU, SPORT, tage, type Fehler, type Kontakt, type Person } from "./personen";
 
 /** Person im Formular: dazu, ob jemand «Andere Tage» gewählt hat, auch wenn die Tage noch die üblichen sind. */
@@ -98,7 +99,9 @@ export function KontaktFelder({ kontakt, setKontakt, fehler, autofill = true }: 
     <div className="grid grid-cols-6 gap-x-3 gap-y-4">
       {feld("vorname", "Vorname", "given-name", { autoCapitalize: "words" }, "col-span-3")}
       {feld("nachname", "Nachname", "family-name", { autoCapitalize: "words" }, "col-span-3")}
-      {feld("strasse", "Strasse und Nummer", "street-address", { autoCapitalize: "words" }, "col-span-6")}
+      <Feld id="kontakt.strasse" label="Strasse und Nummer" fehler={fehler["kontakt.strasse"]} className="col-span-6">
+        <StrasseFeld {...fehlerProps("kontakt.strasse", fehler["kontakt.strasse"])} kontakt={kontakt} setKontakt={setKontakt} autoComplete={autofill ? "street-address" : "off"} autoCapitalize="words" />
+      </Feld>
       {feld("plz", "PLZ", "postal-code", { inputMode: "numeric", maxLength: 10 }, "col-span-2")}
       {feld("ort", "Ort", "address-level2", { autoCapitalize: "words" }, "col-span-4")}
       {feld("email", "E-Mail", "email", { type: "email", inputMode: "email", autoCapitalize: "none", spellCheck: false }, "col-span-6 sm:col-span-3")}

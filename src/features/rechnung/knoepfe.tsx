@@ -21,7 +21,7 @@ export function BezahltHaken({ id, bezahlt, name }: { id: string; bezahlt: boole
   const { laeuft, los } = useAktion();
   return (
     <label className="grid min-h-14 w-14 shrink-0 cursor-pointer place-items-center self-stretch border-r border-ink/[0.07] hover:bg-accent/5">
-      <input type="checkbox" aria-label={`Bezahlt, ${name}`} title="Bezahlt" checked={bezahlt} disabled={laeuft} onChange={() => los(() => statusSetzen(id, bezahlt ? "gesendet" : "bezahlt"))} className="size-6 accent-[var(--color-accent)]" />
+      <input type="checkbox" aria-label={`Bezahlt, ${name}`} title="Bezahlt" checked={bezahlt} disabled={laeuft} onChange={() => los(() => statusSetzen(id, bezahlt ? "gesendet" : "bezahlt"))} className="size-6 accent-emerald-700" />
     </label>
   );
 }
@@ -36,14 +36,14 @@ export function Schritte({ id, status, fehlt, gesperrt = false, email }: { id: s
       <Button disabled={laeuft || gesperrt || !!fehlt} onClick={() => los(() => senden(id), `Rechnung an ${email} senden?`)}><Send /> Senden</Button>
       {fehlt || gesperrt ? null : <Button asChild variant="outline" className="bg-white"><a href={`/api/pdf/rechnungen/${id}`} target="_blank"><FileText /> Vorschau</a></Button>}
       <Button variant="outline" className="bg-white" disabled={laeuft || gesperrt} onClick={() => los(() => neuBerechnen(id), "Aus Anmeldung und Tarifen neu berechnen? Deine Änderungen an dieser Rechnung gehen verloren.")}>Neu berechnen</Button>
-      <Button variant="ghost" disabled={laeuft} onClick={() => los(() => entwurfLoeschen(id), "Diesen Entwurf löschen?", () => router.push("/admin/rechnungen"))}>Löschen</Button>
+      <Button variant="dangerOutline" disabled={laeuft} onClick={() => los(() => entwurfLoeschen(id), "Diesen Entwurf löschen?", () => router.push("/admin/rechnungen"))}>Löschen</Button>
       {gesperrt || fehlt ? <p className="w-full text-sm font-semibold text-red-800">{gesperrt ? "Zuerst speichern." : fehlt}</p> : null}
     </div>
   );
   return (
     <div className="flex flex-wrap gap-2">
-      <Button variant={status === "bezahlt" ? "outline" : "default"} disabled={laeuft} onClick={() => los(() => statusSetzen(id, status === "bezahlt" ? "gesendet" : "bezahlt"))}>{status === "bezahlt" ? "Doch nicht bezahlt" : "Bezahlt"}</Button>
-      {status === "gesendet" ? <Button variant="outline" className="bg-white" disabled={laeuft} onClick={() => los(() => statusSetzen(id, "storniert"), "Diese Rechnung stornieren? Die Familie bekommt keine Mail. Danach lässt sich eine neue Rechnung erstellen.")}>Stornieren</Button> : null}
+      <Button variant={status === "bezahlt" ? "outline" : "success"} disabled={laeuft} onClick={() => los(() => statusSetzen(id, status === "bezahlt" ? "gesendet" : "bezahlt"))}>{status === "bezahlt" ? "Doch nicht bezahlt" : "Bezahlt"}</Button>
+      {status === "gesendet" ? <Button variant="dangerOutline" disabled={laeuft} onClick={() => los(() => statusSetzen(id, "storniert"), "Diese Rechnung stornieren? Die Familie bekommt keine Mail. Danach lässt sich eine neue Rechnung erstellen.")}>Stornieren</Button> : null}
     </div>
   );
 }

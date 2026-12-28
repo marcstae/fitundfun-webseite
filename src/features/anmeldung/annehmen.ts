@@ -7,7 +7,7 @@ import { telefonAnzeige } from "@/lib/telefon";
 import { absaetze, betreffZeile, GRUSS, knopfTeil, mailInhalt, marken, notiz, personenKarten, zeilen, type Mail, type PersonKarte } from "@/features/post/mail";
 import { anmeldungPdf } from "./anmeldung-pdf";
 import { besonderes } from "./besonderes";
-import { alterAm, anrede, istOffen, NIVEAU, pruefen, skitage, SPORT, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
+import { alterAm, anrede, aufzaehlen, istOffen, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
 
 export const lagerAngaben = (lager: LagerRecord) => ({
   jahr: lager.jahr, titel: "fit&fun Familienlager", zeitraum: formatZeitraum(lager.datum_von, lager.datum_bis),
@@ -48,20 +48,20 @@ function mails(angaben: Angaben, lager: Lager, mailAn: string): Mail[] {
     an: kontakt.email, pdf, betreff: betreffZeile(`Anmeldung eingegangen: Lager ${lager.jahr}`),
     ...mailInhalt({
       zeitraum: lager.zeitraum, symbol: "eingang", titel: "Anmeldung eingegangen", vorschau: `${anzahl}, ${lager.zeitraum}`,
-      inhalt: absaetze(`Hoi ${anrede(kontakt, n)}`, "Die Anmeldung ist eingegangen. Die definitive Bestätigung folgt in einer eigenen Mail. Stimmt etwas nicht, genügt eine Antwort auf diese Mail."),
+      inhalt: absaetze(`Hoi ${anrede(kontakt, personen)}`, "Die Anmeldung ist eingegangen. Die definitive Bestätigung folgt in einer eigenen Mail. Stimmt etwas nicht, genügt eine Antwort auf diese Mail."),
       teile: [karten, ...(bemerkung ? [notiz("Bemerkung", bemerkung)] : [])],
       gruss: GRUSS,
     }),
   };
   if (!mailAn) return [familie];
   const achtung = besonderes(personen, lager), telefon = telefonAnzeige(kontakt.telefon);
-  // Mit Vornamen angesprochen wird nur, wer allein kommt. Sonst steht die ganze Familie oben.
-  const wer = n === 1 ? name : anrede(kontakt, n);
+  const wer = werKommt(kontakt, personen);
   return [familie, {
     an: mailAn, antwort_an: kontakt.email, pdf, betreff: betreffZeile(`Anmeldung ${lager.jahr}: ${wer}, ${anzahl}`),
     ...mailInhalt({
       zeitraum: lager.zeitraum, titel: wer, vorschau: [personen.map((p) => p.vorname).join(", "), ...achtung].join(", "),
-      inhalt: n === 1 ? "" : absaetze(new Intl.ListFormat("de-CH").format(personen.map((p) => `${p.vorname}${p.nachname === kontakt.nachname ? "" : ` ${p.nachname}`}`))),
+      // Vornamen genügen, solange alle gleich heissen.
+      inhalt: n === 1 ? "" : absaetze(aufzaehlen(personen.map((p) => (personen.every((x) => x.nachname === p.nachname) ? p.vorname : `${p.vorname} ${p.nachname}`)))),
       teile: [
         ...(achtung.length ? [marken(achtung.map((text) => ({ text: text.replace(/^1 (.)/, (_, z: string) => z.toUpperCase()), warnen: text.includes("Allergie") })))] : []),
         // Die Kennung setzt anmeldung.pb.js ein, sie entsteht erst beim Speichern.
@@ -111,15 +111,15 @@ export async function anmeldungSpeichern({ lager: record, roh, schluessel, quell
 export type Korrektur = { ok: true } | { ok: false; grund: "angaben"; fehler: Fehler } | { ok: false; grund: "veraltet" };
 
 /** Korrektur aus dem Cockpit: neue Fassung des PDFs, das Original bleibt gespeichert. */
-export async function anmeldungAendern({ id, lager: record, roh, stand, eingang, notiz, status }: {
-  id: string; lager: LagerRecord; roh: unknown; stand: string; eingang: string; notiz: string; status: "angemeldet" | "storniert";
+export async function anmeldungAendern({ id, lager: record, roh, stand, eingang, notiz }: {
+  id: string; lager: LagerRecord; roh: unknown; stand: string; eingang: string; notiz: string;
 }): Promise<Korrektur> {
   const lager = lagerAngaben(record);
   const { angaben, fehler } = pruefen(roh, lager, zuerichTag());
   if (Object.keys(fehler).length) return { ok: false, grund: "angaben", fehler };
   const pdf = await pdfAus(angaben, lager, new Date(eingang));
   const antwort = await pbWebsite(`/api/anmeldung/${id}`, {
-    method: "PUT", body: paket({ ...angaben, notiz, status, stand }, pdf, dateiname(lager.jahr, angaben.kontakt.nachname)),
+    method: "PUT", body: paket({ ...angaben, notiz, stand }, pdf, dateiname(lager.jahr, angaben.kontakt.nachname)),
   });
   if (antwort.status === 409) return { ok: false, grund: "veraltet" };
   if (!antwort.ok) throw new Error(`Anmeldung nicht geändert (${antwort.status}): ${await antwort.text()}`);
@@ -132,8 +132,8 @@ export async function anmeldungBestaetigen(record: LagerRecord, { id, kontakt, p
   const mail: Mail = {
     an: kontakt.email, betreff: betreffZeile(`Bestätigt: Lager ${lager.jahr}`),
     ...mailInhalt({
-      zeitraum: lager.zeitraum, symbol: "fertig", titel: n === 1 ? "Du bist dabei" : "Ihr seid dabei", vorschau: `Die Anmeldung ist bestätigt. ${lager.zeitraum}`,
-      inhalt: absaetze(`Hoi ${anrede(kontakt, n)}`, "Die Anmeldung ist bestätigt."),
+      zeitraum: lager.zeitraum, symbol: "fertig", titel: zusage(kontakt, personen), vorschau: `Die Anmeldung ist bestätigt. ${lager.zeitraum}`,
+      inhalt: absaetze(`Hoi ${anrede(kontakt, personen)}`, "Die Anmeldung ist bestätigt."),
       teile: [personenKarten(`${n} ${n === 1 ? "Person" : "Personen"}`, personen.map((p) => personKarte(p, lager))), knopfTeil(`Zum Lager ${lager.jahr}`, `${siteUrl()}/lager/${lager.jahr}`)],
       gruss: GRUSS,
     }),

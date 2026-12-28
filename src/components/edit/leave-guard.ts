@@ -60,3 +60,12 @@ export function formularOffen() {
     if (!verlassen && window.history.state?.leaveGuard) window.history.back();
   };
 }
+
+/**
+ * Nach dem Speichern auf eine andere Seite: direkt nach `alsGespeichert` aufrufen. Das Abmelden oben geht im Verlauf
+ * einen Schritt zurück, und Next.js verwirft dabei einen laufenden Wechsel. Darum erst danach wechseln.
+ */
+export function danachWechseln(wechseln: () => void) {
+  if (!window.history.state?.leaveGuard) return wechseln();
+  window.addEventListener("popstate", () => setTimeout(wechseln), { once: true });
+}

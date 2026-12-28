@@ -7,20 +7,9 @@ import { postVersenden } from "@/features/post/versand";
 import { clientIp } from "@/lib/ip";
 import { pbRequest } from "@/lib/pb";
 import { siteUrl } from "@/lib/site";
+import { zuViele } from "@/lib/zaehler";
 
 const antwort = (status: number, daten: object) => Response.json(daten, { status, headers: { "Cache-Control": "no-store" } });
-
-// ponytail: Zähler im Speicher, je Prozess. Das Lagerpasswort davor hält Fremde ab, das hier nur Unfug.
-const zaehler = new Map<string, { anzahl: number; bis: number }>();
-function zuViele(ip: string): boolean {
-  const jetzt = Date.now(), alt = zaehler.get(ip);
-  if (!alt || alt.bis < jetzt) {
-    if (zaehler.size > 5000) zaehler.clear();
-    zaehler.set(ip, { anzahl: 1, bis: jetzt + 3_600_000 });
-    return false;
-  }
-  return ++alt.anzahl > 30;
-}
 
 /**
  * Anmeldung einer Familie. Bewusst eine Route und keine Server Action: Deren Kennung ändert sich mit jedem
@@ -35,7 +24,7 @@ export async function POST(req: Request) {
     // Bei einem Ausfall ist nicht das Lagerpasswort schuld.
     return pbRequest().health.check().then(() => antwort(401, {}), () => antwort(503, {}));
   }
-  if (zuViele(clientIp(req.headers))) return antwort(429, {});
+  if (zuViele("anmeldung", clientIp(req.headers), 30)) return antwort(429, {});
   try {
     const lager = await getLagerByJahr(daten.jahr as number);
     if (!lager) return antwort(404, {});

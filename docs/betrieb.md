@@ -72,6 +72,7 @@ Entscheid und Schutz stehen in E-41. Alle Befehle verweigern die Arbeit, wenn di
 |---|---|---|
 | Laptop | `SERVER=<ssh-name> bash scripts/testseite.sh deploy` | aktueller Arbeitsstand auf die Testseite, auch ohne Commit |
 | Server | `bash scripts/testseite.sh login` | Passwort für den Browser-Login setzen, Benutzername `lager` |
+| Server | `bash scripts/testseite.sh mail` | Schlüssel von SMTP2GO und erlaubte Testadressen setzen |
 | Server | `bash scripts/testseite.sh daten` | neuestes echtes Backup einspielen, **ersetzt alle Testdaten** |
 
 ### Mailversand

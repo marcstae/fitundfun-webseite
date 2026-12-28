@@ -6,6 +6,7 @@
 #   Auf dem Server, im Ordner der Testseite:
 #     bash scripts/testseite.sh einrichten   einmalig: .env mit eigenen Schlüsseln
 #     bash scripts/testseite.sh login        Passwort für den Browser-Login setzen
+#     bash scripts/testseite.sh mail         Schlüssel von SMTP2GO und erlaubte Testadressen setzen
 #     bash scripts/testseite.sh start        bauen und starten
 #     bash scripts/testseite.sh daten        neuestes Backup der echten Seite einspielen (ersetzt alle Testdaten)
 set -euo pipefail
@@ -67,6 +68,12 @@ ENV
   echo "Weiter mit: bash scripts/testseite.sh login"
 }
 
+# In einfachen Anführungszeichen: Sonst ersetzen Compose und Bash die $-Teile.
+setzen() {
+  (umask 077; { grep -v "^$1=" .env; printf "%s='%s'\n" "$1" "$2"; } > .env.neu)
+  mv .env.neu .env
+}
+
 login() {
   env_laden
   local eins zwei hash
@@ -74,11 +81,24 @@ login() {
   read -rsp "Nochmals: " zwei; echo
   [ -n "$eins" ] && [ "$eins" = "$zwei" ] || { echo "Leer oder nicht gleich." >&2; exit 1; }
   hash=$(verschluesseln "$eins")
-  # In einfachen Anführungszeichen: Sonst ersetzen Compose und Bash die $-Teile.
-  { grep -v '^TEST_LOGIN_HASH=' .env; printf "TEST_LOGIN_HASH='%s'\n" "$hash"; } > .env.neu
-  chmod 600 .env.neu; mv .env.neu .env
+  setzen TEST_LOGIN_HASH "$hash"
   echo "Gesetzt. Benutzername: lager"
   if [ -n "$(docker ps -q --filter "name=^${STACK}-web$")" ]; then env_laden; compose up -d tor; fi
+}
+
+mail() {
+  env_laden
+  local schluessel an adresse="[^][:space:],*'@]+@[^][:space:],*'@]+"
+  read -rsp "API-Schlüssel von SMTP2GO (bleibt unsichtbar): " schluessel; echo
+  read -rp "Testmails nur an diese E-Mail-Adresse (mehrere mit Komma): " an
+  an=${an// /}
+  [[ "$schluessel" =~ ^[A-Za-z0-9-]{20,}$ ]] || { echo "Das sieht nicht nach einem API-Schlüssel aus. Nichts geändert." >&2; exit 1; }
+  # Nie «*»: Von der Testseite ginge sonst Post an echte Familien.
+  [[ "$an" =~ ^$adresse(,$adresse)*$ ]] || { echo "Das ist keine E-Mail-Adresse. Nichts geändert." >&2; exit 1; }
+  setzen SMTP2GO_API_KEY "$schluessel"
+  setzen MAIL_NUR_AN "$an"
+  echo "Gesetzt. Testmails gehen nur an: $an"
+  if [ -n "$(docker ps -q --filter "name=^${STACK}-web$")" ]; then env_laden; compose up -d --wait web; fi
 }
 
 start() {
@@ -113,6 +133,6 @@ daten() {
 }
 
 case "${1:-}" in
-  deploy | einrichten | login | start | daten) "$1" ;;
-  *) sed -n '2,12p' "$0"; exit 1 ;;
+  deploy | einrichten | login | mail | start | daten) "$1" ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
 esac

@@ -35,7 +35,7 @@ export function LagerKopf({ lager, haus, schnee, pisten }: {
             </p>
           ) : null}
         </div>
-        <div className={angaben ? cn(styles.leiste, archiv && styles.schmal) : undefined}>
+        <div className={angaben || !archiv ? cn(styles.leiste, archiv && styles.schmal, !angaben && styles.breit) : undefined}>
           {hinweis ? (
             <span>
               <span className={styles.nacht}><MoonStar className="size-[1.22em]" aria-hidden /></span>
@@ -52,7 +52,7 @@ export function LagerKopf({ lager, haus, schnee, pisten }: {
             </span>
           ) : null}
           {schnee && <Bergbericht schnee={schnee} pisten={pisten} />}
-          {angaben && !archiv ? (
+          {!archiv ? (
             <a href={haus.url} target="_blank" rel="noopener noreferrer" className={styles.breit}>
               <span className={styles.wert}><MapPin aria-hidden />{haus.name}</span>
               <span className={styles.detail}>Weg in Google Maps <ArrowUpRight aria-hidden /></span>

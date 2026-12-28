@@ -45,7 +45,7 @@
 }
 
 /* Die Kerben sitzen an der Naht, auch wenn die Angaben auf zwei Zeilen umbrechen. */
-.bild:has(+ .leiste), .leiste {
+.bild:has(+ .leiste:not(.breit)), .leiste {
   mask: radial-gradient(circle at 0 var(--naht, 100%), transparent 8px, black 8.6px),
         radial-gradient(circle at 100% var(--naht, 100%), transparent 8px, black 8.6px);
   mask-composite: intersect;

@@ -125,12 +125,12 @@ try {
 
   await geh("/admin");
   await hydriert("nav[aria-label=Admin-Navigation] a");
-  const gruppe1 = await js("[...document.querySelector('nav[aria-label=Admin-Navigation] [role=group]').querySelectorAll('a')].map((a) => a.textContent.trim())");
-  assert.deepEqual(gruppe1, ["Übersicht", "Lager", "Statistik"]);
+  const gruppen = await js("[...document.querySelectorAll('nav[aria-label=Admin-Navigation] [role=group]')].map((g) => g.getAttribute('aria-label') || '')");
+  assert.deepEqual(gruppen, ["", "Website", "Verwaltung"]);
   await js(`[...document.querySelectorAll('nav[aria-label=Admin-Navigation] a')].find((a) => a.textContent.trim() === 'Statistik').click()`);
   assert.ok(await bis(async () => (await pfad()) === "/admin/statistik" && (await js("document.querySelector('h1')?.textContent")) === "Statistik"), "Statistik-Seite");
   assert.equal(await js("document.querySelector('nav[aria-label=Admin-Navigation] a[aria-current=page]').textContent.trim()"), "Statistik");
-  ok("Navigation: «Statistik» nach «Lager», Klick öffnet den Tab, Punkt aktiv");
+  ok("Navigation: Gruppen nach Aufgabe, Klick auf «Statistik» öffnet den Tab, Punkt aktiv");
 
   const kacheln = await js("Object.fromEntries([...document.querySelectorAll('dl > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))");
   log("  Kacheln:", JSON.stringify(kacheln));

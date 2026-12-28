@@ -337,7 +337,7 @@ try {
   });
 
   const cockpit = [
-    ["Übersicht", "/admin"], ["Lager", "/admin/lager"], ["Statistik", "/admin/statistik"], ["Startseite", "/admin/website"],
+    ["Übersicht", "/admin"], ["Lager & Dokumente", "/admin/lager"], ["Statistik", "/admin/statistik"], ["Startseite", "/admin/website"],
     ["Lagerarchiv", "/admin/inhaltsseiten/archiv"], ["Kontakt", "/admin/inhaltsseiten/kontakt"], ["Nützliche Links", "/admin/inhaltsseiten/links"],
     ["Lagerhaus", "/admin/inhaltsseiten/lagerhaus"], ["Konto", "/admin/konto"], ["Backups", "/admin/backups"],
   ];

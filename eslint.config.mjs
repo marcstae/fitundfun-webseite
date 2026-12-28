@@ -15,6 +15,7 @@ const FACHBEREICHE = {
   planung: ["auth"],
   anmeldung: ["auth", "familie", "post", "planung"],
   rechnung: ["auth", "post", "planung", "anmeldung"],
+  rundmail: ["auth", "dokumente", "post", "planung", "anmeldung"],
 };
 
 const eslintConfig = defineConfig([

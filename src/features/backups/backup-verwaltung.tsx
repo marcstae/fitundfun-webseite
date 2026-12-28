@@ -57,7 +57,8 @@ async function warteAufErgebnis(vorher: BackupStand, name: string): Promise<"ok"
   return "unklar";
 }
 
-export function BackupVerwaltung() {
+/** `neueres`: wann Einträge entstanden sind, die ein älteres Backup nicht enthält, je Art. */
+export function BackupVerwaltung({ neueres }: { neueres: [art: string, erstellt: string[]][] }) {
   const router = useRouter();
   const [stand, setStand] = React.useState<BackupStand | null>(null);
   const [ladeFehler, setLadeFehler] = React.useState(false);
@@ -81,6 +82,7 @@ export function BackupVerwaltung() {
   }, [laden]);
 
   const gesperrt = !!beschaeftigt || !!stand?.laeuft;
+  const verloren = neueres.map(([art, erstellt]) => [art, erstellt.filter((zeit) => ziel && Date.parse(zeit) > Date.parse(ziel.datum)).length] as const).filter(([, n]) => n).map(([art, n]) => `${n} ${art}`);
   const letztes = stand?.backups[0];
   const quelle = stand?.backups.find((b) => b.name === stand.wiederhergestellt);
 
@@ -309,6 +311,7 @@ export function BackupVerwaltung() {
             ) : null}
           </DialogHeader>
           <ul className="list-disc space-y-2 pl-5 text-sm font-semibold leading-relaxed text-ink">
+            {verloren.length ? <li className="text-red-800">Neuer als dieses Backup und danach weg: {verloren.join(", ")}. Anmeldungen vorher als Excel sichern.</li> : null}
             <li>Die ganze Website geht auf diesen Stand zurück: Inhalte, Dokumente, Einstellungen, Konten und Lagerpasswort. Spätere Änderungen gehen verloren.</li>
             <li>Vorher entsteht automatisch ein Backup des aktuellen Stands («Vor Wiederherstellung»). So lässt sich der Schritt rückgängig machen.</li>
             <li>Die Website ist einige Sekunden nicht erreichbar. Danach gilt das Admin-Passwort aus dem Backup.</li>

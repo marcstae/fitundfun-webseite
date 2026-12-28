@@ -12,12 +12,14 @@ const SCHRIFT = "font-family:Archivo,-apple-system,'Segoe UI',Helvetica,Arial,sa
 const TINTE = "#0f1e33", GRAU = "#55617a";
 
 /** Gestaltung aller Mails: Logo und Datum wie auf den PDFs. Tabellen und Inline-Stile, weil Outlook nichts anderes kann. */
-export function mailInhalt({ zeitraum, titel, inhalt, fakten = [], knopf }: {
+export function mailInhalt({ zeitraum, titel, inhalt, fakten = [], links = [], knopf }: {
   zeitraum: string;
   titel: string;
   /** Formatierter Text aus dem Editor oder einfache Absätze. */
   inhalt: string;
   fakten?: [stichwort: string, wert: string][];
+  /** Dokumente, je eine Zeile zum Antippen. */
+  links?: { text: string; url: string }[];
   knopf?: { text: string; url: string };
 }): { html: string; text: string } {
   const absatz = `margin:0 0 14px;font-size:16px;line-height:1.55;color:${TINTE}`;
@@ -29,22 +31,25 @@ export function mailInhalt({ zeitraum, titel, inhalt, fakten = [], knopf }: {
   const zeilen = fakten.map(([s, w]) =>
     `<tr><td style="padding:9px 14px 9px 0;border-top:1px solid #dbe3ec;font-size:14px;line-height:1.55;color:${GRAU};vertical-align:top;width:30%">${sicher(s)}</td>` +
     `<td style="padding:9px 0;border-top:1px solid #dbe3ec;font-size:15px;line-height:1.45;color:${TINTE}">${sicher(w).replace(/\n/g, "<br>")}</td></tr>`).join("");
+  const dokumente = links.map((l) =>
+    `<tr><td style="border-top:1px solid #dbe3ec"><a href="${sicher(l.url)}" style="display:block;padding:12px 0;font-size:16px;line-height:1.4;font-weight:bold;color:#1d4fc4;text-decoration:none">${sicher(l.text)}</a></td></tr>`).join("");
   const html = `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${sicher(titel)}</title></head>
 <body style="margin:0;padding:0;background:#f2f5f8;${SCHRIFT}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5f8"><tr><td align="center" style="padding:20px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;${SCHRIFT}">
 <tr><td style="padding:24px 26px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td><img src="cid:${MAIL_LOGO}" width="120" height="50" alt="Brigels" style="display:block;border:0"></td>
-<td align="right" style="font-size:14px;line-height:1.35;font-weight:bold;color:${TINTE}">fit&amp;fun Familienlager<br>${sicher(zeitraum)}</td>
+<td><img src="cid:${MAIL_LOGO}" width="101" height="42" alt="Brigels" style="display:block;border:0"></td>
+<td align="right" style="font-size:13px;line-height:1.4;font-weight:bold;white-space:nowrap;color:${TINTE}">fit&amp;fun Familienlager<br>${sicher(zeitraum)}</td>
 </tr></table></td></tr>
 <tr><td style="padding:26px 26px 12px">
 <h1 style="margin:0 0 14px;font-size:25px;line-height:1.2;color:${TINTE}">${sicher(titel)}</h1>
 ${rich}
 ${zeilen ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border-bottom:1px solid #dbe3ec">${zeilen}</table>` : ""}
+${dokumente ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border-bottom:1px solid #dbe3ec">${dokumente}</table>` : ""}
 ${knopf ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 18px"><tr><td style="border-radius:12px;background:#2563eb"><a href="${sicher(knopf.url)}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">${sicher(knopf.text)}</a></td></tr></table>` : ""}
 </td></tr></table></td></tr></table></body></html>`;
   const absaetze = sanitizeRichText(inhalt).replace(/<li>/g, "<li>- ").split(/<\/(?:p|li|h2|h3)>|<br\s*\/?>/).map(richTextToPlainText).filter(Boolean);
-  const text = [titel, ...absaetze, fakten.map(([s, w]) => `${s}: ${w.replace(/\n/g, ", ")}`).join("\n"), knopf ? `${knopf.text}: ${knopf.url}` : ""]
+  const text = [titel, ...absaetze, fakten.map(([s, w]) => `${s}: ${w.replace(/\n/g, ", ")}`).join("\n"), links.map((l) => `${l.text}: ${l.url}`).join("\n"), knopf ? `${knopf.text}: ${knopf.url}` : ""]
     .filter(Boolean).join("\n\n");
   return { html, text };
 }

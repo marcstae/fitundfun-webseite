@@ -3,11 +3,10 @@ import { ChevronRight, Download, Plus, TriangleAlert } from "lucide-react";
 import { Seitenkopf } from "@/components/edit/seitenkopf";
 import { Button } from "@/components/ui/button";
 import { besonderes } from "@/features/anmeldung/besonderes";
-import { istOffen } from "@/features/anmeldung/personen";
 import { anmeldungenListe, offenePost, type Anmeldung } from "@/features/anmeldung/queries";
-import { zusammenzug } from "@/features/anmeldung/zahlen";
+import { fensterText, zusammenzug } from "@/features/anmeldung/zahlen";
 import { planungLaden } from "@/features/planung/queries";
-import { formatTag, zuerichTag } from "@/lib/datum";
+import { zuerichTag } from "@/lib/datum";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Anmeldungen" };
@@ -25,9 +24,7 @@ export default async function AnmeldungenPage({ searchParams }: { searchParams: 
   const doppelt = new Set(aktiv.map((a) => a.kontakt.email.toLowerCase()).filter((e, i, l) => l.indexOf(e) !== i));
   const heute = zuerichTag();
   const fenster = planung && { ab: planung.anmeldung_ab, bis: planung.anmeldung_bis };
-  const stand = !fenster?.ab ? "Die Anmeldung ist noch nicht eingerichtet."
-    : istOffen(fenster, heute) ? (lager.status === "veroeffentlicht" ? `Offen bis ${formatTag(fenster.bis)}` : "Offen, sobald das Lager veröffentlicht ist")
-    : heute < fenster.ab ? `Öffnet am ${formatTag(fenster.ab)}` : `Geschlossen seit ${formatTag(fenster.bis)}`;
+  const stand = fensterText(fenster, lager.status, heute);
 
   return (
     <div>

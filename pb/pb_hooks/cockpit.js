@@ -21,6 +21,8 @@ const EINZELN = {
   dokumente: ["name"],
   seiten: ["titel", "inhalt", "bilder"],
   lagerplanung: ["anmeldung_ab", "anmeldung_bis", "mail_an", "tarife", "konto", "zahlbar_bis"],
+  adressen: ["name", "email", "aktiv", "notiz"],
+  rundmails: ["betreff", "inhalt", "knopf", "dokumente", "gruppe", "ohne"],
   einstellungen: ["hero_titel", "hero_willkommen", "hero_video", "hero_poster", "akzentfarbe", "akzentfarbe_dunkel", "statistik_aufbewahrung"],
 };
 // Bei diesen Feldern hängt der Schutz vom Stand aller zugehörigen Angaben ab.

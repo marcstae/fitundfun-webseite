@@ -20,7 +20,7 @@ export default async function RechnungenPage({ searchParams }: { searchParams: P
   const heute = zuerichTag();
   const zeilen = rechnungen.map((r) => {
     const a = anmeldungen.find((x) => x.id === r.anmeldung);
-    const fehlt = r.status === "entwurf" ? hindernis(r, planung, a?.status ?? "storniert") : "";
+    const fehlt = r.status === "entwurf" ? hindernis(r, planung, a?.status) : "";
     return { r, fehlt, hinweise: r.status === "storniert" ? [] : [
       fehlt,
       a && kennungAnmeldung(a) !== r.stand_anmeldung ? "Anmeldung seither geändert" : "",

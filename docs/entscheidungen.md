@@ -10,8 +10,8 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 ### E-01 Dokumente statt Verkauf
 - **Datum:** 2026-11-12
 - **Entscheid:** Die Website dient dazu, die Dokumente des Lagers schnell an alle Familien zu bringen. Sie wirbt und verkauft nicht.
-- **Begründung:** Das Lager ist nur auf Einladung. Preise stehen im Anmeldeformular. Rund 80 % der Besuche kommen vom Handy.
-- **Folgen:** Keine Preise auf der Seite und keine Preisfelder im Cockpit. Die Dokumente des aktuellen Lagers stehen zuerst und sind auf dem Handy mit wenigen Tipps erreichbar. Der Ton ist schlicht und freundlich, ohne Werbesprache.
+- **Begründung:** Das Lager ist nur auf Einladung. Preise stehen im Lagerbeschrieb. Rund 80 % der Besuche kommen vom Handy.
+- **Folgen:** Keine Preise auf der Website, auch nicht im Anmeldeformular. Seit E-43 stehen Tarife im Cockpit, sichtbar nur für die Lagerleitung. Die Dokumente des aktuellen Lagers stehen zuerst und sind auf dem Handy mit wenigen Tipps erreichbar. Der Ton ist schlicht und freundlich, ohne Werbesprache.
 
 ### E-02 Dokument-Links sind dauerhaft
 - **Datum:** 2026-11-12
@@ -53,7 +53,7 @@ Den Nachimport der Galerien und weiteren Archivunterlagen regelt E-36.
   - **Gewählt:**
     - Startseite mit Video, Datum, Titel und zwei Knöpfen
     - Handy-Menü mit Fusszeile unten (Abstand oben siehe E-27)
-    - Admin-Navigation mit festen Gruppen «Inhalte» und «Verwaltung»
+    - Admin-Navigation mit festen Gruppen nach Aufgabe: «Lagerbetrieb», «Website» und «Verwaltung» (seit E-42), auf dem Handy zum Aufklappen
 
 ### E-06 Eigene Statistik statt Umami, ohne Cookie-Banner
 - **Datum:** 2026-12-08
@@ -134,6 +134,8 @@ Aufbau und Zeiträume der Übersicht sind seit dem 21. Dezember 2026 in E-33 bes
 - **Nachtrag 2026-12-11:** Google sah trotzdem 403. Grund war Cloudflares «AI Crawler and Agent access policies» mit «Training: Block»: Cloudflare zählt Googlebot, BingBot und Applebot auch zu den Training-Crawlern. «Training» steht jetzt auf «Allow (do not block)» (wie bei `geissbergyogis.ch`). KI-Crawler und Archive sperrt weiterhin die eigene Firewall-Regel. `robots.txt` bittet Google mit `Google-Extended: Disallow`, die Seite nicht für das Training von Gemini zu nutzen; die Suche bleibt. Die KI-Antworten in der Google-Suche lassen sich davon nicht trennen. Die Zone `marcstaeuble.ch` erlaubt weiterhin ganz Europa, ihre anderen Dienste sind davon betroffen.
 
 ### E-15 DNSSEC und Mail-Schutz
+Seit E-42 verschickt die Domain Mails über SMTP2GO. SPF und DMARC bleiben streng, die Mails bestehen über die DKIM-Signatur.
+
 - **Datum:** 2026-12-08
 - **Entscheid:**
   - **DNSSEC:** in Cloudflare signiert, DS-Eintrag beim Registrar Porkbun.
@@ -261,6 +263,8 @@ Wenn mehrere Formulare beim Öffnen noch keine Einstellungs-ID hatten, sucht Poc
 Am 14. Dezember 2026 haben wir die Website und das Cockpit in sechs [Fachbereiche](../src/features) gegliedert. In `auth`, `backups`, `dokumente`, `inhalte`, `lager` und `statistik` liegen jeweils Oberfläche, Fachregeln und Tests zusammen. Wer zum Beispiel die Aufbewahrung ändert, findet die Berechnung und ihre Grenzfälle in `statistik/zeitraum.ts` und `statistik/zeitraum.test.ts`. Die nächtliche Löschung bleibt in PocketBase.
 
 Die Routen unter `src/app` lesen Parameter, steuern Navigation und setzen Seiten zusammen. Die Fachbereiche kapseln die Datenabfragen für diese Seiten. Nur gemeinsam verwendete Komponenten gehören nach `src/components`, technische Hilfsfunktionen nach `src/lib`. ESLint verhindert Importe aus den Fachbereichen und Routen in den gemeinsamen Code, aus den Routen in die Fachbereiche und direkte PocketBase-Importe in TSX-Dateien.
+
+Seit dem 28. Dezember 2026 gibt es zwölf Fachbereiche. Welcher welchen verwenden darf, steht in `FACHBEREICHE` in `eslint.config.mjs`. Kreise sind damit ausgeschlossen, ein neuer Bereich muss zuerst eingetragen werden.
 
 `npm test` findet alle `*.test.ts` unter `src`. Die Tests mit PocketBase und Browser bleiben unter `tests/`, weil sie mehrere Bereiche zusammen prüfen.
 
@@ -429,3 +433,46 @@ Nicht gewählt wurde ein Pass mit weissem Abschnitt rechts und den Infos als Sei
 Das Cockpit verkleinert Fotos im Browser auf 1600 px und speichert sie als JPEG. Dabei fallen Aufnahmeort und Kameradaten weg. Ein Hinweis merkt sich sein Foto über eine Kennung, mit der auch der Dateiname in `seiten.bilder` beginnt. So bleibt es beim Umsortieren am richtigen Ort. Beim Speichern löscht das Cockpit Dateien, die kein Hinweis mehr verwendet, beim ersten Mal auch das frühere Hausbild.
 
 Fotos mit Personen gehören ins Cockpit und nicht ins öffentliche Repo. Screenshots aus Google Street View verwenden wir nicht. Google erlaubt auf Websites [nur die eingebettete Ansicht](https://about.google/brand-resource-center/products-and-services/geo-guidelines/).
+
+### E-41 Testseite neben der echten Website
+
+Am 28. Dezember 2026 kam `test.fitund.fun` dazu. Neues wird dort ausprobiert, bevor ein Pull Request entsteht. Die Testseite läuft auf demselben Server mit eigenem Ordner, eigenen Daten, Schlüsseln und Containern. `scripts/testseite.sh` spielt auf Wunsch das neueste echte Backup ein.
+
+Der Zugang ist auf die Schweiz beschränkt und verlangt ein Browser-Passwort. PocketBase ist von aussen nicht erreichbar, Dateien liefert Caddy über dieselbe Adresse aus. Beim Einspielen werden Nachtbackups und wartende Mails der Kopie abgeschaltet. Mails gehen nur an Adressen aus `MAIL_NUR_AN`, alle anderen werden an die erste davon umgeleitet. Ohne Eintrag wird nichts verschickt.
+
+Der Stand kommt per SSH auf den Server und nicht über GitHub, weil das Repo öffentlich ist.
+
+### E-42 Online-Anmeldung
+
+Bisher füllten die Familien ein Dokument aus, und die Lagerleitung tippte es ab. Jetzt melden sie sich hinter dem Lagerpasswort auf der Seite des Lagers an. Das Formular ist fürs iPhone gebaut und hat drei Schritte: Kontakt, Personen, Absenden. Eingaben bleiben bis zum Absenden auf dem Gerät.
+
+**Zuerst speichern, dann senden.** Anmeldung, PDF und Mails entstehen in einer Transaktion. Alle Mails liegen im Ausgangskorb `post`. Ist SMTP2GO nicht erreichbar, folgt später ein neuer Versuch. Bleibt offen, ob eine Mail ankam, entscheidet die Lagerleitung, automatisch wird sie nicht wiederholt. Jedes Formular hat eine eigene Kennung, darum zählt ein Doppelklick einmal.
+
+**Schreiben nur über den Webserver.** PocketBase ist öffentlich erreichbar. Anmeldungen, Rechnungen und Mails lassen sich deshalb weder mit dem Familienkonto noch ohne Konto lesen oder anlegen. Tarife und Konto liegen in `lagerplanung`, weil `lager` öffentlich lesbar ist.
+
+**Das PDF ist die Unterlage der Lagerleitung.** Es hat eine Zeile je Person und zeigt die Lagerwoche als Kästchen. Das Original bleibt bei Korrekturen erhalten. Dokumente enthalten Angaben und keine Anleitungen.
+
+**Löschfristen.** 60 Tage nach dem Lager verschwinden Allergien, PDFs und die Mails zur Anmeldung, nach zwei Jahren die ganze Anmeldung. Backups enthalten sie bis zum Ablauf ihrer eigenen Aufbewahrung.
+
+Das Logo steckt in der Mail, weil die Ländersperre aus E-14 Bildabrufe der Mailanbieter blockieren kann.
+
+### E-43 Rechnungen: Das Cockpit schlägt vor, die Lagerleitung gibt frei
+
+Aus Anmeldung und Tarifen entsteht je Familie ein Entwurf. Die Lagerleitung kann jeden Betrag ändern und verschickt einzeln oder alle zusammen. Danach ist die Rechnung unveränderlich, eine Korrektur läuft über Storno und eine neue Rechnung. Die Nummer entsteht erst beim Senden, damit gelöschte Entwürfe keine Lücke hinterlassen.
+
+Diese Annahmen sind mit der Lagerleitung noch zu bestätigen:
+- Es zählt das Alter am ersten Lagertag.
+- Eine Teilwoche kostet Nächte mal Nachtpreis, höchstens die Wochenpauschale. Ohne eigenen Nachtpreis gilt ein Siebtel der Woche, auf 10 Franken aufgerundet.
+- Fehlt ein Preis, bleibt er offen und die Rechnung lässt sich nicht senden.
+
+Beträge sind ganze Rappen. Der Einzahlungsschein braucht eine normale IBAN, keine QR-IBAN. «Bezahlt» wird von Hand abgehakt, einen Bankabgleich gibt es nicht.
+
+### E-44 Rundmails und Adressen
+
+Einladungen und Erinnerungen verschickt das Cockpit. Jede Person bekommt eine eigene Mail und sieht die Adressen der anderen nicht. Dokumente sind Links statt Anhänge, damit auch eine spätere Fassung stimmt (E-02).
+
+Empfänger sind alle, die Angemeldeten oder die noch nicht Angemeldeten. Ändert sich die Liste zwischen Prüfen und Senden, fragt das Cockpit nach. Wer im Adressbuch inaktiv ist, bekommt keine Einladungen mehr, aber weiterhin Mails zur eigenen Anmeldung.
+
+Der Gratis-Tarif von SMTP2GO erlaubt 200 Mails am Tag und 1000 im Monat. Rundmails hören deshalb bei 180 auf und laufen am nächsten Tag weiter. So bleibt Platz für Bestätigungen und Rechnungen.
+
+Nicht gebaut sind Rückmeldungen über unzustellbare Mails. «Verschickt» heisst, dass SMTP2GO die Mail angenommen hat.

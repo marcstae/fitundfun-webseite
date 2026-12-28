@@ -17,6 +17,7 @@ Porkbun (Registrar) → Cloudflare (DNS, DNSSEC, Firewall, Tunnel) → Heimserve
 |---|---|
 | `https://fitund.fun` | Website (Next.js, Container `web`) |
 | `https://api.fitund.fun` | PocketBase und öffentliche Medien (Container `pb`). Das Cockpit schreibt über den Webserver. |
+| `https://test.fitund.fun` | [Testseite](#testseite) mit eigenen Daten, nur aus der Schweiz und mit Browser-Passwort |
 | `https://www.fitund.fun` | leitet auf `fitund.fun` |
 | `https://fitundfun.marcstaeuble.ch/…` | alte Domain, leitet dauerhaft (301) mit Pfad auf `fitund.fun/…` |
 
@@ -33,7 +34,8 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 | Cloudflare-Konto | Zone `fitund.fun` und `marcstaeuble.ch`, Tunnel, Firewall-Regeln |
 | Porkbun-Konto | Registrar von `fitund.fun`: Nameserver, DS-Eintrag, Verlängerung (Auto-Renew an) |
 | Google Search Console | Domain-Property `fitund.fun`, Sitemap, Indexierung |
-| Cockpit (`/admin`) | Inhalte, Lagerpasswort, Statistik, Backups. Konten in PocketBase. |
+| SMTP2GO | Versand aller Mails, API-Schlüssel, Versandprotokoll |
+| Cockpit (`/admin`) | Anmeldungen, Rechnungen, E-Mails, Inhalte, Lagerpasswort, Statistik, Backups. Konten in PocketBase. |
 
 ## 3. Routinen
 
@@ -62,6 +64,23 @@ Vor dem ersten Einsatz den laufenden Commit mit `git tag deployed <commit>` mark
 2. Auf dem Server im Projektordner `bash scripts/deploy.sh` ausführen. [Das Skript](../scripts/deploy.sh) baut die Images, stoppt PocketBase für die Kopie und vergleicht nach dem Start den [Datenstand](../scripts/datenstand.py).
 3. **Meldet der Vergleich eine Abweichung, läuft die neue Version bereits.** Vor weiteren Schreibzugriffen den Unterschied klären. Nach erfolgreicher Prüfung die öffentliche Website mit `bash tests/produktion.sh` testen.
 
+### Testseite
+
+Entscheid und Schutz stehen in E-41. Alle Befehle verweigern die Arbeit, wenn die `.env` zur echten Seite gehört.
+
+| Wo | Befehl | Wirkung |
+|---|---|---|
+| Laptop | `SERVER=<ssh-name> bash scripts/testseite.sh deploy` | aktueller Arbeitsstand auf die Testseite, auch ohne Commit |
+| Server | `bash scripts/testseite.sh login` | Passwort für den Browser-Login setzen, Benutzername `lager` |
+| Server | `bash scripts/testseite.sh daten` | neuestes echtes Backup einspielen, **ersetzt alle Testdaten** |
+
+### Mailversand
+
+1. In der `.env` stehen `SMTP2GO_API_KEY` und `MAIL_NUR_AN`. Auf der echten Seite ist `MAIL_NUR_AN=*`, auf der Testseite stehen dort die eigenen Adressen. Ohne beide Werte geht keine Mail hinaus.
+2. Bei SMTP2GO bleiben Öffnungs- und Klickverfolgung **aus**. Sonst führen Links über eine fremde Adresse.
+3. Nach Änderungen an DNS oder SMTP2GO eine Testmail an Gmail, Bluewin, Proton und Outlook schicken. Im Quelltext müssen DKIM und DMARC auf `pass` stehen.
+4. Kommt eine Mail nicht an, zeigt das Cockpit sie beim Eintrag. «Nochmals senden» erlaubt eine andere Adresse. Was SMTP2GO angenommen hat und später zurückkommt, steht nur im Protokoll von SMTP2GO.
+
 ### Sicherungen
 
 1. **Cockpit-Backups** entstehen täglich um 03:00 Uhr als ZIP in `BACKUP_DIR`. Download, Wiederherstellung und Aufbewahrung verwaltet die Lagerleitung im Cockpit.
@@ -70,7 +89,7 @@ Vor dem ersten Einsatz den laufenden Commit mit `git tag deployed <commit>` mark
 
 ### Wiederherstellung
 
-- **Inhalte zurückholen.** Unter **Backups** ein ZIP einspielen. PocketBase sichert vorher den aktuellen Stand. Danach gilt das Lagerpasswort aus dem Backup. Alle Familien geben es einmal neu ein. Wurde es zwischenzeitlich geändert, unter **Konto** wieder das neue setzen.
+- **Inhalte zurückholen.** Unter **Backups** ein ZIP einspielen. Anmeldungen und Rechnungen, die neuer sind, gehen verloren. Das Cockpit nennt ihre Zahl. Wartende Mails aus dem Backup werden nicht verschickt und stehen auf «unklar». PocketBase sichert vorher den aktuellen Stand. Danach gilt das Lagerpasswort aus dem Backup. Alle Familien geben es einmal neu ein. Wurde es zwischenzeitlich geändert, unter **Konto** wieder das neue setzen.
 - **Ein Deployment zurücknehmen.** Schreibzugriffe stoppen, aktuellen Stand sichern und PocketBase anhalten. Deploy-Kopie und dazugehörigen Code gemeinsam wiederherstellen. Nach dem Neustart den Tag `deployed` auf den laufenden Commit setzen. Eine manuelle Rücksicherung lässt Freischaltungen bestehen. Hat sich das Lagerpasswort seither geändert, ein neues setzen.
 - **Zugang wiederherstellen.** Über die Serverkonsole ein temporäres PocketBase-Superuser-Konto anlegen. Das Dashboard über einen SSH-Tunnel öffnen, in `users` ein temporäres Passwort setzen und `muss_passwort_aendern` aktivieren. Das Superuser-Konto anschliessend löschen.
 
@@ -122,7 +141,7 @@ Der Datenvergleich zeigt die neue Sammlung, sechs weitere geschützte Dokumente,
 
 **Server-`.env`:** `SITE_URL=https://fitund.fun`, `NEXT_PUBLIC_PB_URL=https://api.fitund.fun` (wird beim Build eingebacken), `PB_ORIGINS=https://fitund.fun`. Die übrigen Werte sind Secrets, siehe `.env.example`.
 
-**PocketBase:** SMTP ist aus, PocketBase verschickt keine Mails.
+**PocketBase:** SMTP ist aus. Mails verschickt der Webserver über SMTP2GO.
 
 ## 5. Stolpersteine
 

@@ -48,3 +48,27 @@ routerAdd("PUT", "/api/anmeldung/{id}", (e) => {
   });
   return e.noContent(204);
 }, $apis.bodyLimit(8 << 20));
+
+// Im Formular versprochen: 60 Tage nach dem Lager sind Allergien weg, auch aus PDFs und Mails. Nach zwei Jahren
+// folgt die ganze Anmeldung. Rechnungen bleiben.
+cronAdd("anmeldungen_aufraeumen", "40 3 * * *", () => {
+  const vor = (tage) => new Date(Date.now() - tage * 86400000).toISOString().slice(0, 10);
+  $app.runInTransaction((tx) => {
+    const alle = (sammlung, filter, werte) => tx.findRecordsByFilter(sammlung, filter, "", 0, 0, werte);
+    for (const lager of alle("lager", "datum_bis != '' && datum_bis < {:tag}", { tag: vor(60) })) {
+      const alt = lager.getString("datum_bis") < vor(730);
+      for (const anmeldung of alle("anmeldungen", "lager = {:id}", { id: lager.id })) {
+        for (const mail of alle("post", "bezug = {:id}", { id: anmeldung.id })) tx.delete(mail);
+        if (alt) tx.delete(anmeldung);
+        else if (anmeldung.getStringSlice("pdf").length) {
+          anmeldung.set("personen", JSON.parse(anmeldung.getString("personen")).map((p) => ({ ...p, allergien: "" })));
+          anmeldung.set("pdf", []);
+          tx.save(anmeldung);
+        }
+      }
+      if (alt) for (const rundmail of alle("rundmails", "lager = {:id}", { id: lager.id })) {
+        for (const mail of alle("post", "bezug = {:id}", { id: rundmail.id })) tx.delete(mail);
+      }
+    }
+  });
+});

@@ -1,6 +1,7 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { nochmalsSenden } from "./actions";
 import type { Postzeile } from "./queries";
@@ -10,11 +11,25 @@ const STATUS = {
   fehler: ["nicht verschickt", "bg-red-100 text-red-800"], unklar: ["unklar", "bg-red-100 text-red-800"],
 } as const;
 
+/** Seite auffrischen, solange Mails unterwegs sind, höchstens zwei Minuten. Wartet etwas länger, hilft Neuladen. */
+export function Nachladen({ aktiv }: { aktiv: boolean }) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!aktiv) return;
+    let n = 0;
+    const uhr = setInterval(() => { if (++n > 40) clearInterval(uhr); else router.refresh(); }, 3000);
+    return () => clearInterval(uhr);
+  }, [aktiv, router]);
+  return null;
+}
+
 /** Mails zu einem Eintrag. Fehlgeschlagene lassen sich nochmals senden, auch an eine berichtigte Adresse. */
 export function PostStatus({ post }: { post: Postzeile[] }) {
   const [laeuft, start] = useTransition();
   if (!post.length) return null;
   return (
+    <>
+    <Nachladen aktiv={post.some((m) => m.status === "wartend" || m.status === "sendet")} />
     <ul className="divide-y divide-ink/[0.07]">
       {post.map((m) => (
         <li key={m.id} className="py-3 first:pt-0 last:pb-0">
@@ -37,5 +52,6 @@ export function PostStatus({ post }: { post: Postzeile[] }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }

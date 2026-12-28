@@ -33,8 +33,8 @@ export async function rechnungLaden(id: string) {
       pb.collection("lager").getOne<LagerRecord>(rechnung.lager),
       pb.collection("lagerplanung").getFullList<Lagerplanung>({ filter: pb.filter("lager = {:id}", { id: rechnung.lager }) }),
       pb.collection("post").getFullList<Postzeile>({ filter: pb.filter("bezug = {:id}", { id }), sort: "created", fields: "id,an,betreff,status,fehler,gesendet,created,bezug" }),
-      pb.collection("anmeldungen").getOne<Anmeldung>(rechnung.anmeldung),
-      pb.collection("rechnungen").getFullList<Rechnung>({ filter: pb.filter('anmeldung = {:a} && status = "storniert"', { a: rechnung.anmeldung }), sort: "-nummer" }),
+      rechnung.anmeldung ? pb.collection("anmeldungen").getOne<Anmeldung>(rechnung.anmeldung) : null,
+      pb.collection("rechnungen").getFullList<Rechnung>({ filter: pb.filter('anmeldung = {:a} && anmeldung != "" && status = "storniert"', { a: rechnung.anmeldung }), sort: "-nummer" }),
     ]);
     return { rechnung, lager, planung: planungen[0] ?? null, post, anmeldung, ersetzt: frueher[0]?.nummer ?? "" };
   } catch (e) {
@@ -45,9 +45,9 @@ export async function rechnungLaden(id: string) {
 export type Rechnungsdaten = NonNullable<Awaited<ReturnType<typeof rechnungLaden>>>;
 
 /** Was einem Entwurf vor dem Senden noch fehlt, sonst leer. */
-export function hindernis(r: Rechnung, planung: Lagerplanung | null, anmeldungStatus: Anmeldung["status"]): string {
+export function hindernis(r: Rechnung, planung: Lagerplanung | null, anmeldungStatus: Anmeldung["status"] | undefined): string {
   const k = planung?.konto;
-  if (anmeldungStatus === "storniert") return "Die Anmeldung ist storniert.";
+  if (anmeldungStatus !== "angemeldet") return "Die Anmeldung ist storniert.";
   if (!r.zeilen.length) return "Die Rechnung hat keine Positionen.";
   if (fehltPreis(r.zeilen)) return "Es fehlt noch ein Preis.";
   if (r.total > 0 && !r.frist) return "Es fehlt das Datum «Zahlbar bis».";
@@ -58,4 +58,11 @@ export function hindernis(r: Rechnung, planung: Lagerplanung | null, anmeldungSt
 
 export function pdfErzeugen({ rechnung: r, lager, planung }: Rechnungsdaten, nummer: string) {
   return rechnungPdf({ lager: lagerAngaben(lager), nummer, datum: zuerichTag(), frist: r.frist, an: r.an, zeilen: r.zeilen, zusatz: r.zusatz, total: r.total, konto: planung?.konto ?? null });
+}
+
+/** Wann Anmeldungen und Rechnungen entstanden sind: Damit warnt «Backups», was ein altes Backup nicht enthält. */
+export async function entstanden(): Promise<[string, string[]][]> {
+  const pb = await editorPB();
+  const zeiten = async (sammlung: string) => (await pb.collection(sammlung).getFullList<{ created: string }>({ fields: "created" })).map((x) => x.created);
+  return Promise.all([["Anmeldungen", "anmeldungen"], ["Rechnungen", "rechnungen"]].map(async ([art, sammlung]) => [art, await zeiten(sammlung)] as [string, string[]]));
 }

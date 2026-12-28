@@ -5,6 +5,8 @@ services:
     ports: !reset []
   web:
     ports: !reset []
+    environment:
+      TESTSEITE: "1"
   tor:
     image: caddy:2.11-alpine
     container_name: ${STACK:?}-tor

@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { anmeldungenListe, offenePost } from "@/features/anmeldung/queries";
+import { fensterText } from "@/features/anmeldung/zahlen";
 import { uebersicht } from "@/features/lager/queries";
+import { planungLaden } from "@/features/planung/queries";
+import { rechnungenListe } from "@/features/rechnung/queries";
+import { zuerichTag } from "@/lib/datum";
 import type { LagerRecord } from "@/lib/pb-types";
 import { fokusLager } from "@/features/lager/auswahl";
 import { FokusKarte } from "@/features/lager/fokus-karte";
@@ -27,6 +32,8 @@ export default async function AdminDashboard() {
           <ArrowRight className="size-4 shrink-0" />
         </Link>
       ) : null}
+
+      <Lagerbetrieb />
 
       <div className="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4">
         <Stat label="Lager im Entwurf" value={anzahl("entwurf")} />
@@ -59,6 +66,42 @@ export default async function AdminDashboard() {
         />
       </div>
     </div>
+  );
+}
+
+/** Anmeldungen, Rechnungen und Mails des aktuellen Lagers: der Stand und was zu tun ist. Ohne Planung bleibt es still. */
+async function Lagerbetrieb() {
+  const { lager, planung } = await planungLaden();
+  if (!lager || !planung?.anmeldung_ab) return null;
+  const [anmeldungen, rechnungen, ...post] = await Promise.all([
+    anmeldungenListe(lager.id), rechnungenListe(lager.id), offenePost("anmeldungen"), offenePost("rechnungen"), offenePost("rundmails"),
+  ]);
+  const heute = zuerichTag(), aktiv = anmeldungen.filter((a) => a.status === "angemeldet");
+  const ohneRechnung = heute > planung.anmeldung_bis ? aktiv.filter((a) => !rechnungen.some((r) => r.anmeldung === a.id && r.status !== "storniert")).length : 0;
+  const aufgaben = ([
+    [post[0].length, "Mail zu einer Anmeldung nicht angekommen", "Mails zu Anmeldungen nicht angekommen", "/admin/anmeldungen"],
+    [post[1].length, "Rechnung nicht angekommen", "Rechnungen nicht angekommen", "/admin/rechnungen"],
+    [post[2].length, "Rundmail-Adresse nicht erreicht", "Rundmail-Adressen nicht erreicht", "/admin/emails"],
+    [rechnungen.filter((r) => r.status === "gesendet" && r.total > 0 && r.frist < heute).length, "Rechnung überfällig", "Rechnungen überfällig", "/admin/rechnungen"],
+    [rechnungen.filter((r) => r.status === "entwurf").length, "Rechnung noch nicht verschickt", "Rechnungen noch nicht verschickt", "/admin/rechnungen"],
+    [ohneRechnung, "Anmeldung ohne Rechnung", "Anmeldungen ohne Rechnung", "/admin/rechnungen"],
+  ] as const).filter(([n]) => n);
+  const personen = aktiv.reduce((s, a) => s + a.personen.length, 0);
+  return (
+    <section className="mt-6 overflow-hidden rounded-[1.5rem] border border-ink/10 bg-white">
+      <Link href="/admin/anmeldungen" className="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-accent/5 sm:px-7">
+        <span>
+          <span className="block font-display text-xl text-ink">Lager {lager.jahr}: {aktiv.length} {aktiv.length === 1 ? "Anmeldung" : "Anmeldungen"}, {personen} {personen === 1 ? "Person" : "Personen"}</span>
+          <span className="block text-sm font-semibold text-muted">{fensterText({ ab: planung.anmeldung_ab, bis: planung.anmeldung_bis }, lager.status, heute)}</span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+      </Link>
+      {aufgaben.map(([n, eins, viele, href]) => (
+        <Link key={viele} href={href} className="flex min-h-12 items-center justify-between gap-4 border-t border-ink/[0.07] px-5 font-semibold text-ink transition hover:bg-accent/5 sm:px-7">
+          <span>{n} {n === 1 ? eins : viele}</span><ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+        </Link>
+      ))}
+    </section>
   );
 }
 

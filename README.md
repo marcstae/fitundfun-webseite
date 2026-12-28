@@ -149,7 +149,7 @@ PocketBase speichert das Lagerpasswort als scrypt-Hash. Damit die Lagerleitung e
 
 ```text
 src/app         Routen für Website, Cockpit und API
-src/features    Fachbereiche: auth, backups, dokumente, inhalte, lager, statistik
+src/features    Fachbereiche: anmeldung, auth, backups, dokumente, familie, inhalte, lager, planung, post, rechnung, rundmail, statistik
 src/components  gemeinsame Oberfläche
 src/lib         gemeinsame Hilfsfunktionen
 pb              PocketBase mit Migrationen und Hooks

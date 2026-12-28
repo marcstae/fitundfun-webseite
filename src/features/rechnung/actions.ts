@@ -69,7 +69,7 @@ async function eineSenden(id: string): Promise<Antwort> {
   const daten = await rechnungLaden(id);
   if (!daten) return { ok: false, meldung: "Diese Rechnung gibt es nicht mehr." };
   const { rechnung: r, lager, planung, ersetzt } = daten;
-  const fehlt = r.status === "entwurf" ? hindernis(r, planung, daten.anmeldung.status) : "Diese Rechnung ist schon verschickt.";
+  const fehlt = r.status === "entwurf" ? hindernis(r, planung, daten.anmeldung?.status) : "Diese Rechnung ist schon verschickt.";
   if (fehlt) return { ok: false, meldung: fehlt };
   const reserviert = await ruf(`/${id}/nummer`, "POST", { stand: r.updated });
   if (!reserviert.ok) return { ok: false, meldung: VERALTET };

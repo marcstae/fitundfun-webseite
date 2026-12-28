@@ -6,6 +6,7 @@ import { siteUrl } from "@/lib/site";
 // Was das Cockpit darf: Methoden auf die Sammlung (anlegen) und auf einen Eintrag. Ein neuer Bereich braucht
 // hier nur eine Zeile, die Regeln der Sammlung in PocketBase gelten zusätzlich.
 const SAMMLUNGEN = new Map<string, [liste: string, eintrag: string]>(Object.entries({
+  adressen: ["POST", "PATCH DELETE"],
   archivfotos: ["POST", "DELETE"],
   dokumente: ["POST", "PATCH DELETE"],
   einstellungen: ["POST", "PATCH"],
@@ -14,6 +15,7 @@ const SAMMLUNGEN = new Map<string, [liste: string, eintrag: string]>(Object.entr
   lager: ["POST", "DELETE"],
   lagerplanung: ["POST", "PATCH"],
   links: ["POST", "PATCH DELETE"],
+  rundmails: ["POST", "PATCH DELETE"],
   seiten: ["POST", "PATCH"],
 }));
 // Eigene Schnittstellen in cockpit.pb.js, die mehrere Einträge in einer Transaktion ändern.

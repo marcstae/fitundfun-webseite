@@ -6,7 +6,8 @@ migrate((app) => {
     name: "rechnungen", type: "base",
     listRule: editor, viewRule: editor, createRule: null, updateRule: null, deleteRule: null,
     fields: [
-      { name: "anmeldung", type: "relation", collectionId: app.findCollectionByNameOrId("anmeldungen").id, required: true, maxSelect: 1, cascadeDelete: false },
+      // Leer, sobald die Anmeldung nach zwei Jahren gelöscht ist (anmeldung.pb.js). Die Rechnung bleibt.
+      { name: "anmeldung", type: "relation", collectionId: app.findCollectionByNameOrId("anmeldungen").id, maxSelect: 1, cascadeDelete: false },
       { name: "lager", type: "relation", collectionId: app.findCollectionByNameOrId("lager").id, required: true, maxSelect: 1, cascadeDelete: false },
       // Erst beim Senden vergeben, damit gelöschte Entwürfe keine Lücke hinterlassen.
       { name: "nummer", type: "text", max: 20 },
@@ -28,7 +29,7 @@ migrate((app) => {
     indexes: [
       "CREATE UNIQUE INDEX idx_rechnungen_nummer ON rechnungen (nummer) WHERE nummer != ''",
       // Je Anmeldung höchstens eine gültige Rechnung.
-      "CREATE UNIQUE INDEX idx_rechnungen_anmeldung ON rechnungen (anmeldung) WHERE status != 'storniert'",
+      "CREATE UNIQUE INDEX idx_rechnungen_anmeldung ON rechnungen (anmeldung) WHERE status != 'storniert' AND anmeldung != ''",
       "CREATE INDEX idx_rechnungen_lager ON rechnungen (lager)",
     ],
   }));

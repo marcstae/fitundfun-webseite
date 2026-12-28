@@ -73,12 +73,12 @@ try {
   // ---------------- PocketBase ist öffentlich erreichbar ----------------
   const familie = { Authorization: (await pb("POST", "collections/users/auth-with-password", { identity: "familie@fitundfun.local", password: lies("fam-secret") }, {})).daten.token };
   assert.ok(familie.Authorization);
-  for (const kopf of [{}, familie]) for (const sammlung of ["anmeldungen", "post", "lagerplanung", "rechnungen"]) {
+  for (const kopf of [{}, familie]) for (const sammlung of ["anmeldungen", "post", "lagerplanung", "rechnungen", "adressen", "rundmails"]) {
     const liste = await pb("GET", `collections/${sammlung}/records`, undefined, kopf);
     assert.ok(liste.status >= 400 || liste.daten.totalItems === 0, `${sammlung} lesbar`);
     assert.ok((await pb("POST", `collections/${sammlung}/records`, { lager }, kopf)).status >= 400, `${sammlung} beschreibbar`);
   }
-  for (const [m, pfad] of [["GET", `anmeldung/${lager}`], ["POST", "anmeldung"], ["PUT", `anmeldung/${lager}`], ["POST", "post/naechste"], ["PUT", `post/${lager}`], ["POST", `post/${lager}/nochmals`], ["GET", `post/${lager}/pdf`], ["POST", "rechnung"], ["PUT", `rechnung/${lager}`], ["DELETE", `rechnung/${lager}`], ["POST", `rechnung/${lager}/nummer`], ["POST", `rechnung/${lager}/senden`], ["POST", `rechnung/${lager}/status`]]) {
+  for (const [m, pfad] of [["GET", `anmeldung/${lager}`], ["POST", "anmeldung"], ["PUT", `anmeldung/${lager}`], ["POST", "post/naechste"], ["PUT", `post/${lager}`], ["POST", `post/${lager}/nochmals`], ["GET", `post/${lager}/pdf`], ["POST", "rechnung"], ["PUT", `rechnung/${lager}`], ["DELETE", `rechnung/${lager}`], ["POST", `rechnung/${lager}/nummer`], ["POST", `rechnung/${lager}/senden`], ["POST", `rechnung/${lager}/status`], ["POST", `rundmail/${lager}/senden`]]) {
     assert.equal((await pb(m, pfad, m === "GET" ? undefined : {}, familie)).status, 403, `${m} ${pfad}`);
   }
   assert.equal((await fetch(W + "/api/post", { method: "POST" })).status, 401);
@@ -314,10 +314,97 @@ try {
   assert.ok(await bis(() => /Sie ersetzt die Rechnung 2098-001/.test(post.mails.at(-1).text_body)));
   assert.deepEqual(konsole, []);
   ok("Bezahlt, wieder offen, storniert und neu: Die neue Rechnung nennt die ersetzte");
+
+  // ---------------- Adressen und Rundmails ----------------
+  await geh("/admin/emails/adressen");
+  await b.hydriert("main button");
+  await klick("Adressen");
+  await bis(() => js("!!document.getElementById('einfuegen')"));
+  await setze("einfuegen", '"Neu, Nina" <NINA@example.ch>; petra@example.ch\nOtto Offen\totto@example.ch\notto@example.ch');
+  await klick("3 hinzufügen");
+  assert.ok(await bis(() => sql("select group_concat(email) from (select email from adressen order by email)") === "nina@example.ch,otto@example.ch,petra@example.ch"));
+  assert.equal(sql("select name from adressen where email='nina@example.ch'"), "Nina Neu");
+  const cockpitRuf = (pfad, methode, daten) => fetch(`${W}/api/cockpit/${pfad}`, { method: methode, headers: { ...editor, Origin: W, "X-Cockpit": "1", "Content-Type": "application/json" }, body: JSON.stringify(daten) });
+  assert.equal((await cockpitRuf("adressen", "POST", { email: "Nina@Example.ch", aktiv: true })).status, 400, "gleiche Adresse in anderer Schreibweise");
+  assert.equal((await cockpitRuf("rundmails", "POST", { lager, status: "gesendet", betreff: "x", gruppe: "alle" })).status, 400, "nicht am Versand vorbei");
+  ok("Adressen: aus Outlook und Excel eingefügt, jede einmal");
+
+  await geh(`/admin/emails/neu?lager=${lager}`);
+  await b.hydriert("#betreff");
+  await setze("betreff", "Einladung <Lager>");
+  await js("document.querySelector('[contenteditable]').focus()");
+  await send("Input.insertText", { text: "Hoi zäme" });
+  await klick("Zur Anmeldung");
+  await klick("Noch nicht Angemeldete");
+  assert.ok(await bis(() => js("document.querySelector('iframe').srcdoc.includes('/lager/2098/anmeldung') && document.querySelector('iframe').srcdoc.includes('Hoi zäme')")), "Vorschau folgt den Eingaben");
+  await klick("Speichern");
+  assert.ok(await bis(() => js("/emails\\/[a-z0-9]{15}$/.test(location.pathname)")));
+  const rund = await js("location.pathname.split('/').pop()");
+  await b.hydriert("#betreff");
+  for (const breite of [320, 390, 1280]) { await groesse(breite, 800); await sleep(150); assert.ok(await js("document.documentElement.scrollWidth <= innerWidth"), `E-Mail bei ${breite} px`); }
+  await js("window.prompt = () => 'leitung@example.ch'");
+  const vorTest = post.mails.length;
+  await klick("Testmail");
+  assert.ok(await bis(() => post.mails.length === vorTest + 1));
+  assert.deepEqual([post.mails.at(-1).to[0], post.mails.at(-1).subject], ["leitung@example.ch", "Test: Einladung <Lager>"]);
+  assert.equal(sql(`select status from rundmails where id='${rund}'`), "entwurf");
+  await geh(`/admin/emails/${rund}`);
+  await b.hydriert("#betreff");
+  // Während die Seite offen ist, kommt eine Adresse dazu: zuerst zeigen, nicht einfach mitschicken.
+  await pb("POST", "collections/adressen/records", { name: "Spät", email: "spaeter2@example.ch", aktiv: true });
+  await klick("An 2 Personen senden");
+  assert.ok(await bis(async () => /es sind jetzt 3/.test(await text())));
+  assert.equal(post.mails.length, vorTest + 1);
+  await geh(`/admin/emails/${rund}`);
+  await b.hydriert("#betreff");
+  await js("(() => { const k = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'An 3 Personen senden'); k.click(); k.click(); })()");
+  assert.ok(await bis(() => post.mails.length === vorTest + 4));
+  await sleep(800);
+  assert.deepEqual(post.mails.slice(-3).map((m) => m.to.join()).sort(), ["nina@example.ch", "otto@example.ch", "spaeter2@example.ch"], "je Person eine Mail, Angemeldete nicht dabei");
+  assert.ok(post.mails.at(-1).html_body.includes("Einladung &lt;Lager&gt;"));
+  assert.ok((await cockpitRuf(`rundmails/${rund}`, "PATCH", { betreff: "Neu", vorher: "{}" })).status >= 400, "Verschicktes bleibt, wie es ist");
+  assert.ok((await cockpitRuf(`rundmails/${rund}`, "DELETE")).status >= 400);
+  assert.ok(await bis(async () => /3 von 3 verschickt/.test(await text())));
+  konsole.length = 0; // abgelehnte Zugriffe sind gewollt
+  ok("Rundmail: Vorschau, Testmail, geänderte Empfänger und Doppelklick. Jede Person bekommt genau eine eigene Mail");
+
+  // Tageslimit: Rundmails warten, Bestätigungen gehen weiter hinaus.
+  schreiben(`with recursive n(i) as (select 1 union all select i+1 from n where i<180) insert into post (id,an,betreff,html,text,bezug_art,bezug,status,gesendet,created,updated) select 'limit'||printf('%010d',i),'x@example.ch','limit','x','x','rundmails','${rund}','gesendet',strftime('%Y-%m-%d %H:%M:%fZ','now'),'2098-01-01 00:00:00.000Z','2098-01-01 00:00:00.000Z' from n`);
+  schreiben(`insert into post (id,an,betreff,html,text,bezug_art,bezug,status,naechster,created,updated) values ('limitrundmail01','rundmail@example.ch','x','x','x','rundmails','${rund}','wartend','2020-01-01 00:00:00.000Z','2020-01-01 00:00:00.000Z','2020-01-01 00:00:00.000Z')`);
+  await anstossen();
+  await sleep(600);
+  assert.equal(postZu("rundmail@example.ch")[0], "wartend");
+  schreiben("update post set gesendet='2020-01-01 00:00:00.000Z' where betreff='limit'");
+  await anstossen();
+  assert.ok(await bis(() => postZu("rundmail@example.ch")[0] === "gesendet"));
+  ok("Tageslimit: Der Rest einer Rundmail wartet, bis wieder Platz ist");
+
+  // ---------------- Löschfristen ----------------
+  const aufraeumen = async (ende) => {
+    schreiben(`update lager set datum_bis='${ende} 00:00:00.000Z' where id='${lager}'`);
+    assert.equal((await pb("POST", "crons/anmeldungen_aufraeumen")).status, 204);
+    await sleep(700);
+  };
+  const allergien = () => Number(sql(`select count(*) from anmeldungen where lager='${lager}' and personen like '%Haseln%'`));
+  const rechnungen = sql(`select count(*) from rechnungen where lager='${lager}'`);
+  const zuAnmeldungen = () => Number(sql(`select count(*) from post where bezug in (select id from anmeldungen where lager='${lager}')`));
+  assert.ok(allergien() && zuAnmeldungen());
+  await aufraeumen(heute(-59));
+  assert.ok(allergien() && zuAnmeldungen(), "vor Ablauf bleibt alles");
+  await aufraeumen(heute(-62));
+  assert.deepEqual([allergien(), zuAnmeldungen(), anzahl("and a.pdf!='[]'")], [0, 0, 0]);
+  assert.ok(anzahl() > 0 && Number(sql(`select count(*) from post where bezug in (select id from rechnungen where lager='${lager}')`)) > 0);
+  await aufraeumen(heute(-735));
+  assert.deepEqual([anzahl(), sql(`select count(*) from rechnungen where lager='${lager}'`)], [0, rechnungen], "Rechnungen bleiben");
+  await geh(`/admin/rechnungen/${petra}`);
+  assert.match(await text(), /Storniert, Nr\. 2098-001/);
+  await geh(`/admin/emails/${rund}`);
+  assert.ok(await js("document.querySelector('iframe').srcdoc.includes('Hoi zäme')"));
+  ok("Löschfristen: nach 60 Tagen keine Allergien, PDFs und Mails mehr, nach zwei Jahren keine Anmeldung. Rechnungen bleiben");
 } finally {
   await b?.schliessen();
   await post.stop();
-  if (lager) schreiben(`delete from post where bezug in (select id from anmeldungen where lager='${lager}' union select id from rechnungen where lager='${lager}'); delete from rechnungen where lager='${lager}'; delete from anmeldungen where lager='${lager}'`);
+  if (lager) schreiben(`delete from adressen where email like '%@example.ch'; delete from post where bezug in (select id from anmeldungen where lager='${lager}' union select id from rechnungen where lager='${lager}' union select id from rundmails where lager='${lager}'); delete from rechnungen where lager='${lager}'; delete from anmeldungen where lager='${lager}'`);
   if (lager) await pb("DELETE", `collections/lager/records/${lager}`);
   if (vorher) await pb("PATCH", `collections/lager/records/${vorher}`, { status: "veroeffentlicht" });
   await erneuern();

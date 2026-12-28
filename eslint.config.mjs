@@ -2,6 +2,17 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+// Welcher Fachbereich darf welche anderen verwenden? Nur in diese Richtung, damit keine Kreise entstehen.
+const FACHBEREICHE = {
+  auth: [],
+  backups: ["auth"],
+  statistik: ["auth"],
+  familie: ["auth", "statistik"],
+  dokumente: ["auth", "familie", "statistik"],
+  inhalte: ["auth"],
+  lager: ["auth", "familie", "dokumente", "inhalte"],
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -17,11 +28,29 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Auffangregel für Fachbereiche, die oben noch fehlen: erst eintragen, dann andere verwenden.
     files: ["src/features/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: ["**/app/**"] }],
+      "no-restricted-imports": ["error", {
+        patterns: [{ group: ["**/app/**", "@/features/**"], message: "Neuen Fachbereich zuerst in eslint.config.mjs eintragen." }],
+      }],
     },
   },
+  ...Object.entries(FACHBEREICHE).map(([bereich, erlaubt]) => ({
+    files: [`src/features/${bereich}/**/*.{ts,tsx}`],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [
+          { group: ["**/app/**"], message: "Fachbereiche importieren keine Routen." },
+          {
+            group: Object.keys(FACHBEREICHE).filter((b) => b !== bereich && !erlaubt.includes(b))
+              .flatMap((b) => [`@/features/${b}/**`, `../${b}/**`, `../../${b}/**`]),
+            message: `«${bereich}» darf ${erlaubt.length ? `nur ${erlaubt.join(", ")}` : "keinen anderen Fachbereich"} verwenden (eslint.config.mjs).`,
+          },
+        ],
+      }],
+    },
+  })),
   {
     files: ["src/**/*.tsx"],
     rules: {

@@ -11,7 +11,7 @@ import {
   releaseUnlockAttempt,
   unlockAttemptAllowed,
   unlockIpBlocked,
-} from "./family-access";
+} from "@/features/auth/family-access";
 import { erfassen } from "@/features/statistik/erfassung";
 
 export type UnlockState = { ok?: boolean; fehler?: "falsch" | "blockiert" | "technisch" };

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { FAMILY_ACCESS_COOKIE, hasFamilyAccess, mitFamilienkonto } from "@/features/auth/family-access";
 import { pbRequest } from "@/lib/pb";
 import type { DokumentRecord, FotoalbumRecord, LagerRecord } from "@/lib/pb-types";
-import { archivfotos } from "@/features/lager/archivfotos";
+import { archivfotos } from "./archivfotos";
 
 export async function getDokumenteForLager(lager: LagerRecord) {
   const cookieStore = await cookies();

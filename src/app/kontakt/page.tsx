@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { Lock, Mail, Phone } from "lucide-react";
-import { FamilyUnlock } from "@/features/auth/family-unlock";
+import { FamilyUnlock } from "@/features/familie/family-unlock";
 import { getKontaktgruppen, getKontakte, getSeite } from "@/features/inhalte/oeffentlich";
 import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/features/auth/family-access";
 import { KONTAKT_TITEL, notfallKontakt, sichtbarerKontakt } from "@/features/inhalte/inhaltsseiten";

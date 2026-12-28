@@ -4,7 +4,7 @@ import { zuerichTag, saisonJahr } from "./zeitraum.ts";
 import { createHash } from "node:crypto";
 import { istEditor, sitzungskonto } from "../auth/sitzung.ts";
 import { clientIp } from "../../lib/ip.ts";
-import { PB_INTERNAL_URL, pbRequest } from "../../lib/pb.ts";
+import { pbRequest, pbWebsite } from "../../lib/pb.ts";
 
 /**
  * Eigene Besucherstatistik ohne Cookies (Cockpit «Statistik», PocketBase-Hooks in statistik.pb.js).
@@ -60,9 +60,9 @@ export function salzVergessen() {
 }
 
 /** Salz der Saison von PocketBase (dort beim ersten Bedarf angelegt), bis zum Saisonwechsel gemerkt. */
-async function saisonSalz(saison: number, schluessel: string): Promise<string> {
+async function saisonSalz(saison: number): Promise<string> {
   if (speicher.fitundfunSalz?.saison === saison) return speicher.fitundfunSalz.wert;
-  const antwort = await fetch(`${PB_INTERNAL_URL}/api/statistik/salz?saison=${saison}`, { headers: { "X-Statistik-Schluessel": schluessel } });
+  const antwort = await pbWebsite(`/api/statistik/salz?saison=${saison}`);
   if (!antwort.ok) throw new Error(`Salz nicht lesbar (${antwort.status})`);
   const { wert } = (await antwort.json()) as { wert: string };
   speicher.fitundfunSalz = { saison, wert };
@@ -110,9 +110,8 @@ export function anschluss(headers: Pick<Headers, "get">): { ip: string; ort: str
 
 /** Ereignis prüfen, anreichern und intern an PocketBase schicken. Fehler nur ins Log. */
 export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis): Promise<void> {
-  const schluessel = process.env.REVALIDATE_SECRET;
   const ua = headers.get("user-agent") || "";
-  if (!schluessel || istBot(ua)) return;
+  if (!process.env.REVALIDATE_SECRET || istBot(ua)) return;
   // Eigene Besuche aus dem Cockpit (angemeldet) zählen nicht. Nur eine von PocketBase bestätigte Sitzung
   // gilt, sonst könnte sich jemand mit einem erfundenen Cookie vor der Statistik verstecken.
   const konto = await sitzungskonto(pbRequest(headers.get("cookie") || "")).catch(() => null);
@@ -122,7 +121,7 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
   const referrer = ereignis.typ === "seite" ? ereignis.referrer : headers.get("referer");
   let salz: string;
   try {
-    salz = await saisonSalz(saisonJahr(tag), schluessel);
+    salz = await saisonSalz(saisonJahr(tag));
   } catch (e) {
     // Ohne das richtige Salz lieber nicht zählen als mit einem falschen (sonst doppelte Besucher).
     console.error("fitundfun: Statistik ohne Salz, nicht gezählt", e);
@@ -149,9 +148,9 @@ export async function erfassen(headers: Pick<Headers, "get">, ereignis: Ereignis
     besucher: besucherHash(salz, clientIp(headers), ua),
   };
   try {
-    const antwort = await fetch(`${PB_INTERNAL_URL}/api/statistik`, {
+    const antwort = await pbWebsite("/api/statistik", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Statistik-Schluessel": schluessel },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(daten),
     });
     if (!antwort.ok) console.error("fitundfun: Statistik nicht gespeichert", antwort.status, await antwort.text());

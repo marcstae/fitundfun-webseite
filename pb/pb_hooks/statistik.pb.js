@@ -4,7 +4,7 @@
 
 routerAdd("POST", "/api/statistik", (e) => {
   const s = require(`${__hooks}/statistik.js`);
-  s.nurWebsite(e);
+  require(`${__hooks}/zugang.js`).nurWebsite(e);
   s.speichern(e.requestInfo().body);
   return e.noContent(204);
 });
@@ -12,14 +12,14 @@ routerAdd("POST", "/api/statistik", (e) => {
 // Salz der Saison für den Besucher-Hash: nur für die Website (interner Schlüssel).
 routerAdd("GET", "/api/statistik/salz", (e) => {
   const s = require(`${__hooks}/statistik.js`);
-  s.nurWebsite(e);
+  require(`${__hooks}/zugang.js`).nurWebsite(e);
   const saison = parseInt(e.request.url.query().get("saison"), 10);
   if (!(saison >= 2000 && saison <= 2999)) throw new BadRequestError("Ungültige Saison.");
   return e.json(200, { wert: s.salz(saison) });
 });
 
 routerAdd("GET", "/api/statistik", (e) => {
-  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const q = e.request.url.query();
   const von = q.get("von");
   const bis = q.get("bis") || "9999-12-31";
@@ -39,7 +39,7 @@ routerAdd("GET", "/api/statistik", (e) => {
 
 // Alle Ereignisse eines Tages fürs Cockpit (/admin/statistik/besuche).
 routerAdd("GET", "/api/statistik/besuche", (e) => {
-  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const tag = e.request.url.query().get("tag");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tag)) throw new BadRequestError("Ungültiger Tag.");
   return e.json(200, require(`${__hooks}/statistik.js`).besuche(tag));
@@ -47,7 +47,7 @@ routerAdd("GET", "/api/statistik/besuche", (e) => {
 
 // Grundlage der Hinweise fürs Cockpit (/admin/statistik/hinweise); ?dokument=: wer es geladen hat.
 routerAdd("GET", "/api/statistik/hinweise", (e) => {
-  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const dokument = e.request.url.query().get("dokument");
   if (dokument && !/^[a-z0-9]{15}$/.test(dokument)) throw new BadRequestError("Ungültiges Dokument.");
   return e.json(200, require(`${__hooks}/statistik.js`).hinweisDaten(dokument));
@@ -55,7 +55,7 @@ routerAdd("GET", "/api/statistik/hinweise", (e) => {
 
 // Alles zu einem Besucher (Hash) fürs Cockpit: /admin/statistik/besucher/[id].
 routerAdd("GET", "/api/statistik/besucher/{id}", (e) => {
-  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const id = e.request.pathValue("id");
   if (!/^[0-9a-f]{16}$/.test(id)) throw new BadRequestError("Ungültige Kennung.");
   const daten = require(`${__hooks}/statistik.js`).besucher(id);

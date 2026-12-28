@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Images, Lock, MapPin } from "lucide-react";
 import { getLinks, getSeite } from "@/features/inhalte/oeffentlich";
-import { getDokumenteForLager } from "@/features/dokumente/queries";
+import { getDokumenteForLager } from "./inhalte";
 import { lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
 import { getSchneehoehe } from "./schnee";
 import { getPistenbericht } from "./pisten";
@@ -10,7 +10,7 @@ import { sanitizeRichText } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 import type { LagerRecord } from "@/lib/pb-types";
 import { YoutubeClickToPlay } from "@/components/youtube-click-to-play";
-import { FamilyUnlock } from "@/features/auth/family-unlock";
+import { FamilyUnlock } from "@/features/familie/family-unlock";
 import { DokumentListe } from "@/features/dokumente/dokument-liste";
 import { LagerKopf } from "./lager-kopf";
 import { Fotogalerie } from "./fotogalerie";

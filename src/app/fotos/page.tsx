@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getNeustesFotoalbum } from "@/features/lager/oeffentlich";
 import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/features/auth/family-access";
-import { AlbumFreischalten } from "@/features/auth/family-unlock";
+import { AlbumFreischalten } from "@/features/familie/family-unlock";
 import { isValidHttpUrl } from "@/lib/url";
 
 export const dynamic = "force-dynamic";

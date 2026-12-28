@@ -34,7 +34,7 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 | Cloudflare-Konto | Zone `fitund.fun` und `marcstaeuble.ch`, Tunnel, Firewall-Regeln |
 | Porkbun-Konto | Registrar von `fitund.fun`: Nameserver, DS-Eintrag, Verlängerung (Auto-Renew an) |
 | Google Search Console | Domain-Property `fitund.fun`, Sitemap, Indexierung |
-| SMTP2GO | Versand aller Mails, API-Schlüssel, Versandprotokoll |
+| SMTP2GO | Versand aller Mails, eigener SMTP-Benutzer für die Website, Versandprotokoll |
 | Cockpit (`/admin`) | Anmeldungen, Rechnungen, E-Mails, Inhalte, Lagerpasswort, Statistik, Backups. Konten in PocketBase. |
 
 ## 3. Routinen
@@ -72,12 +72,12 @@ Entscheid und Schutz stehen in E-41. Alle Befehle verweigern die Arbeit, wenn di
 |---|---|---|
 | Laptop | `SERVER=<ssh-name> bash scripts/testseite.sh deploy` | aktueller Arbeitsstand auf die Testseite, auch ohne Commit |
 | Server | `bash scripts/testseite.sh login` | Passwort für den Browser-Login setzen, Benutzername `lager` |
-| Server | `bash scripts/testseite.sh mail` | Schlüssel von SMTP2GO und erlaubte Testadressen setzen |
+| Server | `bash scripts/testseite.sh mail` | SMTP-Benutzer von SMTP2GO und erlaubte Testadressen setzen, prüft die Anmeldung |
 | Server | `bash scripts/testseite.sh daten` | neuestes echtes Backup einspielen, **ersetzt alle Testdaten** |
 
 ### Mailversand
 
-1. In der `.env` stehen `SMTP2GO_API_KEY` und `MAIL_NUR_AN`. Auf der echten Seite ist `MAIL_NUR_AN=*`, auf der Testseite stehen dort die eigenen Adressen. Ohne beide Werte geht keine Mail hinaus.
+1. In der `.env` stehen `SMTP2GO_BENUTZER`, `SMTP2GO_PASSWORT` und `MAIL_NUR_AN`. Auf der echten Seite ist `MAIL_NUR_AN=*`, auf der Testseite stehen dort die eigenen Adressen. Fehlt einer der Werte, geht keine Mail hinaus.
 2. Bei SMTP2GO bleiben Öffnungs- und Klickverfolgung **aus**. Sonst führen Links über eine fremde Adresse.
 3. Antworten der Familien gehen an den Absender auf `fitund.fun`. Cloudflare leitet sie weiter (**E-Mail → Email Routing**). In der Testphase ist das Ziel der Inhaber. **Vor der ersten echten Einladung** dort die Adresse der Lagerleitung als Ziel hinzufügen. Sie muss den Link in der Bestätigungsmail von Cloudflare anklicken. Danach die Regel umstellen und eine Antwort testen. Die Zieladressen stehen im privaten Betriebsdokument.
 4. Nach Änderungen an DNS oder SMTP2GO eine Testmail an Gmail, Bluewin, Proton und Outlook schicken. Im Quelltext müssen DKIM und DMARC auf `pass` stehen.

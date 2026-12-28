@@ -93,14 +93,15 @@ try {
   await sleep(800);
   assert.deepEqual(post.mails.map((m) => m.to[0]).sort(), ["leitung@example.ch", "petra@example.ch"]);
   const [zurFamilie, zurLeitung] = ["petra@", "leitung@"].map((a) => post.mails.find((m) => m.to[0].startsWith(a)));
-  assert.deepEqual(zurFamilie.custom_headers, [], "Antworten gehen an die fitundfun-Adresse, keine private Adresse in der Mail");
-  assert.equal(zurLeitung.custom_headers[0].value, "petra@example.ch");
+  assert.equal(zurFamilie.antwort_an, undefined, "Antworten gehen an die fitundfun-Adresse, keine private Adresse in der Mail");
+  assert.equal(zurLeitung.antwort_an, "petra@example.ch");
+  assert.match(zurFamilie.from, /<anmeldung@fitund\.fun>$/);
   assert.deepEqual([zurFamilie, zurLeitung].map((m) => m.text_body.endsWith("Liebe Grüsse\nAndreas Locher")), [true, false]);
   assert.equal(zurLeitung.subject, "Anmeldung 2098: Petra Muster, 1 Person");
   for (const m of post.mails) {
     assert.equal(m.attachments[0].filename, "Anmeldung-2098-Muster.pdf");
     assert.ok(Buffer.from(m.attachments[0].fileblob, "base64").subarray(0, 5).equals(Buffer.from("%PDF-")));
-    assert.ok(m.html_body.includes(`cid:${m.inlines[0].filename}`));
+    assert.ok(m.html_body.includes(`cid:${m.inlines[0].cid.slice(1, -1)}`));
   }
   assert.equal((await melden(angaben("petra@example.ch", [person("Petra"), person("Reto")]), { schluessel })).status, 409, "geänderte Angaben nicht still verwerfen");
   ok("Sechsmal gleichzeitig gesendet: eine Anmeldung, zwei Mails mit PDF. Geändertes unter derselben Kennung wird gemeldet");
@@ -135,6 +136,14 @@ try {
   await anstossen();
   await sleep(700);
   assert.equal(post.versuche.get("stumm@example.ch"), 1, "Unklares nie von selbst nochmals");
+  // Falsches Passwort in der .env: Alles wartet, bis es stimmt.
+  post.passwortFalsch = true;
+  assert.equal((await melden(angaben("passwort@example.ch"))).status, 200);
+  assert.ok(await bis(() => postZu("passwort@example.ch")[0] === "wartend" && /lehnt Benutzer oder Passwort ab/.test(postZu("passwort@example.ch")[2])));
+  post.passwortFalsch = false;
+  schreiben("update post set naechster='2020-01-01 00:00:00.000Z' where status='wartend'");
+  await anstossen();
+  assert.ok(await bis(() => postZu("passwort@example.ch")[0] === "gesendet"));
   // Der Webserver fällt mitten im Versand aus.
   schreiben("update post set status='sendet', updated='2020-01-01 00:00:00.000Z' where an='petra@example.ch'");
   await anstossen();

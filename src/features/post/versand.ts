@@ -1,15 +1,24 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createTransport } from "nodemailer";
 import { pbWebsite } from "@/lib/pb";
 import { empfaenger, MAIL_LOGO } from "./mail";
 
-const API = process.env.SMTP2GO_URL || "https://api.smtp2go.com/v3/email/send";
+const SERVER = new URL(process.env.SMTP2GO_URL || "smtps://mail.smtp2go.com:465");
 const ABSENDER = process.env.MAIL_ABSENDER || "fit&fun Lager Brigels <anmeldung@fitund.fun>";
 // Minuten bis zum nächsten Versuch. Danach entscheidet die Lagerleitung im Cockpit.
 const PAUSEN = [1, 5, 30, 120, 720];
 
+const postfach = createTransport({
+  host: SERVER.hostname, port: Number(SERVER.port), secure: SERVER.protocol === "smtps:",
+  auth: { user: process.env.SMTP2GO_BENUTZER ?? "", pass: process.env.SMTP2GO_PASSWORT ?? "" },
+  // Zusammen unter zehn Minuten: Danach hält PocketBase den Versand für abgebrochen (pb_hooks/post.js).
+  connectionTimeout: 20_000, greetingTimeout: 20_000, socketTimeout: 60_000,
+});
+
 interface Offen { id: string; versuche: number; an: string; antwort_an: string; betreff: string; html: string; text: string; pdf: string }
+type SmtpFehler = Error & { code?: string; responseCode?: number; response?: string; command?: string };
 type Ergebnis = { status: "gesendet" | "fehler" | "unklar" } | { status: "wartend"; warten: number };
 
 async function senden(mail: Offen): Promise<Ergebnis & { fehler?: string }> {
@@ -17,46 +26,45 @@ async function senden(mail: Offen): Promise<Ergebnis & { fehler?: string }> {
     ? { status: "wartend" as const, warten: PAUSEN[mail.versuche - 1], fehler }
     : { status: "fehler" as const, fehler };
   const ziel = empfaenger(mail.an, mail.betreff, process.env.MAIL_NUR_AN);
-  if (!ziel || !process.env.SMTP2GO_API_KEY) return { status: "fehler", fehler: "Mailversand ist nicht eingerichtet." };
+  if (!ziel || !process.env.SMTP2GO_BENUTZER || !process.env.SMTP2GO_PASSWORT) return { status: "fehler", fehler: "Mailversand ist nicht eingerichtet." };
 
-  let anhang: { filename: string; fileblob: string; mimetype: string }[] = [];
-  let logo: string;
+  let logo: Buffer, pdf: Buffer | null = null;
   try {
-    logo = (await readFile(join(process.cwd(), "public/mail-logo.png"))).toString("base64");
+    logo = await readFile(join(process.cwd(), "public/mail-logo.png"));
     if (mail.pdf) {
-      const pdf = await pbWebsite(`/api/post/${mail.id}/pdf`);
-      if (!pdf.ok) throw new Error(`PDF nicht lesbar (${pdf.status})`);
-      anhang = [{ filename: mail.pdf, fileblob: Buffer.from(await pdf.arrayBuffer()).toString("base64"), mimetype: "application/pdf" }];
+      const antwort = await pbWebsite(`/api/post/${mail.id}/pdf`);
+      if (!antwort.ok) throw new Error(`PDF nicht lesbar (${antwort.status})`);
+      pdf = Buffer.from(await antwort.arrayBuffer());
     }
   } catch (e) {
     return nochmals((e as Error).message);
   }
 
-  let antwort: Response;
+  // Zuerst nur verbinden und anmelden: Scheitert das, ist sicher nichts verschickt.
   try {
-    antwort = await fetch(API, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Smtp2go-Api-Key": process.env.SMTP2GO_API_KEY },
-      body: JSON.stringify({
-        sender: ABSENDER, to: [ziel.an], subject: ziel.betreff, html_body: mail.html, text_body: mail.text,
-        custom_headers: mail.antwort_an ? [{ header: "Reply-To", value: mail.antwort_an }] : [],
-        inlines: [{ filename: MAIL_LOGO, fileblob: logo, mimetype: "image/png" }],
-        attachments: anhang,
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
+    await postfach.verify();
   } catch (e) {
-    // Kam keine Verbindung zustande, ist sicher nichts verschickt. Sonst weiss es niemand: nicht nochmals senden.
-    const code = (e as { cause?: { code?: string } }).cause?.code ?? "";
-    return ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"].includes(code)
-      ? nochmals("Mailserver nicht erreichbar.")
-      : { status: "unklar", fehler: "Keine Antwort vom Mailserver: vielleicht trotzdem verschickt." };
+    return nochmals((e as SmtpFehler).code === "EAUTH" ? "Der Mailserver lehnt Benutzer oder Passwort ab." : "Mailserver nicht erreichbar.");
   }
-  // SMTP2GO antwortet auch bei Fehlern mit 200. Es zählt nur, was in «succeeded» steht.
-  const { data } = (await antwort.json().catch(() => ({}))) as { data?: { succeeded?: number; failures?: unknown[]; error?: string } };
-  if (antwort.ok && data?.succeeded === 1) return { status: "gesendet" };
-  const grund = data?.error || JSON.stringify(data?.failures ?? "") || `Status ${antwort.status}`;
-  return antwort.status === 429 || antwort.status >= 500 ? nochmals(grund) : { status: "fehler", fehler: grund };
+  try {
+    await postfach.sendMail({
+      from: ABSENDER, to: ziel.an, replyTo: mail.antwort_an || undefined, subject: ziel.betreff, html: mail.html, text: mail.text,
+      // Bei einem zweiten Versuch dieselbe Kennung: Kam die erste Mail doch an, erkennen viele Postfächer das Doppel.
+      messageId: `<${mail.id}@fitund.fun>`,
+      attachments: [
+        { filename: MAIL_LOGO, content: logo, cid: MAIL_LOGO, contentType: "image/png", contentDisposition: "inline" },
+        ...(pdf ? [{ filename: mail.pdf, content: pdf, contentType: "application/pdf" }] : []),
+      ],
+    });
+    return { status: "gesendet" };
+  } catch (e) {
+    const { responseCode, response, command, message } = e as SmtpFehler;
+    // 4xx heisst «später nochmals», 5xx ist endgültig. «API»: schon vor dem Senden als ungültig erkannt.
+    if (responseCode) return responseCode < 500 ? nochmals(response ?? message) : { status: "fehler", fehler: response ?? message };
+    if (command === "API") return { status: "fehler", fehler: message };
+    // Die Verbindung brach mittendrin ab. Ob die Mail hinausging, weiss niemand: nicht nochmals senden.
+    return { status: "unklar", fehler: "Keine Antwort vom Mailserver: vielleicht trotzdem verschickt." };
+  }
 }
 
 let laeuft: Promise<void> | null = null;

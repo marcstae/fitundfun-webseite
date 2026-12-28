@@ -6,7 +6,7 @@
 #   Auf dem Server, im Ordner der Testseite:
 #     bash scripts/testseite.sh einrichten   einmalig: .env mit eigenen Schlüsseln
 #     bash scripts/testseite.sh login        Passwort für den Browser-Login setzen
-#     bash scripts/testseite.sh mail         Schlüssel von SMTP2GO und erlaubte Testadressen setzen
+#     bash scripts/testseite.sh mail         SMTP-Benutzer von SMTP2GO und erlaubte Testadressen setzen
 #     bash scripts/testseite.sh start        bauen und starten
 #     bash scripts/testseite.sh daten        neuestes Backup der echten Seite einspielen (ersetzt alle Testdaten)
 set -euo pipefail
@@ -63,7 +63,8 @@ REVALIDATE_SECRET=$(openssl rand -hex 32)
 TEST_LOGIN_HASH='$(verschluesseln "$(openssl rand -hex 24)")'
 # Nur an diese Adressen gehen Mails, kommagetrennt. Alles andere landet bei der ersten.
 MAIL_NUR_AN=
-SMTP2GO_API_KEY=
+SMTP2GO_BENUTZER=
+SMTP2GO_PASSWORT=
 ENV
   echo "Weiter mit: bash scripts/testseite.sh login"
 }
@@ -86,20 +87,30 @@ login() {
   if [ -n "$(docker ps -q --filter "name=^${STACK}-web$")" ]; then env_laden; compose up -d tor; fi
 }
 
+# Nur anmelden, nichts verschicken. Die Zugangsdaten gehen über stdin, nicht in die Prozessliste.
+smtp_pruefen() {
+  local u=${1//\\/\\\\} p=${2//\\/\\\\}
+  printf 'url = "%s"\nuser = "%s:%s"\nrequest = "NOOP"\n' "${SMTP2GO_URL:-smtps://mail.smtp2go.com:465}" "${u//\"/\\\"}" "${p//\"/\\\"}" |
+    curl -sS -m 30 -o /dev/null -K -
+}
+
 mail() {
   env_laden
-  local schluessel an adresse="[^][:space:],*'@]+@[^][:space:],*'@]+"
-  read -rsp "API-Schlüssel von SMTP2GO, beginnt mit «api-» (bleibt unsichtbar): " schluessel; echo
-  schluessel=${schluessel//[[:space:]]/}
-  [[ "$schluessel" =~ ^api-[A-Za-z0-9_-]{16,}$ ]] ||
-    { echo "Kein API-Schlüssel (${#schluessel} Zeichen gelesen). Bei SMTP2GO unter «Sending → API Keys», nicht das SMTP-Passwort. Nichts geändert." >&2; exit 1; }
+  local benutzer passwort an adresse="[^][:space:],*'@]+@[^][:space:],*'@]+"
+  read -rp "SMTP-Benutzer von SMTP2GO: " benutzer
+  read -rsp "Passwort dazu (bleibt unsichtbar): " passwort; echo
   read -rp "Testmails nur an diese E-Mail-Adresse (mehrere mit Komma): " an
   an=${an// /}
+  # Die .env setzt Werte in einfache Anführungszeichen.
+  [ -n "$benutzer" ] && [ -n "$passwort" ] && [[ "$benutzer$passwort" != *"'"* ]] ||
+    { echo "Benutzer oder Passwort ist leer oder enthält das Zeichen '. Nichts geändert." >&2; exit 1; }
   # Nie «*»: Von der Testseite ginge sonst Post an echte Familien.
   [[ "$an" =~ ^$adresse(,$adresse)*$ ]] || { echo "Das ist keine E-Mail-Adresse. Nichts geändert." >&2; exit 1; }
-  setzen SMTP2GO_API_KEY "$schluessel"
+  smtp_pruefen "$benutzer" "$passwort" || { echo "Anmeldung bei SMTP2GO fehlgeschlagen. Nichts geändert." >&2; exit 1; }
+  setzen SMTP2GO_BENUTZER "$benutzer"
+  setzen SMTP2GO_PASSWORT "$passwort"
   setzen MAIL_NUR_AN "$an"
-  echo "Gesetzt. Testmails gehen nur an: $an"
+  echo "Anmeldung bei SMTP2GO klappt. Testmails gehen nur an: $an"
   if [ -n "$(docker ps -q --filter "name=^${STACK}-web$")" ]; then env_laden; compose up -d --wait web; fi
 }
 

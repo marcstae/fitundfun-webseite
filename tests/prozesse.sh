@@ -9,8 +9,8 @@ stoppe_server() {
 
 starte_next() {
   export TZ=Europe/Zurich NEXT_PUBLIC_PB_URL=$P PB_INTERNAL_URL=$P WEB_INTERNAL_URL=http://localhost:3100 SITE_URL=http://localhost:3100
-  # Mails gehen nur an die nachgebaute Schnittstelle (tests/mailserver.mjs), nie nach draussen.
-  export SMTP2GO_URL=http://127.0.0.1:8025 SMTP2GO_API_KEY=test MAIL_NUR_AN="${MAIL_NUR_AN-*}"
+  # Mails gehen nur an den nachgebauten Mailserver (tests/mailserver.mjs), nie nach draussen.
+  export SMTP2GO_URL=smtp://127.0.0.1:8025 SMTP2GO_BENUTZER=test SMTP2GO_PASSWORT=test MAIL_NUR_AN="${MAIL_NUR_AN-*}"
   export FAMILY_ACCESS_SECRET="$(cat "$S/fam-secret")" REVALIDATE_SECRET="$(cat "$S/rev-secret")"
   nohup node "$R/node_modules/next/dist/bin/next" start -H 127.0.0.1 -p 3100 >> "$S/next.log" 2>&1 < /dev/null &
   echo $! > "$S/next.pid"

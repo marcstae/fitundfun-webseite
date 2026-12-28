@@ -12,8 +12,9 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
   const [liste, setListe] = React.useState<Vorschlag[]>([]);
   const [aktiv, setAktiv] = React.useState(-1);
   const feld = React.useRef<HTMLInputElement>(null);
-  const suche = React.useRef<{ uhr?: ReturnType<typeof setTimeout>; ab?: AbortController }>({});
-  const zu = () => { clearTimeout(suche.current.uhr); suche.current.ab?.abort(); setListe([]); setAktiv(-1); };
+  const suche = React.useRef<{ uhr?: ReturnType<typeof setTimeout>; ab?: AbortController; nr: number; gezeigt: number }>({ nr: 0, gezeigt: 0 });
+  const zeige = (neu: Vorschlag[]) => { setListe(neu); setAktiv(-1); };
+  const zu = () => { clearTimeout(suche.current.uhr); suche.current.ab?.abort(); suche.current.ab = undefined; zeige([]); };
   React.useEffect(() => { const s = suche.current; return () => { clearTimeout(s.uhr); s.ab?.abort(); }; }, []);
 
   // Beim automatischen Ausfüllen kommen PLZ und Ort erst nach der Strasse. Die Suche braucht den neuesten Stand.
@@ -21,22 +22,26 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
   React.useEffect(() => { neuester.current = kontakt; }, [kontakt]);
 
   const suchen = (strasse: string, mitOrt: boolean) => {
-    zu();
-    if (strasse.trim().length < 3) return;
+    // Laufende Abfragen und die bisherige Liste bleiben: Eine Antwort dauert länger als der nächste Buchstabe,
+    // sonst sähe man beim Tippen nie Vorschläge.
+    clearTimeout(suche.current.uhr);
+    if (strasse.trim().length < 3) return zu();
     const plzVorher = kontakt.plz;
     suche.current.uhr = setTimeout(async () => {
       if (document.activeElement !== feld.current) return;
-      const { plz, ort } = neuester.current, ab = (suche.current.ab = new AbortController());
+      const { plz, ort } = neuester.current, ab = (suche.current.ab ??= new AbortController()), nr = ++suche.current.nr;
       const q = mitOrt || plz !== plzVorher ? `${strasse.trim()} ${plz} ${ort}`.trim() : strasse.trim();
       try {
         const antwort = await fetch("/api/adresse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q }), signal: ab.signal });
         const neu = antwort.ok ? ((await antwort.json()) as Vorschlag[]) : [];
+        if (ab.signal.aborted || nr < suche.current.gezeigt || document.activeElement !== feld.current) return;
+        suche.current.gezeigt = nr;
         // Steht genau diese Adresse schon da, ist sie richtig, und es gibt nichts vorzuschlagen.
-        if (ab.signal.aborted || document.activeElement !== feld.current || neu.some((v) => v.strasse === strasse.trim() && v.plz === plz)) return;
-        setListe(neu);
+        if (neu.some((v) => v.strasse === strasse.trim() && v.plz === plz)) return zeige([]);
+        zeige(neu);
         // Auf dem Handy verdeckt die Tastatur die untere Hälfte: Feld nach oben, damit die Vorschläge sichtbar sind.
         if (neu.length && matchMedia("(pointer: coarse)").matches) feld.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-      } catch { /* ohne Vorschläge weitertippen */ }
+      } catch { if (!ab.signal.aborted && nr === suche.current.nr) zeige([]); /* ohne Vorschläge weitertippen */ }
     }, 200);
   };
   const waehlen = (v: Vorschlag) => {

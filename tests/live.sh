@@ -13,9 +13,15 @@ X
 cat > "$T/bin/gh" <<'X'
 #!/usr/bin/env bash
 echo "gh $*" >> "$T/gh.log"
-case "$*" in "pr view"*) [ -e "$T/pr" ] && echo "https://example.invalid/pr/1" || exit 1 ;; "pr create"*) touch "$T/pr" ;; "pr checks"*) [ ! -e "$T/ci-rot" ] ;; esac
+case "$*" in
+  "pr list"*"--state open"*) [ ! -e "$T/pr" ] || echo "https://example.invalid/pr/1" ;;
+  "pr create"*) touch "$T/pr" "$T/ci-kommt-noch"; echo "https://example.invalid/pr/1" ;;
+  "pr checks"*) if [ -e "$T/ci-kommt-noch" ]; then rm "$T/ci-kommt-noch"; echo "no checks reported on the 'neu' branch" >&2; exit 1; fi; [ ! -e "$T/ci-rot" ] ;;
+  *) echo "unerwartet: gh $*" >&2; exit 1 ;;
+esac
 X
 printf '#!/usr/bin/env bash\nshift 0; exec "$@"\n' > "$T/bin/setsid"
+printf '#!/bin/sh\n' > "$T/bin/sleep" # nicht wirklich warten
 chmod +x "$T"/bin/*; export PATH="$T/bin:$PATH" SERVER=test
 
 git init -q --bare "$T/origin.git"; git -C "$T/origin.git" symbolic-ref HEAD refs/heads/main
@@ -59,4 +65,8 @@ soll "nicht, während jemand speichert" 1 "wurde gespeichert"
 (cd "$T/server/docker-compose/fitundfun-webseite"; log /api/files/token)
 soll "nach dem Merge: ausrollen und prüfen" 0 "Live:"
 [ "$(tail -n 2 "$T/deploy.log" | tr '\n' ' ')" = "neues deploy geprüft " ] || { echo "✘ Reihenfolge oder altes deploy.sh"; cat "$T/deploy.log"; exit 1; }
+# Nächste Freigabe aus demselben Zweig: Der alte Pull Request ist gemergt, es braucht einen neuen.
+rm "$T/pr"; git fetch -q; git merge -q --ff-only origin/main; echo c > c; git add -A; git commit -qm c; test_auf
+soll "zweite Freigabe aus demselben Zweig" 0 "Freigeben mit Merge"
+[ "$(grep -c 'pr create' "$T/gh.log")" = 2 ] || { echo "✘ kein neuer Pull Request"; exit 1; }
 echo "✔ live: alle Schritte in der richtigen Reihenfolge"

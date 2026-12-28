@@ -196,12 +196,15 @@ try {
   // Adressvorschläge, mit nachgestellter Antwort: Tests brauchen kein Internet.
   assert.equal((await fetch(W + "/api/adresse", { method: "POST", headers: { Origin: "https://example.invalid" }, body: '{"q":"Musterweg"}' })).status, 403);
   assert.deepEqual(await (await fetch(W + "/api/adresse", { method: "POST", headers: { Origin: W }, body: '{"q":"M"}' })).json(), []);
-  await js(`(() => { const echt = window.fetch; window.fetch = (u, o) => String(u) !== "/api/adresse" ? echt(u, o) : window.adresseAus ? Promise.reject(new TypeError("weg")) : Promise.resolve(Response.json([{ strasse: "Musterweg ", plz: "5000", ort: "Aarau" }, { strasse: "Musterweg 12", plz: "8000", ort: "Zürich" }])); })()`);
+  await js(`(() => { const echt = window.fetch; window.fetch = (u, o) => String(u) !== "/api/adresse" ? echt(u, o) : window.adresseAus ? Promise.reject(new TypeError("weg")) : new Promise((r) => setTimeout(r, window.adresseMs || 0)).then(() => Response.json([{ strasse: "Musterweg ", plz: "5000", ort: "Aarau" }, { strasse: "Musterweg 12", plz: "8000", ort: "Zürich" }])); })()`);
   const tippe = async (t) => { await js("document.getElementById('kontakt.strasse').focus()"); for (const z of t) await send("Input.insertText", { text: z }); };
   const vorschlaege = () => js("document.querySelectorAll('[role=option]').length"), adresse = () => js("['strasse', 'plz', 'ort'].map((n) => document.getElementById('kontakt.' + n).value).join('|')");
-  await tippe("Musterw");
-  assert.ok(await bis(async () => (await vorschlaege()) === 2));
+  await js("window.adresseMs = 400");
+  for (const z of "Musterw") { await tippe(z); await sleep(260); }
+  assert.equal(await vorschlaege(), 2, "Vorschläge schon beim Tippen, auch wenn die Antwort länger dauert als der nächste Buchstabe");
   await passt("Adressvorschläge");
+  await tippe("e");
+  assert.equal(await vorschlaege(), 2, "beim Weitertippen bleibt die Liste stehen, bis die neue da ist");
   await js("document.querySelectorAll('[role=option]')[0].click()");
   assert.ok(await bis(async () => (await adresse()) === "Musterweg |5000|Aarau" && (await vorschlaege()) === 0));
   // Wort aus der iPhone-Tastatur: kein Tastendruck, trotzdem Vorschläge. Danach stimmt die Adresse genau: still.

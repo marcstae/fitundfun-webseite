@@ -43,10 +43,15 @@ vorbereiten() {
   fi
 
   git push -q -u origin "$zweig"
-  gh pr view "$zweig" --json url --jq .url >/dev/null 2>&1 || gh pr create --base main --head "$zweig" --fill
+  # Nur offene: «gh pr view» fände auch den schon gemergten Pull Request der letzten Freigabe.
+  local pr
+  pr=$(gh pr list --head "$zweig" --state open --json url --jq '.[0].url // empty')
+  [ -n "$pr" ] || pr=$(gh pr create --base main --head "$zweig" --fill)
   echo "CI läuft, rund drei Minuten …"
-  gh pr checks "$zweig" --watch --fail-fast >/dev/null || halt "Die CI ist nicht grün: $(gh pr view "$zweig" --json url --jq .url)"
-  echo "✔ CI grün. Freigeben mit Merge: $(gh pr view "$zweig" --json url --jq .url)"
+  # Gleich nach dem Eröffnen kennt GitHub die Prüfungen noch nicht.
+  for _ in {1..24}; do [[ "$(gh pr checks "$pr" 2>&1)" == *"no checks reported"* ]] || break; sleep 5; done
+  gh pr checks "$pr" --watch --fail-fast >/dev/null || halt "Die CI ist nicht grün: $pr"
+  echo "✔ CI grün. Freigeben mit Merge: $pr"
   echo "Danach nochmals: SERVER=$SERVER bash scripts/live.sh"
 }
 

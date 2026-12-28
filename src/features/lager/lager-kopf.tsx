@@ -1,19 +1,23 @@
-import { CalendarDays, MoonStar, UsersRound } from "lucide-react";
-import { formatDateRangeWithDays, tageBis } from "@/lib/datum";
+import { ArrowUpRight, CalendarDays, MapPin, MoonStar, UsersRound } from "lucide-react";
+import { formatDateRangeWithDays, formatTag, tageBis } from "@/lib/datum";
+import { cn } from "@/lib/utils";
 import type { LagerRecord } from "@/lib/pb-types";
 import type { Schneestand } from "./schnee";
 import type { Pistenbericht } from "./pisten";
 import { Bergbericht } from "./bergbericht";
 import styles from "./lager-kopf.module.css";
 
-export function LagerKopf({ lager, schnee, pisten }: {
+export function LagerKopf({ lager, haus, schnee, pisten }: {
   lager: LagerRecord;
+  haus: { name: string; url: string };
   schnee: Schneestand | null;
   pisten: Pistenbericht | null;
 }) {
   const hinweis = pisten ? "" : countdown(lager);
+  const archiv = lager.status === "archiviert";
+  const angaben = hinweis || lager.teilnehmer || schnee?.messung || pisten;
   return (
-    <div className={`${styles.rahmen} mx-auto max-w-2xl px-3 pt-3 sm:px-6 sm:pt-6`}>
+    <div className={`${styles.rahmen} mx-auto max-w-2xl px-3 pt-3 sm:px-6 sm:pt-6 lg:max-w-6xl lg:px-8`}>
       <header className={styles.pass}>
         <div className={styles.bild}>
           <p className={styles.status}>Brigels · {statusLabel(lager, !!pisten)}</p>
@@ -24,21 +28,36 @@ export function LagerKopf({ lager, schnee, pisten }: {
               <span>{formatDateRangeWithDays(lager.datum_von, lager.datum_bis)}</span>
             </p>
           ) : null}
+          {!pisten && lager.teilnehmer ? (
+            <p className={cn(styles.datum, styles.breit)}>
+              <UsersRound className="size-[1.1em] shrink-0" aria-hidden />
+              {lager.teilnehmer} Teilnehmende
+            </p>
+          ) : null}
         </div>
-        <div className={hinweis || lager.teilnehmer || schnee?.messung || pisten ? styles.leiste : undefined}>
+        <div className={angaben ? cn(styles.leiste, archiv && styles.schmal) : undefined}>
           {hinweis ? (
             <span>
               <span className={styles.nacht}><MoonStar className="size-[1.22em]" aria-hidden /></span>
               {hinweis}
+              {tageBis(lager.datum_von) > 0 && (
+                <span className={cn(styles.detail, styles.breit)}>bis {formatTag(lager.datum_von)}</span>
+              )}
             </span>
           ) : null}
           {!pisten && lager.teilnehmer ? (
-            <span>
+            <span className={styles.schmal}>
               <UsersRound aria-hidden />
               {lager.teilnehmer} Teilnehmende
             </span>
           ) : null}
           {schnee && <Bergbericht schnee={schnee} pisten={pisten} />}
+          {angaben && !archiv ? (
+            <a href={haus.url} target="_blank" rel="noopener noreferrer" className={styles.breit}>
+              <span className={styles.wert}><MapPin aria-hidden />{haus.name}</span>
+              <span className={styles.detail}>Weg in Google Maps <ArrowUpRight aria-hidden /></span>
+            </a>
+          ) : null}
         </div>
       </header>
       {lager.titel && lager.titel !== `Lager ${lager.jahr}` ? (

@@ -21,8 +21,8 @@ export function Fotogalerie({ fotos, jahr, loeschen }: {
 
   if (!fotos.length) return null;
   return (
-    <div>
-      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+    <div className="@container">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 @3xl:grid-cols-6">
         {(alle ? fotos : fotos.slice(0, 6)).map((bild, i) => (
           <button key={bild.id} type="button" aria-label={titel(bild, i)} aria-haspopup="dialog"
             className="aspect-[4/3] overflow-hidden rounded-xl bg-ink/5 focus-visible:outline-2 focus-visible:outline-accent"

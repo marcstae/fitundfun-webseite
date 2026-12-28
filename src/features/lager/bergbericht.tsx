@@ -77,7 +77,7 @@ export function Bergbericht({ schnee, pisten }: { schnee: Schneestand; pisten: P
           title="Naturschnee in Val Miez auf 2191 m · WSL-Institut für Schnee- und Lawinenforschung SLF"
         >
           <span className={styles.wert}>
-            <Snowflake aria-hidden />{messung.cm} cm<span className="sr-only"> Naturschnee</span>
+            <Snowflake aria-hidden />{messung.cm} cm<span className={pisten ? "sr-only" : styles.wort}> Naturschnee</span>
             <span className="text-xs text-muted underline underline-offset-2">SLF</span>
           </span>
           <span className={styles.detail}>

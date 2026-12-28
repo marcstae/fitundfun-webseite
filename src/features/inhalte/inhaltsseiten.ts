@@ -30,7 +30,21 @@ export const ICONS = {
 export type IconKey = keyof typeof ICONS;
 const ICON_KEYS = Object.keys(ICONS) as IconKey[];
 
-export type Eintrag = { icon: IconKey; titel: string; text: string };
+/** bild: Kennung des eigenen Fotos. Die Datei in seiten.bilder heisst «<bild>_<zufällig>.jpg». */
+export type Eintrag = { icon: IconKey; titel: string; text: string; bild?: string };
+
+/** Illustrationen für Hinweise ohne eigenes Foto. */
+export const MOTIVE: Partial<Record<IconKey, string>> = {
+  auto: "/lagerhaus/ankunft.webp",
+  essen: "/lagerhaus/lunch.webp",
+  bett: "/lagerhaus/dachzimmer.webp",
+  spiel: "/lagerhaus/spielraum.webp",
+};
+
+/** Dateiname des eigenen Fotos, sobald es gespeichert ist. */
+export function fotoDatei(bilder: string[] | undefined, { bild }: Pick<Eintrag, "bild">) {
+  return bild ? bilder?.find((name) => name.startsWith(bild + "_")) : undefined;
+}
 
 export type LagerhausInhalt = {
   name: string;
@@ -115,7 +129,8 @@ function eintraege(wert: unknown, standard: Eintrag[]): Eintrag[] {
     const beschreibung = text(e.text, "");
     if (!titel && !beschreibung) return [];
     const icon = ICON_KEYS.includes(e.icon as IconKey) ? (e.icon as IconKey) : "info";
-    return [{ icon, titel, text: beschreibung }];
+    const bild = /^foto\d+$/.test(text(e.bild, "")) ? { bild: text(e.bild, "") } : {};
+    return [{ icon, titel, text: beschreibung, ...bild }];
   });
 }
 
@@ -181,7 +196,7 @@ export function sichtbarerKontakt(kontakt: KontaktRecord, zugang: boolean) {
 export const INHALTSSEITEN_BEREICHE = [
   { key: "archiv", label: "Lagerarchiv", text: "Texte der Übersicht «Alle Lagerjahre». Die Jahreszahlen und Lagerkarten folgen den veröffentlichten und archivierten Lagern.", seite: "/lager" },
   { key: "links", label: "Nützliche Links", text: "Erscheinen auf jeder Lagerseite unter «Nützliche Links».", seite: null },
-  { key: "lagerhaus", label: "Lagerhaus", text: "Hausbild, Adresse, Kurzfakten und Infos fürs Lager.", seite: "/lagerhaus" },
+  { key: "lagerhaus", label: "Lagerhaus", text: "Name, Adresse, Kurzfakten und Infos mit Fotos.", seite: "/lagerhaus" },
   { key: "kontakt", label: "Kontakt", text: "Überschrift, Kontaktpersonen und Gruppen.", seite: "/kontakt" },
 ] as const;
 

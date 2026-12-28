@@ -7,6 +7,7 @@ import { getSchneehoehe } from "./schnee";
 import { getPistenbericht } from "./pisten";
 import { isValidHttpUrl, youtubeId } from "@/lib/url";
 import { sanitizeRichText } from "@/lib/sanitize";
+import { cn } from "@/lib/utils";
 import type { LagerRecord } from "@/lib/pb-types";
 import { YoutubeClickToPlay } from "@/components/youtube-click-to-play";
 import { FamilyUnlock } from "@/features/auth/family-unlock";
@@ -44,6 +45,8 @@ export async function LagerDetail({ lager, weiter, fotos }: {
   const altLink = lager.quelle_url && isValidHttpUrl(lager.quelle_url) ? lager.quelle_url : "";
   const weiterId = weiter && WEITER.test(weiter) ? weiter.split("/")[4] : "";
   const vonFotos = fotos === "1";
+  const zeigeDokumente = lager.status !== "archiviert" || documentResult?.items.length !== 0;
+  const zeigeInfos = !!(beschreibung || aktivitaeten.length);
   const zeigeAlbum = locked ? documentResult?.hasProtectedPhoto || archiv?.gesperrt : validFotosUrl;
 
   return (
@@ -54,17 +57,18 @@ export async function LagerDetail({ lager, weiter, fotos }: {
         </div>
       ) : null}
 
-      <LagerKopf lager={lager} schnee={schnee} pisten={pisten} />
+      <LagerKopf lager={lager} haus={{ name: haus.name, url: mapsUrl(haus) }} schnee={schnee} pisten={pisten} />
 
-      <div className="mx-auto max-w-2xl space-y-8 px-3 pt-3 sm:space-y-10 sm:px-6">
-        {lager.status !== "archiviert" || documentResult?.items.length !== 0 ? (
-          <section id="dokumente" aria-labelledby="dokumente-titel" className={ANKER}>
+      {/* Am Desktop zuerst, was zum Lager gehört: Dokumente und Fotos, darunter Infos und Links nebeneinander. */}
+      <div className="mx-auto flex max-w-2xl flex-col gap-8 px-3 pt-3 sm:gap-10 sm:px-6 lg:grid lg:max-w-6xl lg:grid-cols-2 lg:gap-x-6 lg:px-8 lg:pt-8">
+        {zeigeDokumente ? (
+          <section id="dokumente" aria-labelledby="dokumente-titel" className={cn(ANKER, "lg:col-span-full")}>
             <h2 id="dokumente-titel" className={H2}>Dokumente</h2>
             <DokumentListe jahr={lager.jahr} dokumente={documentResult?.items} locked={locked} weiterId={weiterId} />
           </section>
         ) : null}
 
-        {beschreibung || aktivitaeten.length ? (
+        {zeigeInfos ? (
           <section id="infos" aria-labelledby="infos-titel" className={ANKER}>
             <h2 id="infos-titel" className={H2}>Infos</h2>
             <div className="rounded-2xl bg-white p-5 sm:p-6">
@@ -91,7 +95,7 @@ export async function LagerDetail({ lager, weiter, fotos }: {
         ) : null}
 
         {zeigeAlbum || archiv?.bilder.length || validVideoUrl ? (
-          <section id="fotos" aria-labelledby="fotos-titel" className={ANKER}>
+          <section id="fotos" aria-labelledby="fotos-titel" className={cn(ANKER, "lg:col-span-full lg:row-start-2")}>
             <h2 id="fotos-titel" className={H2}>{(nurArchiv || archiv?.bilder.length) && !validVideoUrl ? "Fotos" : "Fotos & Video"}</h2>
             <div className="space-y-3">
               {zeigeAlbum ? (
@@ -130,11 +134,11 @@ export async function LagerDetail({ lager, weiter, fotos }: {
         ) : null}
 
         {links.length || altLink ? (
-          <section id="links" aria-labelledby="links-titel" className={ANKER}>
+          <section id="links" aria-labelledby="links-titel" className={cn(ANKER, !zeigeInfos && "lg:col-span-full")}>
             <h2 id="links-titel" className={H2}>Nützliche Links</h2>
-            <ul className="grid gap-2.5 sm:grid-cols-2">
+            <ul className={cn("grid gap-2.5 sm:grid-cols-2", zeigeInfos ? "lg:grid-cols-1" : "lg:grid-cols-3")}>
               {altLink ? (
-                <li className="sm:col-span-2">
+                <li className={cn("sm:col-span-2", zeigeInfos && "lg:col-span-1")}>
                   <a href={altLink} target="_blank" rel="noopener noreferrer" className={LINK_KARTE}>
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold">Fotos und Berichte</span>
@@ -159,8 +163,8 @@ export async function LagerDetail({ lager, weiter, fotos }: {
           </section>
         ) : null}
 
-        <nav aria-label="Weiter" className="space-y-2.5">
-          <a href={mapsUrl(haus)} target="_blank" rel="noopener noreferrer" className={LINK_KARTE}>
+        <nav aria-label="Weiter" className="space-y-2.5 lg:col-span-full">
+          <a href={mapsUrl(haus)} target="_blank" rel="noopener noreferrer" className={cn(LINK_KARTE, "lg:hidden")}>
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-sand text-accent">
               <MapPin className="size-5" aria-hidden />
             </span>

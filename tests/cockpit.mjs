@@ -83,6 +83,25 @@ if (process.env.TEST_DATEN === "synthetisch") {
     assert.match((await r.json()).data[feld].code, /mime_type/);
   }
   assert.equal((await lesen("einstellungen", stand.id)).hero_poster, stand.hero_poster);
+  // Lagerhaus-Fotos: Die Website findet eine Datei über die Kennung am Anfang ihres Namens.
+  const fotos = async (record, neu, weg) => {
+    const form = new FormData();
+    form.set("vorher", JSON.stringify(record));
+    if (neu) form.append("bilder+", new Blob([PNG], { type: "image/png" }), neu + ".png");
+    for (const name of weg) form.append("bilder-", name);
+    return fetch(W + "/api/cockpit/seiten/" + haus.id, {
+      method: "PATCH", headers: { Cookie: headers.Cookie, Origin: W, "X-Cockpit": "1" }, body: form,
+    });
+  };
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const vorFoto = await lesen("seiten", haus.id);
+  assert.equal((await fotos(vorFoto, "foto12", vorFoto.bilder)).status, 200);
+  const mitFoto = await lesen("seiten", haus.id);
+  assert.equal(mitFoto.bilder.length, 1);
+  assert.match(mitFoto.bilder[0], /^foto12_\w+\.png$/);
+  assert.equal((await fotos(vorFoto, "foto13", [])).status, 409);
+  assert.equal((await fotos(mitFoto, "", mitFoto.bilder)).status, 200);
+  assert.deepEqual((await lesen("seiten", haus.id)).bilder, []);
   console.log("✔ Einstellungen und Seiten erhalten fremde Änderungen und lehnen ungültige Bilder ab");
 }
 

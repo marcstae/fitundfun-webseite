@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archivTexte, LAGERHAUS_STANDARD, lagerhausInhalt, mapsUrl, NOTFALL_STANDARD, notfallKontakt, sichtbarerKontakt } from "./inhaltsseiten.ts";
+import { archivTexte, fotoDatei, LAGERHAUS_STANDARD, lagerhausInhalt, mapsUrl, NOTFALL_STANDARD, notfallKontakt, sichtbarerKontakt } from "./inhaltsseiten.ts";
 import type { KontaktRecord } from "../../lib/pb-types.ts";
 
 test("Archiv: nur fehlende Texte und leere Überschriften erhalten den Standard", () => {
@@ -27,6 +27,16 @@ test("lagerhausInhalt: ohne Daten die bisherigen Texte, gespeicherte Werte gepr�
   assert.equal(inhalt.infosTitel, "");
   assert.equal(inhalt.hinweis, "");
   assert.match(mapsUrl(inhalt), /query=Lagerhaus%20Albin%2C%20Via%20Cadruvi/);
+});
+
+test("Lagerhaus: eigenes Foto gehört über seine Kennung zum Hinweis", () => {
+  const info = { icon: "bett", titel: "Zimmer", text: "" };
+  const { infos } = lagerhausInhalt({ infos: [{ ...info, bild: "foto12" }, { ...info, bild: "../haus" }, { ...info, bild: 4 }] });
+  assert.deepEqual(infos, [{ ...info, bild: "foto12" }, info, info]);
+  const bilder = ["foto123_abcdefghij.jpg", "foto12_abcdefghij.jpg"];
+  assert.equal(fotoDatei(bilder, infos[0]), bilder[1]);
+  assert.equal(fotoDatei(bilder, infos[1]), undefined);
+  assert.equal(fotoDatei(undefined, infos[0]), undefined);
 });
 
 test("sichtbarerKontakt: geschützte Angaben nur mit Lagerpasswort", () => {

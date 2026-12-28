@@ -282,7 +282,7 @@ Für eine rückwirkende Korrektur reicht die alte Browserkennung allein nicht au
 
 ### E-24 Winterplakat für das Lagerhaus
 
-Die randlose Gestaltung ist seit dem 28. Dezember 2026 durch E-39 abgelöst. Plakat, Motive und Texte bleiben.
+Die randlose Gestaltung ist seit dem 28. Dezember 2026 durch E-39 abgelöst. Plakat, Motive und Texte bleiben. Statt eines Hausbilds gibt es seither Fotos für die einzelnen Hinweise (E-40).
 
 Am 14. Dezember 2026 wurde für `/lagerhaus` das Winterplakat gewählt (E-05). Das Motiv ist eine Illustration des Ferienheims Albin nach der [Winteransicht des Hauses](https://www.ferienheim-albin.ch/). Das Video und die Gestaltung der Startseite bleiben eigenständig. Das Plakat hat keine kleine Überschrift über dem Namen, damit unter den Knöpfen Luft bleibt. Das Haus heisst darauf «Lagerhaus Albin», der Routenknopf «Google Maps».
 
@@ -293,6 +293,8 @@ Die Symbole Anreise, Essen, Bett und Spiele bestimmen die Motive auch nach dem U
 Einträge mit Titel und Text lassen sich mit `details` und `summary` ohne JavaScript aufklappen. Einzelne Titel oder Texte bleiben direkt sichtbar. Das erste aufklappbare Thema ist beim Seitenaufruf offen.
 
 ### E-25 Lagerpass auf den Jahresseiten
+
+Motiv und Aufteilung am Desktop sind seit dem 28. Dezember 2026 durch E-40 abgelöst.
 
 Am 16. Dezember 2026 wurde für `/lager/[jahr]` der Lagerpass ohne Wappen gewählt. Das Motiv in `public/lagerpass.webp` ist eine generierte Illustration nach Fotos der [Bergbahnen Brigels](https://www.brigels-bergbahnen.ch/bilder-videos). Das Titelbild aus dem Cockpit bleibt auf der Startseite. Unter dem Datum stehen je nach Lager der Countdown, die Teilnehmerzahl und die aktuelle Schneehöhe mit Quellenangabe. Fehlen alle drei, entfällt dieser Teil des Passes.
 
@@ -404,8 +406,26 @@ Seit dem 21. Dezember 2026 prüft die [CI](../.github/workflows/ci.yml) mit [`np
 
 ### E-39 Lagerhaus im Stil der übrigen Seiten
 
+Adresse auf dem Plakat und Hausbild sind durch E-40 abgelöst.
+
 Am 28. Dezember 2026 wurde für `/lagerhaus` die breite Variante gewählt (E-05). Das Winterplakat steht jetzt in einer Karte wie der Lagerpass. Kurzfakten und Hinweise sehen aus wie die Dokumentenliste. Farben, Schriftgrössen, Knöpfe und Kopfzeile entsprechen den übrigen Seiten, die Sonderregeln für das Lagerhaus fallen weg. Die Kurzfakten verwenden dieselben Symbole wie das Cockpit. Nicht gewählt wurde eine schmale Spalte wie auf den Jahresseiten.
 
 Ab 1024 px steht das Bild links neben den Hinweisen. Sind alle zugeklappt, erscheint dort das Hausbild aus dem Cockpit oder ohne eigenes Foto die Anreise. Auf schmaleren Bildschirmen steht das Bild im geöffneten Hinweis. Das eigene Foto erscheint dort nur bei Symbolen ohne Illustration.
 
 Next.js verkleinert die Illustrationen passend zum Gerät. Bilder zugeklappter Hinweise laden erst beim Öffnen. Auf einem simulierten Handy mit gedrosseltem Netz war das Plakat nach 1,6 statt 4,1 Sekunden da, geladen wurden 493 statt 919 KB. Das eigene Hausbild kommt unverkleinert von PocketBase.
+
+### E-40 Neuer Lagerpass und eigene Fotos fürs Lagerhaus
+
+Am 28. Dezember 2026 wurden die neuen Karten gewählt (E-05). Text auf einem Bild braucht freie Fläche. Beim alten Lagerpass lag das Datum auf der Bergkante, beim Lagerhaus berührte die Adresse die Sonne.
+
+**Lagerpass:** Das Motiv in `public/lagerpass.webp` wurde neu generiert, für Handy und Desktop dasselbe. Der Sessellift hat jetzt ein Seil bergauf, ein Seil talwärts und Stützen, die beide tragen. Links ist der Himmel für den Text frei. Schmale Karten zeigen darum nur den rechten Teil des breiten Bildes. Auf dem Handy bleibt die Karte gleich hoch wie vorher. Nicht gewählt wurde eine höhere Karte mit eigenem Handymotiv.
+
+**Lagerseite am Desktop:** Ab 1024 px ist die Seite so breit wie das Lagerhaus und folgt drei Regeln. Was zusammengehört, steht beisammen: Der Pass beantwortet wann, wo und wie viel Schnee. Der Weg zum Lagerhaus steht deshalb im Streifen unter dem Bild statt am Seitenende, die Teilnehmerzahl beim Datum. Der Streifen hat gleich breite Felder wie die Kurzfakten beim Lagerhaus. Das Wichtigste kommt zuerst: Die Dokumente folgen direkt darunter in zwei Spalten, zuerst links von oben nach unten. Danach kommen die Fotos, zuletzt Infos und allgemeine Links nebeneinander. Alles richtet sich nach denselben Kanten und einer Mittellinie. Auf dem Handy bleibt die Reihenfolge aus E-01.
+
+Nicht gewählt wurde ein Pass mit weissem Abschnitt rechts und den Infos als Seitenspalte. Countdown und Schnee standen dort verloren im Leeren, der Weg zum Lagerhaus weit weg vom Datum. Grundlage sind Beobachtungen der Nielsen Norman Group: [Nähe](https://www.nngroup.com/articles/gestalt-proximity/) und [gemeinsame Fläche](https://www.nngroup.com/articles/common-region/) zeigen Zusammengehörigkeit, [rechte Spalten](https://www.nngroup.com/articles/fight-right-rail-blindness/) werden oft übersehen, und [gestreckte Handylayouts](https://www.nngroup.com/articles/content-dispersion/) kosten am Desktop Zeit.
+
+**Lagerhaus:** Die Adresse steht nicht mehr auf dem Plakat. Sie bleibt im Cockpit, weil der Google-Maps-Link sie braucht. Das Hausbild entfällt. Dafür kann jeder Hinweis unter «Gut zu wissen» ein eigenes Foto haben. Ohne Foto zeigen Anreise, Essen, Bett und Spiele weiterhin ihre Illustration, andere Symbole kein Bild.
+
+Das Cockpit verkleinert Fotos im Browser auf 1600 px und speichert sie als JPEG. Dabei fallen Aufnahmeort und Kameradaten weg. Ein Hinweis merkt sich sein Foto über eine Kennung, mit der auch der Dateiname in `seiten.bilder` beginnt. So bleibt es beim Umsortieren am richtigen Ort. Beim Speichern löscht das Cockpit Dateien, die kein Hinweis mehr verwendet, beim ersten Mal auch das frühere Hausbild.
+
+Fotos mit Personen gehören ins Cockpit und nicht ins öffentliche Repo. Screenshots aus Google Street View verwenden wir nicht. Google erlaubt auf Websites [nur die eingebettete Ansicht](https://about.google/brand-resource-center/products-and-services/geo-guidelines/).

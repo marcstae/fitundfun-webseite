@@ -50,7 +50,6 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
   const ort = `fitundfun-anmeldung-${lager.jahr}`;
   const [entwurf, setEntwurf] = React.useState<Entwurf | null>(null);
   const [fehler, setFehler] = React.useState<Fehler>({});
-  const [einverstanden, setEinverstanden] = React.useState(false);
   const [sendet, setSendet] = React.useState(false);
   const [meldung, setMeldung] = React.useState("");
   const [gesperrt, setGesperrt] = React.useState(false);
@@ -74,7 +73,7 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
     return () => removeEventListener("popstate", zurueck);
   }, []);
 
-  if (fertig) return <Danke fertig={fertig} jahr={lager.jahr} nochmals={() => { setFertig(null); setEntwurf(leer()); setEinverstanden(false); history.replaceState(null, "", location.pathname); }} />;
+  if (fertig) return <Danke fertig={fertig} jahr={lager.jahr} nochmals={() => { setFertig(null); setEntwurf(leer()); history.replaceState(null, "", location.pathname); }} />;
   if (!entwurf) return <div className="mt-6 h-96 animate-pulse rounded-2xl bg-white" aria-hidden />;
 
   const { kontakt, personen } = entwurf;
@@ -119,14 +118,8 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
     setTimeout(() => document.getElementById(`personen.${personen.length}.vorname`)?.focus(), 60);
   };
 
-  const allergie = personen.some((p) => p.allergien.trim());
   const senden = async () => {
     if (Object.keys(geprueft.fehler).length) return zeigeFehler(geprueft.fehler);
-    if (allergie && !einverstanden) {
-      setFehler({ einverstanden: "Bitte bestätigen" });
-      document.getElementById("einverstanden")?.focus();
-      return;
-    }
     setSendet(true);
     setMeldung("");
     try {
@@ -214,18 +207,8 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
               <label htmlFor="bemerkung" className="text-sm font-semibold text-ink">Bemerkung</label>
               <textarea id="bemerkung" rows={3} maxLength={2000} value={entwurf.bemerkung} onChange={(e) => aendern({ bemerkung: e.target.value })}
                 className="mt-1.5 block w-full rounded-xl border border-ink/15 bg-white px-4 py-3 text-base text-ink focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30" />
-              {allergie ? (
-                <div className="mt-3">
-                  <label htmlFor="einverstanden" className="flex min-h-12 cursor-pointer items-start gap-3 py-2 text-base leading-snug text-ink">
-                    <input id="einverstanden" type="checkbox" checked={einverstanden} aria-describedby={fehler.einverstanden ? "einverstanden-fehler" : undefined}
-                      onChange={(e) => { setEinverstanden(e.target.checked); vergessen("einverstanden"); }} className="size-6 shrink-0 accent-[var(--color-accent)]" />
-                    Lagerleitung und Küche dürfen die Allergien sehen.
-                  </label>
-                  {fehler.einverstanden ? <p id="einverstanden-fehler" className="text-sm font-semibold text-red-700">{fehler.einverstanden}</p> : null}
-                </div>
-              ) : null}
             </section>
-            <p className="px-1 text-sm leading-relaxed text-muted">Die Lagerleitung braucht die Angaben nur für dieses Lager. Allergien werden 60 Tage danach gelöscht.</p>
+            <p className="px-1 text-sm leading-relaxed text-muted">Lagerleitung und Küche brauchen die Angaben nur für dieses Lager. Allergien werden 60 Tage danach gelöscht.</p>
           </>
         ) : null}
 

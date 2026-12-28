@@ -199,9 +199,7 @@ try {
   await js("history.back()");
   assert.ok(await bis(() => js("!!document.querySelector('[aria-label=Bearbeiten]')")), "Zurück-Taste führt zu den Personen");
   await klick("Weiter");
-  await klick("Anmeldung absenden");
-  assert.match(await text(), /Bitte bestätigen/);
-  await js("document.getElementById('einverstanden').click()");
+  assert.equal(await js("document.querySelectorAll('input[type=checkbox]').length"), 0, "Allergien brauchen keine Zustimmung");
   const vorDemSenden = anzahl();
   await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
   await klick("Anmeldung absenden");

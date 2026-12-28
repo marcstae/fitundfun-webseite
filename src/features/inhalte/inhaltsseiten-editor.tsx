@@ -10,8 +10,7 @@ import type { SeiteRecord } from "@/lib/pb-types";
 export async function seiteSpeichern(
   seite: SeiteRecord | null,
   slug: string,
-  // bilder: [Datei] ersetzt die Bilder der Seite, [] entfernt sie.
-  data: Partial<Pick<SeiteRecord, "titel" | "inhalt">> & { daten?: object; bilder?: File[] }
+  data: Partial<Pick<SeiteRecord, "titel" | "inhalt">> & { daten?: object; bilder?: { neu: File[]; weg: string[] } }
 ) {
   const form = new FormData();
   if (seite) form.set("vorher", JSON.stringify(seite));
@@ -19,7 +18,8 @@ export async function seiteSpeichern(
   if (data.titel !== undefined) form.set("titel", data.titel);
   if (data.inhalt !== undefined) form.set("inhalt", data.inhalt);
   if (data.daten && Object.keys(data.daten).length) form.set("daten", JSON.stringify(data.daten));
-  if (data.bilder) form.set("bilder", data.bilder[0] ?? "");
+  for (const datei of data.bilder?.neu ?? []) form.append(seite ? "bilder+" : "bilder", datei);
+  for (const name of data.bilder?.weg ?? []) form.append("bilder-", name);
   return speichern<SeiteRecord>("seiten", seite?.id, form);
 }
 

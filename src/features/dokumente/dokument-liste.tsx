@@ -2,6 +2,7 @@ import { Download, Lock, LockOpen } from "lucide-react";
 import { documentHref } from "./links";
 import type { DokumentRecord } from "@/lib/pb-types";
 import { FamilyUnlock } from "@/features/auth/family-unlock";
+import { cn } from "@/lib/utils";
 
 export function DokumentListe({ jahr, dokumente, locked, weiterId }: {
   jahr: number;
@@ -21,7 +22,10 @@ export function DokumentListe({ jahr, dokumente, locked, weiterId }: {
   return (
     <>
       {/* Eine Liste in der Reihenfolge, die die Lagerleitung im Cockpit festlegt. */}
-      <ul className="divide-y divide-ink/[0.07] overflow-hidden rounded-2xl bg-white">
+      <ul
+        style={{ "--zeilen": Math.ceil(dokumente.length / 2) } as React.CSSProperties}
+        className={cn("divide-y divide-ink/[0.07] overflow-hidden rounded-2xl bg-white", dokumente.length > 1 && ZWEISPALTIG)}
+      >
         {dokumente.map((d) => (
           <DocumentRow
             key={d.id}
@@ -40,6 +44,10 @@ export function DokumentListe({ jahr, dokumente, locked, weiterId }: {
     </>
   );
 }
+
+// Am Desktop erst die linke, dann die rechte Spalte. Die Linie unter der letzten Zeile schneidet der Rand ab.
+const ZWEISPALTIG =
+  "lg:relative lg:grid lg:grid-flow-col lg:grid-cols-2 lg:grid-rows-[repeat(var(--zeilen),auto)] lg:divide-y-0 lg:*:shadow-[0_1px_0_rgb(16_38_65/7%)] lg:before:absolute lg:before:inset-y-0 lg:before:left-1/2 lg:before:w-px lg:before:bg-ink/[0.07]";
 
 const ROW =
   "flex min-h-[4.5rem] w-full items-center gap-2.5 px-3 py-3 text-left transition hover:bg-accent/5 active:bg-sand focus-visible:outline-offset-[-3px] min-[381px]:gap-3.5 min-[381px]:px-4";

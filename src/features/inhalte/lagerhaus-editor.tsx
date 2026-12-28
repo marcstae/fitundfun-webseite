@@ -12,12 +12,14 @@ import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save
 import { INHALT_ICONS } from "./inhalt-icons";
 import {
   type Eintrag,
+  fotoDatei,
   ICONS,
   type IconKey,
   LAGERHAUS_EINLEITUNG,
   LAGERHAUS_TITEL,
   type LagerhausInhalt,
   lagerhausInhalt,
+  MOTIVE,
 } from "./inhaltsseiten";
 import { publicFileUrl, isValidHttpUrl } from "@/lib/url";
 import { geaendert } from "@/lib/cockpit";
@@ -42,13 +44,10 @@ function formularAus(seite: SeiteRecord | null) {
 
 export function LagerhausEditor({ seite: initial }: { seite: SeiteRecord | null }) {
   const [seite, setSeite] = React.useState(initial);
-  const bildName = seite?.bilder?.[0] || "";
   const geladen = React.useMemo(() => formularAus(seite), [seite]);
-  const [bild, setBild] = React.useState<File | null>(null);
-  const [bildEntfernen, setBildEntfernen] = React.useState(false);
-  const { wert, setWert, dirty, nachSpeichern } = useFormular(geladen, !!bild || bildEntfernen);
-  const neuesBildUrl = useDateiUrl(bild);
-  const bildUrl = neuesBildUrl || (!bildEntfernen && bildName && seite ? publicFileUrl("seiten", seite.id, bildName) : "");
+  // Neu gewählte Fotos nach ihrer Kennung (Eintrag.bild), bis sie gespeichert sind.
+  const [fotos, setFotos] = React.useState<Record<string, File>>({});
+  const { wert, setWert, dirty, nachSpeichern } = useFormular(geladen);
   const { saving, run } = useSaveAction();
   const haus = wert.haus;
   const setHaus = <K extends keyof LagerhausInhalt>(key: K, value: LagerhausInhalt[K]) =>
@@ -78,53 +77,34 @@ export function LagerhausEditor({ seite: initial }: { seite: SeiteRecord | null 
         infos: ohneLeere(haus.infos),
       },
     };
+    const bilder = seite?.bilder ?? [];
     await run(async () => {
+      const neueFotos = neu.haus.infos.flatMap(({ bild }) =>
+        bild && fotos[bild] && !fotoDatei(bilder, { bild }) ? [verkleinert(fotos[bild], bild)] : []
+      );
       const saved = await seiteSpeichern(seite, "lagerhaus", {
         titel: !seite || neu.titel !== geladen.titel ? neu.titel : undefined,
         inhalt: !seite || neu.einleitung !== geladen.einleitung ? neu.einleitung : undefined,
         daten: geaendert(seite ? geladen.haus : null, neu.haus),
-        ...(bild ? { bilder: [bild] } : bildEntfernen ? { bilder: [] } : {}),
+        bilder: {
+          neu: await Promise.all(neueFotos),
+          // Ersetzte und entfernte Fotos, dazu das frühere Hausbild.
+          weg: bilder.filter((name) => !neu.haus.infos.some((info) => fotoDatei([name], info))),
+        },
       });
       setSeite(saved);
-      setBild(null);
-      setBildEntfernen(false);
       nachSpeichern(abgeschickt, formularAus(saved));
     });
   };
 
   return (
     <div className="space-y-5">
-      <Block titel="Winterplakat" text="Name und Adresse stehen auf dem Plakat. Am Computer erscheint das Hausbild, wenn alle Hinweise zugeklappt sind. Ohne Foto sieht man dort die Anreise.">
-        <fieldset disabled={saving} className="min-w-0">
-          <MediaField
-            label="Eigenes Hausbild"
-            current={bildEntfernen ? "" : bild?.name || bildName}
-            removeLabel="Eigenes Bild entfernen"
-            onRemove={() => {
-              setBild(null);
-              setBildEntfernen(true);
-            }}
-          >
-            <Dropzone
-              accept={BILDFORMATE}
-              formats="ein Bild (JPG, PNG oder WebP)"
-              maxSizeMB={5}
-              currentName={bildEntfernen ? null : bild?.name || bildName}
-              preview={bildUrl}
-              label="Bild wählen"
-              hint="JPG, PNG oder WebP bis 5 MB hierher ziehen oder"
-              onFile={(file) => {
-                setBild(file);
-                setBildEntfernen(false);
-              }}
-            />
-          </MediaField>
-        </fieldset>
+      <Block titel="Winterplakat" text="Der Name steht auf dem Plakat, darunter die Knöpfe zu Google Maps und zur Website des Hauses.">
         <Feld id="lh-name" label="Name des Hauses" value={haus.name} onChange={(v) => setHaus("name", v)} />
         <Feld
           id="lh-adresse"
           label="Adresse"
-          hinweis="Wird auch für den Google-Maps-Link auf der Lagerhaus- und den Lagerseiten verwendet."
+          hinweis="Für den Google-Maps-Link auf der Lagerhaus- und den Lagerseiten."
           value={haus.adresse}
           onChange={(v) => setHaus("adresse", v)}
         />
@@ -146,9 +126,29 @@ export function LagerhausEditor({ seite: initial }: { seite: SeiteRecord | null 
         <EintragListe name="Kurzfakt" eintraege={haus.fakten} onChange={(v) => setHaus("fakten", v)} />
       </Block>
 
-      <Block titel="Abschnitt mit Infos" text="Einträge mit Titel und Text lassen sich aufklappen. Die Symbole Anreise, Essen, Bett und Spiele zeigen eigene Illustrationen. Die übrigen zeigen das Hausbild.">
+      <Block titel="Abschnitt mit Infos" text="Einträge mit Titel und Text lassen sich aufklappen und zeigen dann ihr Foto. Ohne eigenes Foto erscheint bei Anreise, Essen, Bett und Spiele eine Illustration.">
         <Feld id="lh-infos-titel" label="Überschrift" hinweis="Leer lassen, um die Überschrift auszublenden." value={haus.infosTitel} onChange={(v) => setHaus("infosTitel", v)} />
-        <EintragListe name="Info" eintraege={haus.infos} onChange={(v) => setHaus("infos", v)} />
+        <EintragListe
+          name="Info"
+          eintraege={haus.infos}
+          onChange={(v) => setHaus("infos", v)}
+          zusatz={(info, aendern) => {
+            const datei = fotoDatei(seite?.bilder, info);
+            return (
+              <Fotofeld
+                disabled={saving}
+                neu={info.bild ? fotos[info.bild] : undefined}
+                gespeichert={seite && datei ? publicFileUrl("seiten", seite.id, datei) : ""}
+                illustration={MOTIVE[info.icon]}
+                onChange={(foto) => {
+                  const bild = foto ? "foto" + Date.now() : undefined;
+                  if (bild && foto) setFotos((f) => ({ ...f, [bild]: foto }));
+                  aendern({ bild });
+                }}
+              />
+            );
+          }}
+        />
       </Block>
 
       <Block titel="Fussnote" text="Kleiner Hinweis ganz unten, z. B. woher die Angaben stammen. Leer lassen für keine.">
@@ -160,14 +160,61 @@ export function LagerhausEditor({ seite: initial }: { seite: SeiteRecord | null 
   );
 }
 
+/** Handyfotos auf 1600 px verkleinern. Dabei fallen auch Aufnahmeort und Gerät aus der Datei. */
+async function verkleinert(foto: File, name: string) {
+  const bild = new Image();
+  bild.src = URL.createObjectURL(foto);
+  try {
+    await bild.decode();
+    const faktor = Math.min(1, 1600 / Math.max(bild.naturalWidth, bild.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bild.naturalWidth * faktor);
+    canvas.height = Math.round(bild.naturalHeight * faktor);
+    canvas.getContext("2d")!.drawImage(bild, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((fertig) => canvas.toBlob(fertig, "image/jpeg", 0.82));
+    if (!blob) throw new Error("Foto konnte nicht verkleinert werden");
+    return new File([blob], name + ".jpg", { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(bild.src);
+  }
+}
+
+function Fotofeld({ neu, gespeichert, illustration, disabled, onChange }: {
+  neu?: File;
+  gespeichert: string;
+  illustration?: string;
+  disabled: boolean;
+  onChange: (foto: File | null) => void;
+}) {
+  const eigenes = useDateiUrl(neu ?? null) || gespeichert;
+  return (
+    <fieldset disabled={disabled} className="min-w-0 sm:col-span-2">
+      <MediaField label="Foto" current={eigenes} removeLabel="Foto entfernen" onRemove={() => onChange(null)}>
+        <Dropzone
+          accept={BILDFORMATE}
+          formats="ein Bild (JPG, PNG oder WebP)"
+          maxSizeMB={25}
+          currentName={eigenes ? "Eigenes Foto" : illustration ? "Illustration" : null}
+          preview={eigenes || illustration}
+          label="Foto wählen"
+          hint="JPG, PNG oder WebP hierher ziehen oder"
+          onFile={onChange}
+        />
+      </MediaField>
+    </fieldset>
+  );
+}
+
 function EintragListe({
   name,
   eintraege,
   onChange,
+  zusatz,
 }: {
   name: string;
   eintraege: Eintrag[];
   onChange: (eintraege: Eintrag[]) => void;
+  zusatz?: (eintrag: Eintrag, aendern: (teil: Partial<Eintrag>) => void) => React.ReactNode;
 }) {
   const aendern = (index: number, teil: Partial<Eintrag>) =>
     onChange(eintraege.map((e, i) => (i === index ? { ...e, ...teil } : e)));
@@ -207,6 +254,7 @@ function EintragListe({
                     // Wächst mit dem Text (Chrome); andere Browser zeigen drei Zeilen.
                     className={`${FELD} field-sizing-content min-h-24 py-3 sm:col-span-2`}
                   />
+                  {zusatz?.(eintrag, (teil) => aendern(index, teil))}
                 </div>
               </div>
               <div className="mt-1 flex justify-end gap-1">

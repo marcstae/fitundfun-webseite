@@ -66,6 +66,11 @@ export function formatDateRangeWithDays(von: string | Date, bis: string | Date):
   return `${start} ${NB[a.getUTCMonth()]} – ${ende} ${NB[b.getUTCMonth()]}`;
 }
 
+/** «Samstag, 6. Februar» */
+export function formatTag(datum: string | Date): string {
+  return asDate(datum).toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+}
+
 /** Ganze Tage vom heutigen Zürcher Kalendertag bis zum Datum (negativ = vorbei). */
 export function tageBis(datum: string | Date, jetzt: Date = new Date()): number {
   const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" })

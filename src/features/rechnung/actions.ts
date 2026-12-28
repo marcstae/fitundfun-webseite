@@ -3,10 +3,11 @@
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { lagerAngaben } from "@/features/anmeldung/annehmen";
+import { anrede } from "@/features/anmeldung/personen";
 import { anmeldungenListe, anmeldungLaden } from "@/features/anmeldung/queries";
 import { requireEditor } from "@/features/auth/admin-auth";
 import { planungLaden } from "@/features/planung/queries";
-import { absaetze, GRUSS, mailInhalt } from "@/features/post/mail";
+import { absaetze, betragFeld, GRUSS, mailInhalt } from "@/features/post/mail";
 import { postVersenden } from "@/features/post/versand";
 import { formatTag } from "@/lib/datum";
 import { pbWebsite } from "@/lib/pb";
@@ -77,14 +78,14 @@ async function eineSenden(id: string): Promise<Antwort> {
   if (!reserviert.ok) return { ok: false, meldung: VERALTET };
   const { nummer } = (await reserviert.json()) as { nummer: string };
   const pdf = await pdfErzeugen(daten, nummer);
-  const vorname = r.an.name.split(" ")[0];
   const mail = {
     an: r.email, betreff: `Rechnung fürs Lager ${lager.jahr}`, pdf: `Rechnung-${nummer}.pdf`,
     ...mailInhalt({
       zeitraum: lagerAngaben(lager).zeitraum, titel: `Rechnung fürs Lager ${lager.jahr}`,
-      inhalt: absaetze(`Hoi ${vorname}`, `Im Anhang ist die Lagerrechnung.${ersetzt ? ` Sie ersetzt die Rechnung ${ersetzt}.` : ""} Stimmt etwas nicht, antworte einfach auf diese Mail.`),
+      inhalt: absaetze(`Hoi ${anrede(daten.anmeldung!.kontakt, daten.anmeldung!.personen.length)}`, `Im Anhang ist die Lagerrechnung.${ersetzt ? ` Sie ersetzt die Rechnung ${ersetzt}.` : ""} Stimmt etwas nicht, genügt eine Antwort auf diese Mail.`),
       gruss: GRUSS,
-      fakten: [["Betrag", `CHF ${franken(r.total)}`], ...(r.total > 0 ? [["Zahlbar bis", `${formatTag(r.frist)} ${r.frist.slice(0, 4)}`] as [string, string]] : []), ["Rechnung", nummer]],
+vorschau: `CHF ${franken(r.total)}${r.total > 0 ? `, zahlbar bis ${formatTag(r.frist)}` : ""}`,
+      teile: [betragFeld(r.total < 0 ? "Guthaben" : "Zu bezahlen", `CHF ${franken(Math.abs(r.total))}`, [...(r.total > 0 ? [["Zahlbar bis", `${formatTag(r.frist)} ${r.frist.slice(0, 4)}`] as [string, string]] : []), ["Rechnung", nummer]])],
     }),
   };
   const form = new FormData();

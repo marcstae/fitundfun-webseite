@@ -80,6 +80,7 @@ async function Lagerbetrieb() {
   const ohneRechnung = heute > planung.anmeldung_bis ? aktiv.filter((a) => !rechnungen.some((r) => r.anmeldung === a.id && r.status !== "storniert")).length : 0;
   const aufgaben = ([
     [post[0].length, "Mail zu einer Anmeldung nicht angekommen", "Mails zu Anmeldungen nicht angekommen", "/admin/anmeldungen"],
+    [aktiv.filter((a) => !a.bestaetigt).length, "Anmeldung noch nicht bestätigt", "Anmeldungen noch nicht bestätigt", "/admin/anmeldungen"],
     [post[1].length, "Rechnung nicht angekommen", "Rechnungen nicht angekommen", "/admin/rechnungen"],
     [post[2].length, "Rundmail-Adresse nicht erreicht", "Rundmail-Adressen nicht erreicht", "/admin/emails"],
     [rechnungen.filter((r) => r.status === "gesendet" && r.total > 0 && r.frist < heute).length, "Rechnung überfällig", "Rechnungen überfällig", "/admin/rechnungen"],

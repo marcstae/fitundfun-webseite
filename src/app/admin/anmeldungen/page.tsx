@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, Download, Plus, TriangleAlert } from "lucide-react";
 import { Seitenkopf } from "@/components/edit/seitenkopf";
 import { Button } from "@/components/ui/button";
+import { AlleBestaetigen } from "@/features/anmeldung/alle-bestaetigen";
 import { besonderes } from "@/features/anmeldung/besonderes";
 import { anmeldungenListe, offenePost, type Anmeldung } from "@/features/anmeldung/queries";
 import { fensterText, zusammenzug } from "@/features/anmeldung/zahlen";
@@ -22,6 +23,7 @@ export default async function AnmeldungenPage({ searchParams }: { searchParams: 
   const z = zusammenzug(aktiv.flatMap((a) => a.personen), zeitraum, planung?.tarife ?? null);
   // Dieselbe Adresse zweimal: vermutlich hat sich eine Familie doppelt angemeldet.
   const doppelt = new Set(aktiv.map((a) => a.kontakt.email.toLowerCase()).filter((e, i, l) => l.indexOf(e) !== i));
+  const offen = aktiv.filter((a) => !a.bestaetigt).length;
   const heute = zuerichTag();
   const fenster = planung && { ab: planung.anmeldung_ab, bis: planung.anmeldung_bis };
   const stand = fensterText(fenster, lager.status, heute);
@@ -29,6 +31,7 @@ export default async function AnmeldungenPage({ searchParams }: { searchParams: 
   return (
     <div>
       <Seitenkopf titel="Anmeldungen" pfad="/admin/anmeldungen" auswahl={auswahl} aktiv={lager.id}>
+        {offen ? <AlleBestaetigen lagerId={lager.id} anzahl={offen} /> : null}
         {aktiv.length ? <Button asChild variant="outline" className="bg-white"><a href={`/api/anmeldung/export?lager=${lager.id}`}><Download /> Excel</a></Button> : null}
         <Button asChild><Link href={`/admin/anmeldungen/neu?lager=${lager.id}`}><Plus /> Erfassen</Link></Button>
       </Seitenkopf>
@@ -81,7 +84,7 @@ function Reihe({ a, zeitraum, doppelt, mailProblem }: { a: Anmeldung; zeitraum: 
           {storniert ? null : <span className="block text-sm text-ink">{besonderes(a.personen, zeitraum).join(", ")}</span>}
           {hinweise.map((h) => <span key={h} className="mt-1 mr-2 inline-flex items-center gap-1 text-sm font-semibold text-red-800"><TriangleAlert className="size-4" aria-hidden /> {h}</span>)}
         </span>
-        <span className="hidden shrink-0 text-right text-sm text-muted sm:block">{storniert ? "Storniert" : ZEIT.format(new Date(a.created))}{a.quelle === "cockpit" && !storniert ? <span className="block">von Hand</span> : null}</span>
+        <span className="shrink-0 text-right text-sm text-muted">{storniert ? "Storniert" : <>{ZEIT.format(new Date(a.created))}<span className={cn("block font-semibold", a.bestaetigt ? "text-emerald-800" : "text-amber-900")}>{a.bestaetigt ? "bestätigt" : "noch offen"}</span></>}{a.quelle === "cockpit" && !storniert ? <span className="block">von Hand</span> : null}</span>
         <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
       </Link>
     </li>

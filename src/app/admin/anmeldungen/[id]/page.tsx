@@ -20,7 +20,7 @@ export default async function AnmeldungPage({ params, searchParams }: { params: 
     <div className="pb-4">
       <Link href={`/admin/anmeldungen?lager=${lager.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-ink"><ArrowLeft className="size-4" /> Anmeldungen {lager.jahr}</Link>
       <h1 className="camp-display mt-2 wrap-anywhere text-3xl text-ink sm:text-5xl">{a ? `${a.kontakt.vorname} ${a.kontakt.nachname}` : "Anmeldung erfassen"}</h1>
-      {a ? <p className="mt-2 text-sm font-semibold text-muted">{a.status === "storniert" ? "Storniert. " : ""}{a.quelle === "cockpit" ? "Von Hand erfasst" : "Eingegangen"} am {ZEIT.format(new Date(a.created))}</p> : null}
+      {a ? <p className="mt-2 text-sm font-semibold text-muted">{a.status === "storniert" ? "Storniert. " : ""}{a.quelle === "cockpit" ? "Von Hand erfasst" : "Eingegangen"} am {ZEIT.format(new Date(a.created))}{a.bestaetigt ? `, bestätigt am ${ZEIT.format(new Date(a.bestaetigt))}` : ""}</p> : null}
       {!lager.datum_von || !lager.datum_bis ? (
         <p className="mt-6 rounded-2xl bg-white p-5">Das Lager {lager.jahr} hat noch kein Datum. <Link href={`/admin/lager/${lager.id}`} className="font-bold text-accent">Datum eintragen</Link></p>
       ) : (

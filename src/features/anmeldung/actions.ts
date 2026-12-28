@@ -5,9 +5,9 @@ import { revalidatePath } from "next/cache";
 import { requireEditor } from "@/features/auth/admin-auth";
 import { postVersenden } from "@/features/post/versand";
 import { pbWebsite } from "@/lib/pb";
-import { anmeldungAendern, anmeldungSpeichern } from "./annehmen";
+import { anmeldungAendern, anmeldungBestaetigen, anmeldungSpeichern } from "./annehmen";
 import type { Fehler } from "./personen";
-import { anmeldungLaden, lagerLaden } from "./queries";
+import { anmeldungenListe, anmeldungLaden, lagerLaden } from "./queries";
 
 export type Antwort = { ok: true; id: string } | { ok: false; meldung: string; fehler?: Fehler };
 const ANGABEN = "Bitte die markierten Angaben prüfen.";
@@ -39,4 +39,17 @@ export async function nochmalsSenden(id: string, an: string): Promise<{ ok: bool
   if (antwort.ok) after(postVersenden);
   revalidatePath("/admin", "layout");
   return { ok: antwort.ok };
+}
+
+/** Definitiv zusagen: eine Anmeldung oder ohne `id` alle des Lagers, die noch offen sind. */
+export async function bestaetigen(lagerId: string, id?: string): Promise<{ ok: boolean; meldung: string }> {
+  await requireEditor();
+  const lager = await lagerLaden(lagerId);
+  if (!lager?.datum_von || !lager.datum_bis) return { ok: false, meldung: "Das Lager hat noch kein Datum." };
+  const offen = (await anmeldungenListe(lagerId)).filter((a) => a.status === "angemeldet" && !a.bestaetigt && (!id || a.id === id));
+  let n = 0;
+  for (const a of offen) if (await anmeldungBestaetigen(lager, a)) n++;
+  if (n) after(postVersenden);
+  revalidatePath("/admin", "layout");
+  return n ? { ok: true, meldung: n === 1 ? "Bestätigt, die Mail ist unterwegs" : `${n} bestätigt, die Mails sind unterwegs` } : { ok: false, meldung: "Hier gibt es nichts mehr zu bestätigen." };
 }

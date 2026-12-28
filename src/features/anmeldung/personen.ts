@@ -120,3 +120,6 @@ export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute
 
 /** Offen vom ersten bis und mit letztem Tag, Schweizer Zeit. Ohne Zeitraum geschlossen. */
 export const istOffen = ({ ab, bis }: { ab: string; bis: string }, heute: string) => !!ab && !!bis && ab <= heute && heute <= bis;
+
+/** «Hoi …»: eine Familie mit dem Nachnamen, eine einzelne Person mit dem Vornamen. */
+export const anrede = (kontakt: Pick<Kontakt, "vorname" | "nachname">, anzahl: number) => (anzahl === 1 ? kontakt.vorname : `Familie ${kontakt.nachname}`);

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { absaetze, betreffZeile, empfaenger, GRUSS, mailInhalt } from "./mail.ts";
+import { existsSync } from "node:fs";
+import { absaetze, betragFeld, betreffZeile, empfaenger, GRUSS, mailInhalt, marken, notiz, personenKarten, zeilen } from "./mail.ts";
 
 test("Nur mit «*» gehen Mails an die echte Adresse", () => {
   assert.deepEqual(empfaenger("familie@example.ch", "Hallo", "*"), { an: "familie@example.ch", betreff: "Hallo" });
@@ -10,12 +11,24 @@ test("Nur mit «*» gehen Mails an die echte Adresse", () => {
   assert.deepEqual(empfaenger("familie@example.ch", "Hallo", liste), { an: "marc@example.ch", betreff: "[Test, eigentlich an familie@example.ch] Hallo" });
 });
 
+const BOESE = '<script>1</script>"><img src=x onerror="1">';
+const karte = { name: BOESE, neben: BOESE, spalten: [["kalender", BOESE, BOESE]] as [ "kalender", string, string ][], achtung: BOESE, marken: [BOESE] };
+
 test("Angaben aus dem Formular landen nie als HTML in der Mail", () => {
-  const { html, text } = mailInhalt({ zeitraum: "5. – 12. Februar 2028", titel: "<b>Lager</b>", inhalt: absaetze('Hoi <img src=x onerror="1">'), fakten: [["Name", "<script>1</script>\nZeile 2"]] });
-  assert.ok(!/<script|<img src=x|<b>Lager/.test(html));
-  assert.ok(html.includes("&lt;script&gt;1&lt;/script&gt;<br>Zeile 2"));
-  assert.ok(text.includes("Name: <script>1</script>, Zeile 2"));
+  const teile = [marken([{ text: BOESE, warnen: true }]), personenKarten(BOESE, [karte]), zeilen(BOESE, [{ symbol: "mail", text: BOESE, url: `mailto:${BOESE}` }]), notiz(BOESE, BOESE + "\nZeile 2"), betragFeld(BOESE, BOESE, [[BOESE, BOESE]])];
+  const { html, text } = mailInhalt({ zeitraum: BOESE, titel: BOESE, vorschau: BOESE, inhalt: absaetze(BOESE), teile });
+  assert.ok(!/<script|<img src=x/.test(html));
+  assert.ok(html.includes("&lt;script&gt;1&lt;/script&gt;") && html.includes("<br>Zeile 2"));
+  assert.ok(text.includes("<script>1</script>"));
   assert.equal(betreffZeile("Hallo\r\nBcc: x@example.ch"), "Hallo Bcc: x@example.ch");
+});
+
+test("Jedes Bild einer Mail gibt es als Datei, und der Versand erkennt es", () => {
+  const { html } = mailInhalt({ zeitraum: "", titel: "x", inhalt: "", symbol: "fertig", teile: [personenKarten("P", [{ ...karte, spalten: [["kalender", "a", "b"], ["piste", "a", "b"], ["skipass", "a", "b"]] }]),
+    zeilen("", (["telefon", "mail", "ort", "dokument"] as const).map((symbol) => ({ symbol, text: "x" })))] }) ;
+  const namen = [...html.matchAll(/src="cid:([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(namen).size, 10);
+  for (const name of [...namen, "eingang.png"]) assert.ok(/^[a-z]+\.(png|jpg)$/.test(name) && existsSync(`public/mail/${name}`), name);
 });
 
 test("Text aus dem Editor bleibt formatiert und im Nur-Text lesbar", () => {
@@ -28,7 +41,7 @@ test("Text aus dem Editor bleibt formatiert und im Nur-Text lesbar", () => {
 });
 
 test("Automatische Mails enden mit dem Gruss, nach den Angaben", () => {
-  const { html, text } = mailInhalt({ zeitraum: "", titel: "Rechnung", inhalt: absaetze("Hoi Petra"), fakten: [["Betrag", "CHF 10.00"]], gruss: GRUSS });
+  const { html, text } = mailInhalt({ zeitraum: "", titel: "Rechnung", inhalt: absaetze("Hoi Petra"), teile: [betragFeld("Zu bezahlen", "CHF 10.00", [["Rechnung", "2028-001"]])], gruss: GRUSS });
   assert.ok(html.indexOf("CHF 10.00") < html.indexOf("Liebe Grüsse<br"));
-  assert.ok(text.endsWith("Betrag: CHF 10.00\n\nLiebe Grüsse\nAndreas Locher"));
+  assert.ok(text.endsWith("Zu bezahlen: CHF 10.00\nRechnung: 2028-001\n\nLiebe Grüsse\nAndreas Locher"));
 });

@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useAktion } from "@/components/edit/aktion";
 import { DirtySaveBar, useFormular } from "@/components/edit/save-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { erfassen, korrigieren } from "./actions";
+import { bestaetigen, erfassen, korrigieren } from "./actions";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
 import { alterAm, datumAusText, type Fehler, type Kontakt } from "./personen";
 import type { Anmeldung } from "./queries";
@@ -27,6 +28,7 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
   const [fehler, setFehler] = React.useState<Fehler>({});
   const [offen, setOffen] = React.useState(anmeldung ? -1 : 0);
   const [saving, setSaving] = React.useState(false);
+  const { laeuft, los } = useAktion();
   const setze = (neu: Partial<Formular>) => setWert((alt) => ({ ...alt, ...neu }));
   const vergessen = (praefix: string) => setFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !k.startsWith(praefix))));
 
@@ -59,6 +61,12 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
 
   return (
     <div className="space-y-5">
+      {anmeldung?.status === "angemeldet" && !anmeldung.bestaetigt ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button type="button" disabled={dirty || saving || laeuft} onClick={() => los(() => bestaetigen(lager.id, anmeldung.id), `Definitiv zusagen? Die Bestätigung geht an ${anmeldung.kontakt.email}.`)}><Check /> Bestätigen</Button>
+          {dirty ? <p className="text-sm font-semibold text-red-800">Zuerst speichern.</p> : null}
+        </div>
+      ) : null}
       <section className={KARTE}>
         <h2 className="mb-5 font-display text-2xl text-ink">Kontakt</h2>
         <KontaktFelder autofill={false} kontakt={f.kontakt} setKontakt={(kontakt) => { setze({ kontakt }); vergessen("kontakt"); }} fehler={fehler} />

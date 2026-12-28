@@ -28,7 +28,11 @@ routerAdd("POST", "/api/anmeldung", (e) => {
     record.set("status", "angemeldet");
     record.set("pdf", [pdf]);
     tx.save(record);
-    for (const mail of daten.post) require(`${__hooks}/post.js`).einlegen(tx, mail, "anmeldungen", record.id);
+    for (const mail of daten.post) {
+      // Der Knopf in der Mail an die Lagerleitung führt direkt zu dieser Anmeldung.
+      for (const feld of ["html", "text"]) mail[feld] = mail[feld].replaceAll("/admin/anmeldungen/__ID__", `/admin/anmeldungen/${record.id}`);
+      require(`${__hooks}/post.js`).einlegen(tx, mail, "anmeldungen", record.id);
+    }
     antwort = { id: record.id, neu: true };
   });
   return e.json(200, antwort);
@@ -48,6 +52,19 @@ routerAdd("PUT", "/api/anmeldung/{id}", (e) => {
   });
   return e.noContent(204);
 }, $apis.bodyLimit(8 << 20));
+
+// Definitive Zusage. Status und Mail entstehen zusammen, ein Doppelklick bestätigt einmal.
+routerAdd("POST", "/api/anmeldung/{id}/bestaetigen", (e) => {
+  require(`${__hooks}/zugang.js`).nurWebsite(e);
+  $app.runInTransaction((tx) => {
+    const record = tx.findRecordById("anmeldungen", e.request.pathValue("id"));
+    if (record.getString("status") !== "angemeldet" || record.getString("bestaetigt")) throw new ApiError(409, "Schon bestätigt oder storniert.");
+    record.set("bestaetigt", new Date());
+    tx.save(record);
+    require(`${__hooks}/post.js`).einlegen(tx, e.requestInfo().body.mail, "anmeldungen", record.id);
+  });
+  return e.noContent(204);
+});
 
 // Im Formular versprochen: 60 Tage nach dem Lager sind Allergien weg, auch aus PDFs und Mails. Nach zwei Jahren
 // folgt die ganze Anmeldung. Rechnungen bleiben.

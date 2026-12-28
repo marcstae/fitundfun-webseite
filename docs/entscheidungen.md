@@ -450,13 +450,15 @@ Bisher füllten die Familien ein Dokument aus, und die Lagerleitung tippte es ab
 
 **Schreiben nur über den Webserver.** PocketBase ist öffentlich erreichbar. Anmeldungen, Rechnungen und Mails lassen sich deshalb weder mit dem Familienkonto noch ohne Konto lesen oder anlegen. Tarife und Konto liegen in `lagerplanung`, weil `lager` öffentlich lesbar ist.
 
-**Das PDF ist die Unterlage der Lagerleitung.** Es hat eine Zeile je Person und zeigt die Lagerwoche als Kästchen. Das Original bleibt bei Korrekturen erhalten. Dokumente enthalten Angaben und keine Anleitungen.
+**Eingegangen ist noch nicht zugesagt.** Nach dem Absenden bekommt die Familie eine Mail, dass die Anmeldung eingegangen ist. Definitiv dabei ist sie erst, wenn die Lagerleitung im Cockpit bestätigt, einzeln oder alle zusammen. Dann folgt die zweite Mail. Rechnungen setzen keine Bestätigung voraus.
+
+**Das PDF ist die Unterlage der Lagerleitung.** Format wie bei den bisherigen Dokumenten: Anmeldung quer, Rechnung hoch. Es hat eine Zeile je Person und zeigt die Lagerwoche als Kästchen: Ausgefüllt heisst anwesend, mit Kreuz mit Skipass, ein Strich heisst nicht da. Ein leeres Kästchen läse sich wie «nicht da». Alles bleibt auch schwarz-weiss gedruckt lesbar. Das Original bleibt bei Korrekturen erhalten. Dokumente enthalten Angaben und keine Anleitungen.
 
 **Löschfristen.** 60 Tage nach dem Lager verschwinden Allergien, PDFs und die Mails zur Anmeldung, nach zwei Jahren die ganze Anmeldung. Backups enthalten sie bis zum Ablauf ihrer eigenen Aufbewahrung.
 
 **Antworten gehen an die Adresse auf `fitund.fun`.** In keiner Mail an die Familien steht eine private Adresse. Wohin Antworten gelangen, entscheidet allein die Weiterleitung bei Cloudflare. Wechselt die Zuständigkeit, ändert sich nur diese Regel.
 
-Das Logo steckt in der Mail, weil die Ländersperre aus E-14 Bildabrufe der Mailanbieter blockieren kann.
+Die Bilder stecken in der Mail, weil die Ländersperre aus E-14 Bildabrufe der Mailanbieter blockieren kann.
 
 ### E-43 Rechnungen: Das Cockpit schlägt vor, die Lagerleitung gibt frei
 
@@ -478,3 +480,13 @@ Empfänger sind alle, die Angemeldeten oder die noch nicht Angemeldeten. Ändert
 Der Gratis-Tarif von SMTP2GO erlaubt 200 Mails am Tag und 1000 im Monat. Rundmails hören deshalb bei 180 auf und laufen am nächsten Tag weiter. So bleibt Platz für Bestätigungen und Rechnungen.
 
 Nicht gebaut sind Rückmeldungen über unzustellbare Mails. «Verschickt» heisst, dass SMTP2GO die Mail angenommen hat.
+
+### E-45 Gestaltung der Mails
+
+Am 28. Dezember 2026 wurde die Textliste durch Bausteine ersetzt. Oben steht das Bild des Lagerpasses mit dem Brigels-Logo, damit man den Absender erkennt. Danach kommt das Wichtigste und dann je Person oder Thema ein eigenes Feld. Die Angaben stehen in jedem Feld am gleichen Platz, so vergleicht man, ohne zu lesen. Farbe trägt Bedeutung: Blau heisst eingegangen, Grün bestätigt, Orange ist für Allergien reserviert.
+
+Symbole stehen immer neben einem Wort. Sie sind PNG, weil Outlook kein SVG zeigt, und kommen mit `node scripts/mailbilder.mjs` aus derselben Sammlung wie im Cockpit. Ohne Bilder bleibt jede Mail verständlich, dazu gibt es immer eine Fassung als reinen Text. Neue Mails setzen die Bausteine aus `src/features/post/mail.ts` zusammen.
+
+Anrede ist «Hoi Familie …», bei einer einzelnen Person der Vorname. Die Mails stehen für Andreas allein, deshalb kein «wir».
+
+Grundlage sind Empfehlungen zu [Gruppierung und Weissraum](https://www.braze.com/resources/articles/order-confirmation-email), zur [Reihenfolge in Bestätigungsmails](https://moosend.com/blog/transactional-email-best-practices/) und zu [blockierten Bildern](https://www.litmus.com/blog/the-ultimate-guide-to-email-image-blocking).

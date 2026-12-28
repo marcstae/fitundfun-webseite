@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PostStatus } from "@/features/anmeldung/post-status";
 import type { Postzeile } from "@/features/anmeldung/queries";
-import { GRUSS, MAIL_LOGO } from "@/features/post/mail";
+import { GRUSS } from "@/features/post/mail";
 import { cockpit, CockpitFehler, speichern } from "@/lib/cockpit";
 import type { DokumentRecord } from "@/lib/pb-types";
 import { cn } from "@/lib/utils";
@@ -146,7 +146,7 @@ export function Vorschau({ html }: { html: string }) {
           <button key={label} type="button" aria-pressed={handy === w} onClick={() => setHandy(w)} className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-bold", handy === w ? "bg-ink text-white" : "text-muted hover:text-ink")}><Icon className="size-4" aria-hidden /> {label}</button>
         ))}
       </div>
-      <iframe title="Vorschau der E-Mail" sandbox="" srcDoc={html.replaceAll(`cid:${MAIL_LOGO}`, "/mail-logo.png")} className={cn("mx-auto block h-[42rem] w-full rounded-xl border border-ink/10 bg-white", handy ? "max-w-[375px]" : "max-w-[680px]")} />
+      <iframe title="Vorschau der E-Mail" sandbox="" srcDoc={html.replaceAll('src="cid:', 'src="/mail/')} className={cn("mx-auto block h-[42rem] w-full rounded-xl border border-ink/10 bg-white", handy ? "max-w-[375px]" : "max-w-[680px]")} />
     </section>
   );
 }

@@ -6,7 +6,7 @@ import PDFDocument from "pdfkit";
  * Der Aufbau ist immer gleich, damit man ihn wiedererkennt: Kopf (was ist das?), Band (das Wichtigste auf einen
  * Blick), Tabelle (die Einzelheiten), Fuss (was tun?). Neue Dokumente setzen nur diese Bausteine zusammen.
  */
-export const FARBE = { tinte: "#0f1e33", grau: "#55617a", blau: "#13499a", flaeche: "#e9f1fb", linie: "#c5d0de", signal: "#b3360d" };
+export const FARBE = { tinte: "#0f1e33", grau: "#414d66", blau: "#13499a", flaeche: "#e9f1fb", linie: "#8d9bb0", signal: "#b3360d" };
 const RAND = 48;
 const datei = (pfad: string) => join(process.cwd(), "public", pfad);
 
@@ -66,9 +66,9 @@ export function pdfDokument({ quer = false, titel, lager, zeitraum }: { quer?: b
     let x = RAND + innen;
     for (const f of felder) {
       const b = (platz * f.anteil) / summe;
-      zeile(f.titel, x, y + 13, b - 12, { groesse: 8.5, farbe: FARBE.grau });
+      zeile(f.titel, x, y + 12, b - 12, { groesse: 9.5, farbe: FARBE.grau });
       zeile(f.wert, x, y + (f.gross ? 24 : 28), b - 12, { schrift: "fett", groesse: f.gross ? 21 : 13, farbe: f.farbe });
-      f.unter?.forEach((s, i) => zeile(s, x, y + 47 + i * 12.5, b - 12, { groesse: 9 }));
+      f.unter?.forEach((s, i) => zeile(s, x, y + 47 + i * 12.5, b - 12, { groesse: 10 }));
       x += b;
     }
     y += hoehe + 22;
@@ -84,7 +84,7 @@ export function pdfDokument({ quer = false, titel, lager, zeitraum }: { quer?: b
     const kopf = () => {
       for (const c of lage) {
         if (typeof c.titel === "function") c.titel(c.x, y, c.b);
-        else zeile(c.titel, c.x, y, c.b, { schrift: "halbfett", groesse: 8.5, farbe: FARBE.grau, rechts: c.rechts });
+        else zeile(c.titel, c.x, y - 1, c.b, { schrift: "halbfett", groesse: 9.5, farbe: FARBE.grau, rechts: c.rechts });
       }
       y += 15;
       doc.moveTo(RAND, y).lineTo(RAND + breite(), y).lineWidth(1.2).strokeColor(FARBE.tinte).stroke();
@@ -99,9 +99,9 @@ export function pdfDokument({ quer = false, titel, lager, zeitraum }: { quer?: b
         const c = lage[i];
         if (typeof zelle === "function") return zelle(c.x, y, c.b, hoehe);
         const texte = (Array.isArray(zelle) ? zelle : [zelle]).filter(Boolean).map((t) => (typeof t === "string" ? { text: t } : t) as Text);
-        const oben = y + (hoehe - (texte.length > 1 ? 23 : 11)) / 2;
-        texte.forEach((t, n) => zeile(t.text, c.x, oben + n * 12.5, c.b, {
-          schrift: t.fett ? "halbfett" : "normal", groesse: n ? 8.5 : 10.5, farbe: t.farbe ?? (n ? FARBE.grau : FARBE.tinte), rechts: c.rechts,
+        const oben = y + (hoehe - (texte.length > 1 ? 24.5 : 11.5)) / 2;
+        texte.forEach((t, n) => zeile(t.text, c.x, oben + n * 13.2, c.b, {
+          schrift: t.fett ? "halbfett" : "normal", groesse: n ? 9.5 : 11, farbe: t.farbe ?? (n ? FARBE.grau : FARBE.tinte), rechts: c.rechts,
         }));
       });
       y += hoehe;

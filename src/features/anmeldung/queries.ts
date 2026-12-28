@@ -12,6 +12,8 @@ export interface Anmeldung {
   personen: Person[];
   bemerkung: string;
   notiz: string;
+  /** Wann die Lagerleitung definitiv zugesagt hat, sonst leer. */
+  bestaetigt: string;
   pdf: string[];
   created: string;
   updated: string;

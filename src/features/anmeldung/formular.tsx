@@ -8,7 +8,7 @@ import { FamilyUnlock } from "@/features/familie/family-unlock";
 import { formatDateRangeWithDays } from "@/lib/datum";
 import { cn } from "@/lib/utils";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
-import { pruefen, skitage, SPORT, type Fehler, type Kontakt } from "./personen";
+import { anrede, pruefen, skitage, SPORT, type Fehler, type Kontakt } from "./personen";
 
 type Lager = { jahr: number; von: string; bis: string };
 const SCHRITTE = ["Kontakt", "Personen", "Absenden"] as const;
@@ -22,7 +22,7 @@ interface Entwurf {
   /** Aufgeklappte Person, -1 = alle zu. */
   offen: number;
 }
-type Fertig = { name: string; email: string; anzahl: number };
+type Fertig = { name: string; email: string };
 
 const leer = (): Entwurf => ({
   schluessel: crypto.randomUUID(), personen: [], bemerkung: "", schritt: 0, offen: 0,
@@ -129,7 +129,7 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
       });
       if (antwort.ok) {
         try { localStorage.removeItem(ort); } catch {}
-        setFertig({ name: geprueft.angaben.kontakt.vorname, email: geprueft.angaben.kontakt.email, anzahl: personen.length });
+        setFertig({ name: anrede(geprueft.angaben.kontakt, personen.length), email: geprueft.angaben.kontakt.email });
         scrollTo({ top: 0 });
       } else if (antwort.status === 422) {
         zeigeFehler(((await antwort.json()) as { fehler: Fehler }).fehler);
@@ -278,8 +278,8 @@ function Danke({ fertig, jahr, nochmals }: { fertig: Fertig; jahr: number; nochm
   return (
     <section className="mt-6 rounded-2xl bg-white p-6 text-center sm:p-10">
       <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-800"><Check className="size-8" aria-hidden /></span>
-      <h2 ref={titel} tabIndex={-1} className="mt-5 font-display text-2xl text-ink outline-none">Danke {fertig.name}, {fertig.anzahl === 1 ? "deine" : "eure"} Anmeldung ist da</h2>
-      <p className="mt-2 wrap-anywhere leading-relaxed text-muted">Die Bestätigung geht an {fertig.email}.</p>
+      <h2 ref={titel} tabIndex={-1} className="mt-5 font-display text-2xl text-ink outline-none">Hoi {fertig.name}, die Anmeldung ist eingegangen</h2>
+      <p className="mt-2 wrap-anywhere leading-relaxed text-muted">Eine Kopie geht an {fertig.email}. Die definitive Bestätigung folgt per Mail.</p>
       <Button asChild size="lg" className="mt-6 w-full sm:w-auto"><Link href={`/lager/${jahr}`}>Zum Lager {jahr}</Link></Button>
       <button type="button" onClick={nochmals} className="mt-3 inline-flex min-h-11 w-full items-center justify-center text-sm font-bold text-muted hover:text-ink">Weitere Familie anmelden</button>
     </section>

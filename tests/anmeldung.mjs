@@ -78,7 +78,7 @@ try {
     assert.ok(liste.status >= 400 || liste.daten.totalItems === 0, `${sammlung} lesbar`);
     assert.ok((await pb("POST", `collections/${sammlung}/records`, { lager }, kopf)).status >= 400, `${sammlung} beschreibbar`);
   }
-  for (const [m, pfad] of [["GET", `anmeldung/${lager}`], ["POST", "anmeldung"], ["PUT", `anmeldung/${lager}`], ["POST", "post/naechste"], ["PUT", `post/${lager}`], ["POST", `post/${lager}/nochmals`], ["GET", `post/${lager}/pdf`], ["POST", "rechnung"], ["PUT", `rechnung/${lager}`], ["DELETE", `rechnung/${lager}`], ["POST", `rechnung/${lager}/nummer`], ["POST", `rechnung/${lager}/senden`], ["POST", `rechnung/${lager}/status`], ["POST", `rundmail/${lager}/senden`]]) {
+  for (const [m, pfad] of [["GET", `anmeldung/${lager}`], ["POST", "anmeldung"], ["PUT", `anmeldung/${lager}`], ["POST", "post/naechste"], ["PUT", `post/${lager}`], ["POST", `post/${lager}/nochmals`], ["GET", `post/${lager}/pdf`], ["POST", "rechnung"], ["PUT", `rechnung/${lager}`], ["DELETE", `rechnung/${lager}`], ["POST", `rechnung/${lager}/nummer`], ["POST", `rechnung/${lager}/senden`], ["POST", `anmeldung/${lager}/bestaetigen`], ["POST", `rechnung/${lager}/status`], ["POST", `rundmail/${lager}/senden`]]) {
     assert.equal((await pb(m, pfad, m === "GET" ? undefined : {}, familie)).status, 403, `${m} ${pfad}`);
   }
   assert.equal((await fetch(W + "/api/post", { method: "POST" })).status, 401);
@@ -97,6 +97,8 @@ try {
   assert.equal(zurLeitung.antwort_an, "petra@example.ch");
   assert.match(zurFamilie.from, /<anmeldung@fitund\.fun>$/);
   assert.deepEqual([zurFamilie, zurLeitung].map((m) => m.text_body.endsWith("Liebe Grüsse\nAndreas Locher")), [true, false]);
+  assert.match(zurFamilie.text_body, /Hoi Petra\n\nDie Anmeldung ist eingegangen\. Die definitive Bestätigung folgt/);
+  assert.match(zurLeitung.text_body, /Prüfen und bestätigen: http:\/\/localhost:3100\/admin\/anmeldungen\/[a-z0-9]{15}\n?$/);
   assert.equal(zurLeitung.subject, "Anmeldung 2098: Petra Muster, 1 Person");
   for (const m of post.mails) {
     assert.equal(m.attachments[0].filename, "Anmeldung-2098-Muster.pdf");
@@ -217,7 +219,7 @@ try {
   await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   konsole.length = 0; // der gewollte Netzfehler
   await js("(() => { const k = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Anmeldung absenden'); k.click(); k.click(); })()");
-  assert.ok(await bis(async () => /eure Anmeldung ist da/.test(await text())));
+  assert.ok(await bis(async () => /Hoi Familie Muster, die Anmeldung ist eingegangen/.test(await text())));
   assert.equal(anzahl(), vorDemSenden + 1, "Doppelklick zählt einmal");
   assert.equal(await js("localStorage.length"), 0, "nach dem Absenden bleibt nichts auf dem Gerät");
   assert.deepEqual(konsole, []);
@@ -237,6 +239,31 @@ try {
   assert.equal(Number(sql(`select json_array_length(pdf) from anmeldungen where id='${eintrag}'`)), 3, "Original und zwei neue Fassungen");
   assert.deepEqual(konsole, []);
   ok("Cockpit-Liste und Korrektur: Hinweise sichtbar, das Original des PDFs bleibt");
+
+  // ---------------- Definitive Zusage ----------------
+  const bestaetigt = () => Number(sql(`select count(*) from anmeldungen where lager='${lager}' and bestaetigt!=''`));
+  await b.hydriert("#notiz");
+  await setze("notiz", "ungespeichert");
+  assert.ok(await js("[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Bestätigen').disabled"), "erst speichern, dann bestätigen");
+  await geh(`/admin/anmeldungen/${eintrag}`);
+  await b.hydriert("#notiz");
+  konsole.length = 0; // Chrome meldet die Rückfrage wegen der ungespeicherten Notiz
+  const vorZusage = post.mails.length;
+  await js("(() => { const k = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Bestätigen'); k.click(); k.click(); })()");
+  assert.ok(await bis(() => post.mails.length === vorZusage + 1));
+  assert.deepEqual([post.mails.at(-1).to[0], post.mails.at(-1).subject, post.mails.at(-1).attachments.length, bestaetigt()], ["petra@example.ch", "Bestätigt: Lager 2098", 0, 1]);
+  assert.match(post.mails.at(-1).text_body, /^Du bist dabei\n\nHoi Petra\n\nDie Anmeldung ist bestätigt\./);
+  assert.equal((await pb("POST", `anmeldung/${eintrag}/bestaetigen`, { mail: {} }, intern)).status, 409, "nur einmal");
+  const abgemeldet = sql(`select id from anmeldungen where lager='${lager}' and bestaetigt='' order by created limit 1`), wer = sql(`select json_extract(kontakt,'$.email') from anmeldungen where id='${abgemeldet}'`);
+  schreiben(`update anmeldungen set status='storniert' where id='${abgemeldet}'`);
+  await geh(`/admin/anmeldungen?lager=${lager}`);
+  await b.hydriert("main button");
+  await klick(`${anzahl("and a.status='angemeldet'") - 1} bestätigen`);
+  assert.ok(await bis(() => bestaetigt() === anzahl("and a.status='angemeldet'")));
+  await sleep(1500);
+  assert.equal(post.mails.slice(vorZusage).filter((m) => m.to[0] === wer).length, 0, "Storniertes bekommt keine Zusage");
+  schreiben(`update anmeldungen set status='angemeldet' where id='${abgemeldet}'`);
+  ok("Definitive Zusage: einzeln und für alle, jede Familie genau einmal, Stornierte nie");
 
   // ---------------- Rechnungen ----------------
   const stufe = (name, ab, bis_, mehr) => ({ name, ab, bis: bis_, ...mehr });

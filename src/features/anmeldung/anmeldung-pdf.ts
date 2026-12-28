@@ -24,20 +24,30 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
     { titel: "Beachten", wert: achtung[0] ?? "Nichts Besonderes", unter: achtung.slice(1), anteil: 26, farbe: achtung.length ? FARBE.signal : undefined },
   ]);
 
-  // Die Woche als Kästchen statt Kreuze: hell = im Lager, dunkel = Skipass. So sieht man Lücken sofort.
-  const kaestchen = (x: number, breite: number, i: number) => ({ x: x + (i * breite) / woche.length, b: breite / woche.length - 2.5 });
+  // Ausgefüllt = im Lager, mit Kreuz wie im bisherigen Anmeldeformular = mit Skipass, Strich = nicht da. Ein leeres
+  // Kästchen läse sich wie «nicht da». Rand, Kreuz und Strich tragen die Bedeutung auch schwarz-weiss gedruckt.
+  type Tag = "skipass" | "ohne" | "weg";
+  const SEITE = 15;
+  const mitte = (x: number, breite: number, i: number) => x + ((i + 0.5) * breite) / woche.length;
+  const zeichnen = (art: Tag, x: number, y: number, s = SEITE) => {
+    const m = x + s / 2, n = y + s / 2, a = s * 0.24;
+    if (art === "weg") return doc.moveTo(m - 3.5, n).lineTo(m + 3.5, n).lineWidth(1).strokeColor(FARBE.grau).stroke();
+    doc.roundedRect(x + 0.6, y + 0.6, s - 1.2, s - 1.2, 2.5).lineWidth(1.2).fillAndStroke(art === "ohne" ? "#7fabeb" : FARBE.tinte, FARBE.tinte);
+    if (art === "ohne") return;
+    doc.moveTo(m - a, n - a).lineTo(m + a, n + a).moveTo(m + a, n - a).lineTo(m - a, n + a).lineWidth(1.9).strokeColor("white").stroke();
+  };
   // Passt in die Spalte. Längeres steht vollständig unter der Tabelle.
   const kurz = (text: string) => text.length <= 18;
   const haken = (x: number, y: number, hoehe: number) =>
     doc.moveTo(x + 2, y + hoehe / 2).lineTo(x + 5.5, y + hoehe / 2 + 3.5).lineTo(x + 12, y + hoehe / 2 - 4).lineWidth(1.8).strokeColor(FARBE.tinte).stroke();
 
   pdf.tabelle([
-    { titel: "Person", breite: 150 },
-    { titel: "Geboren", breite: 78 },
-    { titel: "Im Lager", breite: 112 },
-    { titel: (x, y, b) => woche.forEach((tag, i) => { const k = kaestchen(x, b, i); zeile(WOCHENTAG[new Date(tag).getUTCDay()], k.x + 1.5, y, k.b, { schrift: "halbfett", groesse: 8.5, farbe: FARBE.grau }); }), breite: 168 },
-    { titel: "Unterwegs mit", breite: 88 },
-    { titel: "Ausweis", breite: 48 },
+    { titel: "Person", breite: 146 },
+    { titel: "Geboren", breite: 74 },
+    { titel: "Im Lager", breite: 126 },
+    { titel: (x, y, b) => woche.forEach((tag, i) => { const t = WOCHENTAG[new Date(tag).getUTCDay()]; zeile(t, mitte(x, b, i) - doc.font("halbfett").fontSize(9.5).widthOfString(t) / 2, y, 20, { schrift: "halbfett", groesse: 9.5, farbe: FARBE.grau }); }), breite: 166 },
+    { titel: "Unterwegs mit", breite: 86 },
+    { titel: "Ausweis", breite: 56 },
     { titel: "Leiter", breite: 42 },
     { titel: "Essen", breite: 112 },
   ], personen.map((p): Zelle[] => [
@@ -48,12 +58,8 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
       ? "Ganze Woche"
       : [{ text: formatDateRangeWithDays(p.anreise, p.abreise), fett: true, farbe: FARBE.signal }],
     (x, y, breite, hoehe) => woche.forEach((tag, i) => {
-      const k = kaestchen(x, breite, i);
       const da = tag >= p.anreise && tag <= p.abreise, piste = !!p.skipass_von && tag >= p.skipass_von && tag <= p.skipass_bis;
-      doc.roundedRect(k.x, y + (hoehe - 15) / 2, k.b, 15, 3);
-      if (piste) doc.fill(FARBE.blau);
-      else if (da) doc.fill("#cfe0f6");
-      else doc.lineWidth(0.6).strokeColor(FARBE.linie).stroke();
+      zeichnen(piste ? "skipass" : da ? "ohne" : "weg", mitte(x, breite, i) - SEITE / 2, y + (hoehe - SEITE) / 2);
     }),
     p.sport ? [SPORT[p.sport], p.niveau ? NIVEAU[p.niveau] : ""] : "–",
     (x, y, _b, h) => { if (p.ausweis) haken(x, y, h); },
@@ -63,15 +69,16 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
       ...(p.allergien ? [{ text: kurz(p.allergien) ? p.allergien : "Allergie, siehe unten", fett: !p.vegetarisch, farbe: FARBE.signal }] : []),
       ...(p.vegetarisch || p.allergien ? [] : ["–"]),
     ],
-  ]), { hoehe: 31 });
+  ]), { hoehe: 33 });
 
   pdf.abstand(12);
-  const legende = [["Skipass", FARBE.blau], ["im Lager, ohne Skipass", "#cfe0f6"]] as const;
+  const legende: [Tag, string][] = [["skipass", "im Lager, mit Skipass"], ["ohne", "im Lager, ohne Skipass"], ["weg", "nicht im Lager"]];
   let x = pdf.RAND;
-  for (const [text, farbe] of legende) {
-    doc.roundedRect(x, pdf.y, 11, 11, 2.5).fill(farbe);
-    zeile(text, x + 16, pdf.y, 160, { groesse: 9, farbe: FARBE.grau });
-    x += 34 + doc.font("normal").fontSize(9).widthOfString(text);
+  for (const [art, text] of legende) {
+    if (art === "weg" && personen.every((p) => p.anreise === lager.von && p.abreise === lager.bis)) continue;
+    zeichnen(art, x, pdf.y - 1, 13);
+    zeile(text, x + 18, pdf.y, 180, { groesse: 10 });
+    x += 42 + doc.font("normal").fontSize(10).widthOfString(text);
   }
   pdf.abstand(26);
   for (const p of personen) if (p.allergien && !kurz(p.allergien)) pdf.stichwort(p.vorname, p.allergien);

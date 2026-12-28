@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createTransport } from "nodemailer";
 import { pbWebsite } from "@/lib/pb";
-import { empfaenger, MAIL_LOGO } from "./mail";
+import { empfaenger } from "./mail";
 
 const SERVER = new URL(process.env.SMTP2GO_URL || "smtps://mail.smtp2go.com:465");
 const ABSENDER = process.env.MAIL_ABSENDER || "fit&fun Lager Brigels <anmeldung@fitund.fun>";
@@ -28,9 +28,11 @@ async function senden(mail: Offen): Promise<Ergebnis & { fehler?: string }> {
   const ziel = empfaenger(mail.an, mail.betreff, process.env.MAIL_NUR_AN);
   if (!ziel || !process.env.SMTP2GO_BENUTZER || !process.env.SMTP2GO_PASSWORT) return { status: "fehler", fehler: "Mailversand ist nicht eingerichtet." };
 
-  let logo: Buffer, pdf: Buffer | null = null;
+  let bilder: { filename: string; content: Buffer; cid: string; contentDisposition: "inline" }[], pdf: Buffer | null = null;
   try {
-    logo = await readFile(join(process.cwd(), "public/mail-logo.png"));
+    // Nur die Bilder mitschicken, die in dieser Mail vorkommen.
+    const namen = [...new Set([...mail.html.matchAll(/src="cid:([a-z]+\.(?:png|jpg))"/g)].map((m) => m[1]))];
+    bilder = await Promise.all(namen.map(async (name) => ({ filename: name, content: await readFile(join(process.cwd(), "public/mail", name)), cid: name, contentDisposition: "inline" as const })));
     if (mail.pdf) {
       const antwort = await pbWebsite(`/api/post/${mail.id}/pdf`);
       if (!antwort.ok) throw new Error(`PDF nicht lesbar (${antwort.status})`);
@@ -52,7 +54,7 @@ async function senden(mail: Offen): Promise<Ergebnis & { fehler?: string }> {
       // Bei einem zweiten Versuch dieselbe Kennung: Kam die erste Mail doch an, erkennen viele Postfächer das Doppel.
       messageId: `<${mail.id}@fitund.fun>`,
       attachments: [
-        { filename: MAIL_LOGO, content: logo, cid: MAIL_LOGO, contentType: "image/png", contentDisposition: "inline" },
+        ...bilder,
         ...(pdf ? [{ filename: mail.pdf, content: pdf, contentType: "application/pdf" }] : []),
       ],
     });

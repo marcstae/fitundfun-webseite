@@ -63,6 +63,6 @@ export function pdfErzeugen({ rechnung: r, lager, planung }: Rechnungsdaten, num
 /** Wann Anmeldungen und Rechnungen entstanden sind: Damit warnt «Backups», was ein altes Backup nicht enthält. */
 export async function entstanden(): Promise<[string, string[]][]> {
   const pb = await editorPB();
-  const zeiten = async (sammlung: string) => (await pb.collection(sammlung).getFullList<{ created: string }>({ fields: "created" })).map((x) => x.created);
+  const zeiten = async (sammlung: string) => (await pb.collection(sammlung).getFullList<{ created: string }>({ fields: "created" })).map((x) => x.created.replace(" ", "T")); // sonst liest Safari das Datum nicht
   return Promise.all([["Anmeldungen", "anmeldungen"], ["Rechnungen", "rechnungen"]].map(async ([art, sammlung]) => [art, await zeiten(sammlung)] as [string, string[]]));
 }

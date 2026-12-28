@@ -82,7 +82,7 @@ export function BackupVerwaltung({ neueres }: { neueres: [art: string, erstellt:
   }, [laden]);
 
   const gesperrt = !!beschaeftigt || !!stand?.laeuft;
-  const verloren = neueres.map(([art, erstellt]) => [art, erstellt.filter((zeit) => ziel && Date.parse(zeit) > Date.parse(ziel.datum)).length] as const).filter(([, n]) => n).map(([art, n]) => `${n} ${art}`);
+  const verloren = neueres.map(([art, erstellt]) => [art, erstellt.filter((zeit) => ziel && Date.parse(zeit) > Date.parse(ziel.datum)).length] as const).filter(([, n]) => n).map(([art, n]) => `${art} (${n})`);
   const letztes = stand?.backups[0];
   const quelle = stand?.backups.find((b) => b.name === stand.wiederhergestellt);
 

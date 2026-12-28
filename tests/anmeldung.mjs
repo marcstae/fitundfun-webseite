@@ -378,6 +378,23 @@ try {
   assert.ok(await bis(() => postZu("rundmail@example.ch")[0] === "gesendet"));
   ok("Tageslimit: Der Rest einer Rundmail wartet, bis wieder Platz ist");
 
+  // ---------------- Altes Backup ----------------
+  assert.ok((await cockpitRuf("backup", "POST")).ok);
+  assert.ok(await bis(async () => (await (await cockpitRuf("backup", "GET")).json()).backups.length > 0, 30000));
+  const neuestes = "[...document.querySelectorAll('button')].filter((x) => x.textContent.trim() === 'Wiederherstellen' && !x.disabled)[0]";
+  await geh("/admin/backups");
+  assert.ok(await bis(() => js(`!!${neuestes}`)));
+  await js(`${neuestes}.click()`);
+  assert.ok(await bis(async () => /Backup wiederherstellen\?/.test(await text())));
+  assert.doesNotMatch(await text(), /Neuer als dieses Backup/);
+  await sleep(1100);
+  assert.equal((await melden(angaben("nach-backup@example.ch"))).status, 200);
+  await geh("/admin/backups");
+  assert.ok(await bis(() => js(`!!${neuestes}`)));
+  await js(`${neuestes}.click()`);
+  assert.ok(await bis(async () => /Neuer als dieses Backup und danach weg: Anmeldungen \(1\)\./.test(await text())));
+  ok("Backups: Vor dem Wiederherstellen steht, wie viele Anmeldungen verloren gingen");
+
   // ---------------- Löschfristen ----------------
   const aufraeumen = async (ende) => {
     schreiben(`update lager set datum_bis='${ende} 00:00:00.000Z' where id='${lager}'`);

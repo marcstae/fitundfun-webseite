@@ -17,6 +17,8 @@ export type Antwort = { ok: boolean; meldung: string };
 const VERALTET = "Diese Rechnung wurde inzwischen geändert. Bitte die Seite neu laden.";
 
 async function ruf(pfad: string, method: string, daten?: object): Promise<Response> {
+  // Die Kennung kommt aus dem Browser und landet in einer Adresse mit dem Schlüssel der Website.
+  if (!/^(\/[a-z0-9]{15}(\/(nummer|status))?)?$/.test(pfad)) return new Response(null, { status: 400 });
   return pbWebsite(`/api/rechnung${pfad}`, { method, headers: { "Content-Type": "application/json" }, body: daten && JSON.stringify(daten) });
 }
 const neuLaden = () => revalidatePath("/admin", "layout");

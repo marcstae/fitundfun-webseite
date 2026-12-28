@@ -51,10 +51,26 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 |---|---|
 | Nach jedem Merge | Vor dem [Deploy](#deploy) nachsehen, dass niemand speichert. `scripts/deploy.sh` vergleicht den Datenstand. Anschliessend `bash tests/produktion.sh` ausführen. |
 | Vor grösseren Änderungen | `bash tests/alle.sh` auf einer Datenkopie, siehe [Tests und Build](entwicklung.md#tests-und-build). |
-| Update-Runde | Dependabot-PRs prüfen. PocketBase von Hand prüfen, siehe [Wartung](entwicklung.md#wartung). Issues mit Label `wartung` durchgehen. |
+| Alle vier Wochen | Update-Runde: alle Produkte der Tabelle unter [Wartung](entwicklung.md#wartung) prüfen, auch die ohne Dependabot. Dependabot-PRs und Issues mit Label `wartung` durchgehen. Auch ohne neuen Code deployen, damit die Basis-Images ihre Sicherheitskorrekturen bekommen. |
+| Jährlich vor dem Öffnen der Anmeldung | [Pentest](#pentest) |
 | Nach DNS-, Cloudflare- oder Domain-Änderungen | `bash tests/produktion.sh`. Er prüft auch DNSSEC, Weiterleitungen und CORS. |
 | Monatlich | Search Console: Seiten indexiert, Sitemap gelesen? |
 | Jedes Jahr am 1. Oktober | nichts zu tun: Das Saison-Salz der Statistik wird automatisch erneuert, alte Saisons verschwinden nach der Aufbewahrung. |
+
+### Pentest
+
+Seit E-42 speichert die Website Adressen, Geburtsdaten und Allergien, seit E-43 auch Rechnungen. Deshalb gehört mindestens einmal im Jahr und nach grösseren Änderungen am Zugang ein Angriffstest dazu. **Der erste ist vor der ersten echten Anmeldung fällig.**
+
+- **Nur die eigenen Systeme und nur die Testseite.** Dort liegen eigene Daten, und Mails gehen nur an Testadressen. Keine Lasttests, sie träfen den ganzen Server. Die echte Seite wird nur von aussen lesend geprüft.
+- **Umfang:**
+  - Zugang ohne Konto, mit Lagerpasswort, mit Familienkonto und als Lagerleitung, jeweils über die Website und direkt über `api.fitund.fun`
+  - Erraten von Passwörtern, Sitzungen, Abmelden, gefälschte Absender-IP
+  - fremde Anmeldungen, Rechnungen und geschützte Dateien über geratene Kennungen
+  - eingeschleustes HTML, Formeln, Kopfzeilen und Links in Formular, PDF, Mail und Excel-Export
+  - Uploads und das Einspielen präparierter Backups
+  - Abhängigkeiten, Images, HTTP-Kopfzeilen, TLS, DNS und Mail-Schutz
+- **Funde** mit Schweregrad ins private Betriebsdokument. Öffentlich werden sie erst mit der Korrektur. Zu jedem behobenen Fund gehört ein Test unter `tests/`.
+- **Zuletzt durchgeführt:** noch nie.
 
 ### Deploy
 

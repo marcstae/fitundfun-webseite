@@ -78,7 +78,23 @@ Entferne nach der Auswertung das Verzeichnis des jeweiligen Testlaufs unter `.te
 
 ## Wartung
 
-Änderungen laufen über einen Branch und einen Pull Request. Nach erfolgreicher CI übernimmt der Inhaber den Merge. [Dependabot](../.github/dependabot.yml) prüft npm-Pakete und GitHub Actions.
+Änderungen laufen über einen Branch und einen Pull Request. Nach erfolgreicher CI übernimmt der Inhaber den Merge.
+
+**Zuletzt vollständig geprüft:** noch nie mit dieser Tabelle.
+
+Alle vier Wochen kommt jedes Produkt dran, auch die, die Dependabot prüft: Er meldet neue Versionen, liest aber keine Release Notes. Die Version selbst steht nur in der genannten Datei.
+
+| Produkt | Version steht in | Meldet neue Versionen | Release Notes |
+|---|---|---|---|
+| Next.js, React, Tailwind CSS | `package.json` | Dependabot | [Next.js](https://github.com/vercel/next.js/releases), [React](https://github.com/facebook/react/releases), [Tailwind](https://github.com/tailwindlabs/tailwindcss/releases) |
+| Übrige npm-Pakete | `package.json` | Dependabot, `npm audit` in der CI | Changelog des Pakets |
+| Node.js, Alpine | [Dockerfile](../Dockerfile), [pb/Dockerfile](../pb/Dockerfile) | Dependabot | [Node.js](https://nodejs.org/en/blog/release), [Alpine](https://alpinelinux.org/releases/) |
+| Caddy (Testseite) | [compose.test.yml](../compose.test.yml), [testseite.sh](../scripts/testseite.sh) | Dependabot, nur für die erste Datei | [Caddy](https://github.com/caddyserver/caddy/releases) |
+| **PocketBase** | [pb/Dockerfile](../pb/Dockerfile) | **niemand** | [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase/releases) |
+| GitHub Actions | [ci.yml](../.github/workflows/ci.yml) | Dependabot | Releases der Action |
+| **Server:** Betriebssystem, Docker, Compose, cloudflared | auf dem Server | **niemand** | [Docker](https://docs.docker.com/engine/release-notes/), [Compose](https://github.com/docker/compose/releases), [cloudflared](https://github.com/cloudflare/cloudflared/releases) |
+
+Der Server trägt noch andere Dienste. Upgrades dort immer zuerst mit dem Inhaber absprechen.
 
 - **TypeScript** prüft mit Version 7 über `@typescript/native`. Der Paketname `typescript` verweist für typescript-eslint vorerst auf Version 6. Die Ausnahme ist in [#21](https://github.com/marcstae/fitundfun-webseite/issues/21) dokumentiert.
 - **ESLint 10** läuft mit den Standardeinstellungen von npm. Bei `npm ci` warnen die Versionsangaben von `eslint-plugin-react`, `eslint-plugin-import` und `eslint-plugin-jsx-a11y`. Die [Vergleichstests](entscheidungen.md#e-37-lint-prüfung-parallel-ausführen) dokumentieren den Wechsel.

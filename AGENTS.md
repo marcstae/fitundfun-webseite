@@ -37,6 +37,12 @@ Not lazy about: understanding the problem (read it fully and trace the real flow
 
 Vor der Arbeit lesen: [`docs/betrieb.md`](docs/betrieb.md) (Betrieb, Konfiguration ausserhalb des Codes, Stolpersteine), [`docs/entscheidungen.md`](docs/entscheidungen.md) (warum etwas so ist) und die GitHub-Issues mit Label `backlog` (offene Aufgaben). Neues Wissen gehört dorthin, nicht nur in eine Chat-Sitzung: öffentlich und ohne Secrets oder interne Kennungen ins Repo, interne Details ins private Betriebsdokument auf dem Server (siehe `docs/betrieb.md`). Ein neuer Entscheid ist ein neuer Eintrag `E-NN`; Aufgaben für später ein Issue nach der Vorlage `.github/ISSUE_TEMPLATE/backlog.md`.
 
+## Wartung und Sicherheit
+
+- **Versionen:** Zu Beginn jeder Arbeit in [`docs/entwicklung.md`](docs/entwicklung.md#wartung) nachsehen, wann zuletzt geprüft wurde. Liegt das über vier Wochen zurück, alle Produkte der Tabelle gegen die neueste stabile Version prüfen, die offiziellen Release Notes lesen und das Upgrade vorschlagen. Eine Lücke, die uns betrifft, sofort schliessen, sonst eine Woche warten. Keine Vorabversionen. Danach Datum und Tabelle nachführen.
+- **Neue Abhängigkeit oder neuer Dienst:** in dieselbe Tabelle eintragen. Was dort fehlt, prüft niemand.
+- **Pentest:** mindestens einmal im Jahr vor dem Öffnen der Anmeldung und nach Änderungen an Login, Freischaltung, Dateizugriff, Upload oder öffentlichen Schnittstellen. Ist er fällig, von sich aus ansprechen. Umfang und Regeln stehen in [`docs/betrieb.md`](docs/betrieb.md#pentest). Funde gehören nie in öffentliche Issues oder Commits, solange sie offen sind.
+
 ## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.

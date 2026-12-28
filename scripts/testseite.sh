@@ -89,10 +89,12 @@ login() {
 mail() {
   env_laden
   local schluessel an adresse="[^][:space:],*'@]+@[^][:space:],*'@]+"
-  read -rsp "API-Schlüssel von SMTP2GO (bleibt unsichtbar): " schluessel; echo
+  read -rsp "API-Schlüssel von SMTP2GO, beginnt mit «api-» (bleibt unsichtbar): " schluessel; echo
+  schluessel=${schluessel//[[:space:]]/}
+  [[ "$schluessel" =~ ^api-[A-Za-z0-9_-]{16,}$ ]] ||
+    { echo "Kein API-Schlüssel (${#schluessel} Zeichen gelesen). Bei SMTP2GO unter «Sending → API Keys», nicht das SMTP-Passwort. Nichts geändert." >&2; exit 1; }
   read -rp "Testmails nur an diese E-Mail-Adresse (mehrere mit Komma): " an
   an=${an// /}
-  [[ "$schluessel" =~ ^[A-Za-z0-9-]{20,}$ ]] || { echo "Das sieht nicht nach einem API-Schlüssel aus. Nichts geändert." >&2; exit 1; }
   # Nie «*»: Von der Testseite ginge sonst Post an echte Familien.
   [[ "$an" =~ ^$adresse(,$adresse)*$ ]] || { echo "Das ist keine E-Mail-Adresse. Nichts geändert." >&2; exit 1; }
   setzen SMTP2GO_API_KEY "$schluessel"

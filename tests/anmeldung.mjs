@@ -1,0 +1,240 @@
+// Online-Anmeldung von Anfang bis Ende: Formular am Handy, Speichern, PDF, Ausgangskorb, Cockpit und die Grenzfälle
+// dazwischen. Nur nach tests/umgebung.sh. Legt ein eigenes Lager 2098 an und räumt es wieder weg. Alle Personen
+// sind erfunden, Mails gehen an tests/mailserver.mjs.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHmac, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { bis, browser, sleep } from "./browser.mjs";
+import { mailserver } from "./mailserver.mjs";
+
+const S = process.env.TEST_DIR, W = "http://localhost:3100", P = "http://127.0.0.1:8091";
+const lies = (datei) => readFileSync(join(S, datei), "utf8").trim();
+const DB = join(S, "pb_data/data.db");
+const sql = (q) => execFileSync("sqlite3", ["-readonly", DB, q], { encoding: "utf8" }).trim();
+const schreiben = (q) => execFileSync("sqlite3", ["-cmd", ".timeout 5000", DB, q]);
+const pb = async (methode, pfad, daten, kopf = { Authorization: lies("su-token") }) => {
+  const r = await fetch(P + "/api/" + pfad, { method: methode, headers: { "Content-Type": "application/json", ...kopf }, body: daten && JSON.stringify(daten) });
+  return { status: r.status, daten: r.status === 204 ? null : await r.json().catch(() => null) };
+};
+const intern = { "X-Website-Schluessel": lies("rev-secret") };
+const erneuern = () => fetch(W + "/api/revalidate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secret: lies("rev-secret") }) });
+const anstossen = () => fetch(W + "/api/post", { method: "POST", headers: intern });
+const heute = (plus = 0) => new Date(Date.now() + plus * 86400000).toLocaleDateString("en-CA", { timeZone: "Europe/Zurich" });
+const ok = (text) => console.log("✔", text);
+
+// Freigeschaltetes Gerät: dieselbe Signatur wie src/features/auth/family-access.ts.
+const version = sql("select cookie_version from lagerpasswort");
+const cookie = `fitundfun_family_access=${version}.${createHmac("sha256", lies("fam-secret")).update(`fitundfun-family-access-v3:${version}`).digest("base64url")}`;
+const VON = "2098-02-01", BIS = "2098-02-08"; // Samstag bis Samstag
+const person = (vorname, neu = {}) => ({ vorname, nachname: "Muster", geburtsdatum: "17.4.1981", anreise: VON, abreise: BIS, sport: "ski", niveau: "mittel", skipass_von: "2098-02-02", skipass_bis: "2098-02-07", ausweis: false, vegetarisch: false, allergien: "", leiter: false, ...neu });
+const angaben = (email, personen = [person("Petra")], neu = {}) => ({ kontakt: { vorname: "Petra", nachname: "Muster", strasse: "Musterweg 12", plz: "5000", ort: "Aarau", email, telefon: "079 000 00 00" }, personen, bemerkung: "", ...neu });
+const melden = (daten, { schluessel = randomUUID(), kopf = {}, jahr = 2098 } = {}) => fetch(W + "/api/anmeldung", {
+  method: "POST", headers: { "Content-Type": "application/json", Origin: W, Cookie: cookie, ...kopf }, body: JSON.stringify({ jahr, schluessel, angaben: daten }),
+});
+const anzahl = (wo = "") => Number(sql(`select count(*) from anmeldungen a join lager l on l.id=a.lager where l.jahr=2098 ${wo}`));
+const postZu = (an) => sql(`select status||'|'||versuche||'|'||fehler from post where an='${an}' order by created desc limit 1`).split("|");
+
+const post = await mailserver();
+let b, planung, lager;
+const vorher = sql("select id from lager where status='veroeffentlicht'");
+const fenster = (ab, bis_) => pb("PATCH", `collections/lagerplanung/records/${planung}`, { anmeldung_ab: ab, anmeldung_bis: bis_ });
+try {
+  if (vorher) assert.equal((await pb("PATCH", `collections/lager/records/${vorher}`, { status: "archiviert" })).status, 200);
+  const neu = await pb("POST", "collections/lager/records", { jahr: 2098, titel: "Lager 2098", datum_von: VON, datum_bis: BIS, status: "veroeffentlicht" });
+  assert.equal(neu.status, 200, JSON.stringify(neu.daten));
+  lager = neu.daten.id;
+  await erneuern();
+
+  // ---------------- Zugang und Zeitraum ----------------
+  assert.equal((await melden(angaben("a@example.ch"))).status, 410, "ohne Planung geschlossen");
+  planung = (await pb("POST", "collections/lagerplanung/records", { lager, anmeldung_ab: heute(1), anmeldung_bis: heute(9), mail_an: "leitung@example.ch" })).daten.id;
+  assert.equal((await melden(angaben("a@example.ch"))).status, 410, "noch nicht offen");
+  assert.match(await (await fetch(W + "/lager/2098/anmeldung", { headers: { Cookie: cookie } })).text(), /Die Anmeldung öffnet am/);
+  await fenster(heute(-9), heute(-3));
+  assert.equal((await melden(angaben("a@example.ch"))).status, 410, "schon geschlossen");
+  assert.ok(!(await (await fetch(W + "/lager/2098")).text()).includes("/lager/2098/anmeldung"), "kein Knopf, wenn geschlossen");
+  await fenster(heute(-1), heute());
+  assert.ok((await (await fetch(W + "/lager/2098")).text()).includes("/lager/2098/anmeldung"), "Knopf am letzten Tag");
+  assert.equal((await melden(angaben("a@example.ch"), { kopf: { Cookie: "" } })).status, 401);
+  assert.equal((await melden(angaben("a@example.ch"), { kopf: { Cookie: cookie + "x" } })).status, 401, "altes Lagerpasswort");
+  assert.equal((await melden(angaben("a@example.ch"), { kopf: { Origin: "https://example.invalid" } })).status, 403);
+  assert.equal((await melden(angaben("a@example.ch"), { schluessel: "x" })).status, 400);
+  assert.equal((await melden(angaben("a@example.ch"), { jahr: 2097 })).status, 404);
+  // Mit curl: Der Server schliesst danach die Verbindung, fetch würde sie wiederverwenden.
+  assert.equal(execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", "Origin: " + W, "-H", "Cookie: " + cookie, "-H", "Content-Type: application/json", "--data-binary", "@-", W + "/api/anmeldung"], { input: JSON.stringify({ jahr: 2098, x: "x".repeat(250000) }), encoding: "utf8" }), "413");
+  const falsch = await melden(angaben("a@example.ch", [person("Petra", { geburtsdatum: "31.2.2000", skipass_bis: "2098-02-20" })]));
+  assert.equal(falsch.status, 422);
+  assert.deepEqual(Object.keys((await falsch.json()).fehler), ["personen.0.geburtsdatum", "personen.0.skipass_von"]);
+  assert.equal(anzahl(), 0);
+  ok("Anmeldung nur im Zeitraum, mit Lagerpasswort, von der eigenen Seite und mit gültigen Angaben");
+
+  // ---------------- PocketBase ist öffentlich erreichbar ----------------
+  const familie = { Authorization: (await pb("POST", "collections/users/auth-with-password", { identity: "familie@fitundfun.local", password: lies("fam-secret") }, {})).daten.token };
+  assert.ok(familie.Authorization);
+  for (const kopf of [{}, familie]) for (const sammlung of ["anmeldungen", "post", "lagerplanung"]) {
+    const liste = await pb("GET", `collections/${sammlung}/records`, undefined, kopf);
+    assert.ok(liste.status >= 400 || liste.daten.totalItems === 0, `${sammlung} lesbar`);
+    assert.ok((await pb("POST", `collections/${sammlung}/records`, { lager }, kopf)).status >= 400, `${sammlung} beschreibbar`);
+  }
+  for (const [m, pfad] of [["GET", `anmeldung/${lager}`], ["POST", "anmeldung"], ["PUT", `anmeldung/${lager}`], ["POST", "post/naechste"], ["PUT", `post/${lager}`], ["POST", `post/${lager}/nochmals`], ["GET", `post/${lager}/pdf`]]) {
+    assert.equal((await pb(m, pfad, m === "GET" ? undefined : {}, familie)).status, 403, `${m} ${pfad}`);
+  }
+  assert.equal((await fetch(W + "/api/post", { method: "POST" })).status, 401);
+  ok("Fremde und das Familienkonto kommen an keine Anmeldung, Mail oder Planung");
+
+  // ---------------- Doppelt senden ----------------
+  const schluessel = randomUUID();
+  const zugleich = await Promise.all(Array.from({ length: 6 }, () => melden(angaben("petra@example.ch"), { schluessel })));
+  assert.deepEqual(zugleich.map((r) => r.status), Array(6).fill(200));
+  assert.equal(anzahl(), 1);
+  assert.ok(await bis(() => post.mails.length === 2));
+  await sleep(800);
+  assert.deepEqual(post.mails.map((m) => m.to[0]).sort(), ["leitung@example.ch", "petra@example.ch"]);
+  const [zurFamilie, zurLeitung] = ["petra@", "leitung@"].map((a) => post.mails.find((m) => m.to[0].startsWith(a)));
+  assert.equal(zurFamilie.custom_headers[0].value, "leitung@example.ch");
+  assert.equal(zurLeitung.custom_headers[0].value, "petra@example.ch");
+  assert.equal(zurLeitung.subject, "Anmeldung 2098: Petra Muster, 1 Person");
+  for (const m of post.mails) {
+    assert.equal(m.attachments[0].filename, "Anmeldung-2098-Muster.pdf");
+    assert.ok(Buffer.from(m.attachments[0].fileblob, "base64").subarray(0, 5).equals(Buffer.from("%PDF-")));
+    assert.ok(m.html_body.includes(`cid:${m.inlines[0].filename}`));
+  }
+  assert.equal((await melden(angaben("petra@example.ch", [person("Petra"), person("Reto")]), { schluessel })).status, 409, "geänderte Angaben nicht still verwerfen");
+  ok("Sechsmal gleichzeitig gesendet: eine Anmeldung, zwei Mails mit PDF. Geändertes unter derselben Kennung wird gemeldet");
+
+  // ---------------- Grosse Familie, Sonderzeichen, Formeln ----------------
+  const wild = angaben("gross@example.ch", Array.from({ length: 15 }, (_, i) => person(`Maximiliane-Alexandra ${i} 🎿`, { nachname: "Petrović-Şahin", allergien: '=HYPERLINK("https://example.invalid")' })), { bemerkung: "<script>alert(1)</script>\nZweite Zeile" });
+  assert.equal((await melden(wild)).status, 200);
+  assert.ok(await bis(() => post.mails.length === 4));
+  assert.ok(post.mails.slice(2).every((m) => !m.html_body.includes("<script>")));
+  const editor = { Cookie: lies("ed-cookie") };
+  const csv = Buffer.from(await (await fetch(`${W}/api/anmeldung/export?lager=${lager}`, { headers: editor })).arrayBuffer()).toString("utf8");
+  assert.equal(csv.split("\r\n").length, 17, "Kopf, eine und fünfzehn Personen");
+  assert.ok(csv.includes(`"'=HYPERLINK(""https://example.invalid"")"`) && csv.startsWith("\uFEFF"));
+  assert.ok((await fetch(`${W}/api/anmeldung/export?lager=${lager}`, { redirect: "manual" })).status !== 200);
+  ok("15 Personen mit langen Namen und Sonderzeichen. Mail ohne fremdes HTML, Export ohne Formeln");
+
+  // ---------------- Mailversand ----------------
+  assert.equal((await melden(angaben("fehler@example.ch"))).status, 200, "abgelehnte Adresse verhindert die Anmeldung nicht");
+  assert.ok(await bis(() => postZu("fehler@example.ch")[0] === "fehler"));
+  assert.match(postZu("fehler@example.ch")[2], /Address rejected/);
+  assert.equal((await melden(angaben("spaeter@example.ch"))).status, 200);
+  assert.ok(await bis(() => postZu("spaeter@example.ch")[0] === "wartend" && postZu("spaeter@example.ch")[1] === "1"));
+  await anstossen();
+  await sleep(700);
+  assert.equal(post.versuche.get("spaeter@example.ch"), 1, "nicht vor der Wartezeit nochmals");
+  schreiben("update post set naechster='2020-01-01 00:00:00.000Z' where an='spaeter@example.ch'");
+  await Promise.all([anstossen(), anstossen(), anstossen()]);
+  assert.ok(await bis(() => postZu("spaeter@example.ch")[0] === "gesendet"));
+  assert.equal(post.mails.filter((m) => m.to[0] === "spaeter@example.ch").length, 1);
+  assert.equal((await melden(angaben("stumm@example.ch"))).status, 200);
+  assert.ok(await bis(() => postZu("stumm@example.ch")[0] === "unklar"));
+  await anstossen();
+  await sleep(700);
+  assert.equal(post.versuche.get("stumm@example.ch"), 1, "Unklares nie von selbst nochmals");
+  // Der Webserver fällt mitten im Versand aus.
+  schreiben("update post set status='sendet', updated='2020-01-01 00:00:00.000Z' where an='petra@example.ch'");
+  await anstossen();
+  assert.ok(await bis(() => postZu("petra@example.ch")[0] === "unklar"));
+  ok("Versand: Ablehnung, späterer Versuch, keine Antwort und Absturz. Nichts geht verloren oder doppelt hinaus");
+
+  // ---------------- Cockpit ----------------
+  const eintrag = sql("select a.id from anmeldungen a join lager l on l.id=a.lager where l.jahr=2098 order by a.created limit 1");
+  const stand = sql(`select updated from anmeldungen where id='${eintrag}'`);
+  const aendern = (daten) => { const f = new FormData(); f.set("daten", JSON.stringify(daten)); f.set("pdf", new Blob(["%PDF-1.4\n%%Test\n"], { type: "application/pdf" }), "neu.pdf"); return fetch(`${P}/api/anmeldung/${eintrag}`, { method: "PUT", headers: intern, body: f }); };
+  assert.equal((await aendern({ stand, notiz: "Erste" })).status, 204);
+  assert.equal((await aendern({ stand, notiz: "Zweite" })).status, 409, "veralteter Stand");
+  assert.equal(sql(`select notiz from anmeldungen where id='${eintrag}'`), "Erste");
+  const loeschen = await fetch(`${W}/api/cockpit/lager/${lager}`, { method: "DELETE", headers: { ...editor, Origin: W, "X-Cockpit": "1" } });
+  assert.ok(loeschen.status >= 400, "Lager mit Anmeldungen nicht löschbar");
+  assert.equal(sql(`select count(*) from lager where id='${lager}'`), "1");
+  assert.equal((await fetch(`${W}/api/pdf/anmeldungen/${eintrag}`, { headers: editor })).headers.get("content-type"), "application/pdf");
+  assert.equal((await fetch(`${W}/api/pdf/users/${eintrag}`, { headers: editor })).status, 404);
+  assert.notEqual((await fetch(`${W}/api/pdf/anmeldungen/${eintrag}`, { redirect: "manual" })).status, 200);
+  ok("Cockpit: veralteter Stand überschreibt nichts, ein Lager mit Anmeldungen lässt sich nicht löschen, PDFs nur mit Login");
+
+  // ---------------- Formular am Handy ----------------
+  b = await browser(W);
+  const { js, geh, send, konsole, groesse } = b;
+  const setze = (id, wert) => js(`(() => { const e = document.getElementById(${JSON.stringify(id)}); const p = { SELECT: HTMLSelectElement, TEXTAREA: HTMLTextAreaElement }[e.tagName] || HTMLInputElement; Object.getOwnPropertyDescriptor(p.prototype, 'value').set.call(e, ${JSON.stringify(wert)}); e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); })()`);
+  const wert = (id) => js(`document.getElementById(${JSON.stringify(id)})?.value ?? null`);
+  const klick = async (text) => { await js(`(() => { const e = [...document.querySelectorAll('button, a, label')].filter((x) => x.offsetParent).find((x) => x.textContent.trim() === ${JSON.stringify(text)} || x.getAttribute('aria-label') === ${JSON.stringify(text)}); if (!e) throw new Error('fehlt: ${text}'); e.click(); })()`); await sleep(150); };
+  const text = () => js("document.body.innerText");
+  const passt = async (wo) => { for (const breite of [320, 390, 430]) { await groesse(breite, 720); await sleep(120); assert.ok(await js("document.documentElement.scrollWidth <= innerWidth"), `${wo} bei ${breite} px`); } await groesse(390, 720); };
+  await groesse(390, 720);
+  await geh("/lager/2098/anmeldung");
+  assert.match(await text(), /Mit Lagerpasswort/);
+  const [cname, cwert] = cookie.split("=");
+  await send("Network.setCookie", { name: cname, value: cwert, url: W });
+  await geh("/lager/2098/anmeldung");
+  assert.ok(await bis(() => js("!!document.getElementById('kontakt.vorname')")));
+  await klick("Weiter");
+  assert.equal(await js("document.querySelectorAll('[aria-invalid=true]').length"), 7);
+  assert.ok(await bis(() => js("document.activeElement.id === 'kontakt.vorname'")), "Fokus auf dem ersten Fehler");
+  await passt("Kontakt mit Fehlern");
+  for (const [k, v] of Object.entries(angaben("formular@example.ch").kontakt)) await setze("kontakt." + k, v);
+  await klick("Weiter");
+  assert.equal(await wert("personen.0.vorname"), "Petra", "erste Person vorausgefüllt");
+  for (const ziffern of ["1", "17", "17.0", "17.04", "17.04.1", "17.04.1981"]) await setze("personen.0.geburtsdatum", ziffern);
+  assert.match(await text(), /116 Jahre im Lager/);
+  await klick("Weiter");
+  assert.match(await text(), /Niveau wählen/);
+  await klick("Mittel");
+  await geh("/lager/2098/anmeldung");
+  assert.ok(await bis(async () => (await wert("personen.0.geburtsdatum")) === "17.04.1981"), "Neuladen behält Eingaben und Schritt");
+  await klick("Weitere Person");
+  assert.equal(await wert("personen.1.nachname"), "Muster");
+  await setze("personen.1.vorname", "Ben");
+  await setze("personen.1.geburtsdatum", "30.06.2010");
+  await klick("Weder noch");
+  await setze("personen.1.allergien", "Haselnüsse");
+  await klick("Nur teilweise");
+  await setze("personen.1.anreise", "2098-02-04");
+  await passt("Personen");
+  await klick("Weiter");
+  assert.match(await text(), /Di 4\. – Sa 8\. Februar, ohne Skipass/);
+  await passt("Absenden");
+  await js("history.back()");
+  assert.ok(await bis(() => js("!!document.querySelector('[aria-label=Bearbeiten]')")), "Zurück-Taste führt zu den Personen");
+  await klick("Weiter");
+  await klick("Anmeldung absenden");
+  assert.match(await text(), /Bitte bestätigen/);
+  await js("document.getElementById('einverstanden').click()");
+  const vorDemSenden = anzahl();
+  await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+  await klick("Anmeldung absenden");
+  assert.ok(await bis(async () => /Keine Verbindung\. Deine Eingaben bleiben gespeichert/.test(await text())));
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  konsole.length = 0; // der gewollte Netzfehler
+  await js("(() => { const k = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Anmeldung absenden'); k.click(); k.click(); })()");
+  assert.ok(await bis(async () => /eure Anmeldung ist da/.test(await text())));
+  assert.equal(anzahl(), vorDemSenden + 1, "Doppelklick zählt einmal");
+  assert.equal(await js("localStorage.length"), 0, "nach dem Absenden bleibt nichts auf dem Gerät");
+  assert.deepEqual(konsole, []);
+  ok("Formular: Fehler, Neuladen, Zurück-Taste, Funkloch und Doppelklick bei 320 bis 430 px");
+
+  const [name, ...rest] = lies("ed-cookie").split("=");
+  await send("Network.setCookie", { name, value: rest.join("="), url: W });
+  await groesse(1280, 900);
+  await geh(`/admin/anmeldungen?lager=${lager}`);
+  const liste = await text();
+  for (const teil of ["Offen bis", "Mail nicht angekommen", "Ben Muster: Haselnüsse", `${anzahl()} Anmeldungen`]) assert.ok(liste.includes(teil), teil);
+  await geh(`/admin/anmeldungen/${eintrag}`);
+  await b.hydriert("#notiz");
+  await setze("kontakt.ort", "Baden");
+  await klick("Speichern");
+  assert.ok(await bis(() => sql(`select json_extract(kontakt,'$.ort') from anmeldungen where id='${eintrag}'`) === "Baden"));
+  assert.equal(Number(sql(`select json_array_length(pdf) from anmeldungen where id='${eintrag}'`)), 3, "Original und zwei neue Fassungen");
+  assert.deepEqual(konsole, []);
+  ok("Cockpit-Liste und Korrektur: Hinweise sichtbar, das Original des PDFs bleibt");
+} finally {
+  await b?.schliessen();
+  await post.stop();
+  if (lager) schreiben(`delete from post where bezug in (select id from anmeldungen where lager='${lager}'); delete from anmeldungen where lager='${lager}'`);
+  if (lager) await pb("DELETE", `collections/lager/records/${lager}`);
+  if (vorher) await pb("PATCH", `collections/lager/records/${vorher}`, { status: "veroeffentlicht" });
+  await erneuern();
+}
+console.log("ALLE TESTS BESTANDEN");

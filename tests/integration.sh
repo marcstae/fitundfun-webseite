@@ -15,6 +15,7 @@ E2E_EDITOR_EMAIL=test-cockpit@example.invalid E2E_EDITOR_PASSWORT="$(cat "$S/ed-
   node tests/website.mjs http://localhost:3100
 if [ "${E2E:-}" = 1 ]; then node tests/schutz.mjs http://localhost:3100; fi
 node tests/cockpit.mjs
+node tests/anmeldung.mjs
 
 # Eine verworfene Liste darf nach dem Neustart nicht von der Festplatte zurückkehren.
 stoppe_server next 3100
@@ -49,6 +50,8 @@ echo "✔ Nach einem Neustart bleibt die neue Lagerseite ohne PocketBase verfüg
 db="$S/pb_data/data.db"
 marke="$S/pb_data/backups/.wiederhergestellt"
 touch "$marke"
+# Wartende Post aus einem Backup ging vielleicht längst hinaus: nicht nochmals senden.
+sqlite3 "$db" "insert into post (id,an,betreff,html,text,status,created,updated) values ('backuppost00001','a@example.ch','x','x','x','wartend','2027-01-01 00:00:00.000Z','2027-01-01 00:00:00.000Z')"
 kennung=$(sqlite3 "$db" "select cookie_version from lagerpasswort")
 sqlite3 "$db" "create trigger schreibfehler before update on lagerpasswort begin select raise(abort,'Test-Schreibfehler'); end;"
 start=( "${PB_BIN:-.pb-local/pocketbase}" migrate up --dir "$S/pb_data" --hooksDir pb/pb_hooks --migrationsDir pb/pb_migrations )
@@ -58,5 +61,6 @@ test -f "$marke"
 sqlite3 "$db" "drop trigger schreibfehler"
 "${start[@]}"
 test ! -e "$marke"
+test "$(sqlite3 "$db" "select status from post where id='backuppost00001'")" = unklar
 test "$kennung" != "$(sqlite3 "$db" "select cookie_version from lagerpasswort")"
 echo "✔ Bei Schreibfehler startet PocketBase erst, wenn die alten Freischaltungen ungültig sind"

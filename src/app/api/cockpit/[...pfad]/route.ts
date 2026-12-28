@@ -12,6 +12,7 @@ const SAMMLUNGEN = new Map<string, [liste: string, eintrag: string]>(Object.entr
   kontakte: ["POST", "PATCH DELETE"],
   kontaktgruppen: ["POST", "PATCH DELETE"],
   lager: ["POST", "DELETE"],
+  lagerplanung: ["POST", "PATCH"],
   links: ["POST", "PATCH DELETE"],
   seiten: ["POST", "PATCH"],
 }));

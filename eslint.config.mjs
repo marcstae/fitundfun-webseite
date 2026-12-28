@@ -11,6 +11,10 @@ const FACHBEREICHE = {
   dokumente: ["auth", "familie", "statistik"],
   inhalte: ["auth"],
   lager: ["auth", "familie", "dokumente", "inhalte"],
+  post: ["auth"],
+  planung: ["auth"],
+  anmeldung: ["auth", "familie", "post", "planung"],
+  rechnung: ["auth", "post", "planung", "anmeldung"],
 };
 
 const eslintConfig = defineConfig([

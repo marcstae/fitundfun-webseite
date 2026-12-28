@@ -1,6 +1,6 @@
 import {
-  Archive, CalendarDays, ChartColumn, DatabaseBackup, Globe, House, LayoutDashboard, Link2, Mail, Settings,
-  type LucideIcon,
+  Archive, CalendarDays, ChartColumn, ClipboardList, DatabaseBackup, Globe, House, LayoutDashboard, Link2, Mail, Settings,
+  SlidersHorizontal, type LucideIcon,
 } from "lucide-react";
 import { INHALTSSEITEN_BEREICHE } from "@/features/inhalte/inhaltsseiten";
 
@@ -15,6 +15,13 @@ const inhalt = (key: string, icon: LucideIcon): Punkt => ({ href: `/admin/inhalt
  */
 export const NAVIGATION: { titel: string; punkte: Punkt[] }[] = [
   { titel: "", punkte: [{ href: "/admin", label: "Übersicht", icon: LayoutDashboard, exact: true }] },
+  {
+    titel: "Lagerbetrieb",
+    punkte: [
+      { href: "/admin/anmeldungen", label: "Anmeldungen", icon: ClipboardList },
+      { href: "/admin/einstellungen", label: "Einstellungen", icon: SlidersHorizontal },
+    ],
+  },
   {
     titel: "Website",
     punkte: [

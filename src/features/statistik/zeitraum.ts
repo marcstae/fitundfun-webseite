@@ -1,10 +1,10 @@
+import { zuerichTag } from "../../lib/datum.ts";
+
 const DATUM = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short", timeZone: "UTC" });
 /** «8. Dez.» für einen Tag YYYY-MM-DD. */
 export const kurzDatum = (tag: string) => DATUM.format(new Date(`${tag}T00:00:00Z`));
 
-const TAG = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" });
-/** Kalendertag in der Schweiz als YYYY-MM-DD. */
-export const zuerichTag = (datum = new Date()) => TAG.format(datum);
+export { zuerichTag };
 
 export function tagPlus(tag: string, tage: number): string {
   const d = new Date(`${tag}T00:00:00Z`);

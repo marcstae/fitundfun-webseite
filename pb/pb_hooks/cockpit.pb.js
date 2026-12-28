@@ -18,7 +18,7 @@ onRecordUpdateRequest((e) => {
 
 onRecordUpdateRequest((e) => {
   require(`${__hooks}/cockpit.js`).standPruefen(e);
-}, "dokumente", "kontakte", "links", "kontaktgruppen", "seiten", "einstellungen");
+}, "dokumente", "kontakte", "links", "kontaktgruppen", "seiten", "einstellungen", "lagerplanung");
 
 routerAdd("GET", "/api/cockpit/lagerpasswort", (e) => {
   require(`${__hooks}/zugang.js`).nurCockpit(e.auth);

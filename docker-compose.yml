@@ -71,4 +71,7 @@ services:
       REVALIDATE_SECRET: ${REVALIDATE_SECRET}
       FAMILY_ACCESS_EMAIL: ${FAMILY_ACCESS_EMAIL:-familie@fitundfun.local}
       FAMILY_ACCESS_SECRET: ${FAMILY_ACCESS_SECRET:?FAMILY_ACCESS_SECRET ist erforderlich}
+      # Mailversand (src/features/post). Ohne beide Werte bleibt alles im Ausgangskorb des Cockpits.
+      SMTP2GO_API_KEY: ${SMTP2GO_API_KEY:-}
+      MAIL_NUR_AN: ${MAIL_NUR_AN:-}
       TZ: Europe/Zurich

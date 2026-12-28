@@ -18,8 +18,10 @@ import { Fotogalerie } from "./fotogalerie";
 // Links auf geschützte Dokumente (aus Mails), die nach dem Freischalten geöffnet werden.
 const WEITER = /^\/api\/download\/dokumente(?:_intern)?\/[a-z0-9]+\/[^/?#]+$/;
 
-export async function LagerDetail({ lager, weiter, fotos }: {
+export async function LagerDetail({ lager, weiter, fotos, aktion }: {
   lager: LagerRecord;
+  /** Steht direkt unter dem Lagerpass, etwa der Knopf zur Anmeldung. */
+  aktion?: React.ReactNode;
   weiter?: string;
   fotos?: string;
 }) {
@@ -61,6 +63,7 @@ export async function LagerDetail({ lager, weiter, fotos }: {
 
       {/* Am Desktop zuerst, was zum Lager gehört: Dokumente und Fotos, darunter Infos und Links nebeneinander. */}
       <div className="mx-auto flex max-w-2xl flex-col gap-8 px-3 pt-3 sm:gap-10 sm:px-6 lg:grid lg:max-w-6xl lg:grid-cols-2 lg:gap-x-6 lg:px-8 lg:pt-8">
+        {aktion}
         {zeigeDokumente ? (
           <section id="dokumente" aria-labelledby="dokumente-titel" className={cn(ANKER, "lg:col-span-full")}>
             <h2 id="dokumente-titel" className={H2}>Dokumente</h2>
@@ -95,7 +98,7 @@ export async function LagerDetail({ lager, weiter, fotos }: {
         ) : null}
 
         {zeigeAlbum || archiv?.bilder.length || validVideoUrl ? (
-          <section id="fotos" aria-labelledby="fotos-titel" className={cn(ANKER, "lg:col-span-full lg:row-start-2")}>
+          <section id="fotos" aria-labelledby="fotos-titel" className={cn(ANKER, aktion ? "lg:col-span-full lg:row-start-3" : "lg:col-span-full lg:row-start-2")}>
             <h2 id="fotos-titel" className={H2}>{(nurArchiv || archiv?.bilder.length) && !validVideoUrl ? "Fotos" : "Fotos & Video"}</h2>
             <div className="space-y-3">
               {zeigeAlbum ? (

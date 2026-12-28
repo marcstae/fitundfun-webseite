@@ -1,0 +1,64 @@
+// Ausgangskorb: Mails vergeben und Ergebnisse festhalten (post.pb.js). Verschickt wird vom Webserver.
+
+// Gratis-Tarif von SMTP2GO: 200 Mails am Tag. Rundmails lassen Platz für Bestätigungen und Rechnungen.
+const RUNDMAILS_PRO_TAG = 180;
+
+const vor = (minuten) => new Date(Date.now() - minuten * 60000).toISOString().replace("T", " ");
+
+/** Nächste fällige Mail reservieren. Zwei gleichzeitige Aufrufe bekommen nie dieselbe. */
+function reservieren() {
+  let mail = null;
+  $app.runInTransaction((tx) => {
+    // Der Webserver ist mitten im Versand ausgefallen: Ob die Mail ankam, weiss niemand. Nicht nochmals senden.
+    for (const alt of tx.findRecordsByFilter("post", 'status = "sendet" && updated < {:seit}', "", 0, 0, { seit: vor(10) })) {
+      alt.set("status", "unklar");
+      alt.set("fehler", "Versand unterbrochen: vielleicht schon verschickt");
+      tx.save(alt);
+    }
+    // Alphabetisch nach Art: Rundmails kommen zuletzt.
+    const [naechste] = tx.findRecordsByFilter("post", 'status = "wartend" && naechster <= @now', "bezug_art,created", 1, 0);
+    if (!naechste) return;
+    if (naechste.getString("bezug_art") === "rundmails" &&
+        tx.countRecords("post", $dbx.exp("gesendet > {:seit}", { seit: vor(24 * 60) })) >= RUNDMAILS_PRO_TAG) return;
+    naechste.set("status", "sendet");
+    naechste.set("versuche", naechste.getInt("versuche") + 1);
+    tx.save(naechste);
+    mail = naechste;
+  });
+  return mail;
+}
+
+/** Ergebnis eines Versands. Mit `warten` (Minuten) kommt die Mail nochmals an die Reihe. */
+function ergebnis(id, { status, fehler, warten }) {
+  const mail = $app.findRecordById("post", id);
+  if (mail.getString("status") !== "sendet") return;
+  mail.set("status", status);
+  mail.set("fehler", String(fehler || "").slice(0, 500));
+  if (status === "gesendet") mail.set("gesendet", new Date());
+  if (status === "wartend") mail.set("naechster", new Date(Date.now() + warten * 60000));
+  $app.save(mail);
+}
+
+/** Neue Mail zu einem Eintrag, in derselben Transaktion wie der Eintrag selbst. */
+function einlegen(tx, mail, art, bezug) {
+  const record = new Record(tx.findCollectionByNameOrId("post"));
+  for (const feld of ["an", "antwort_an", "betreff", "html", "text", "pdf"]) record.set(feld, mail[feld] || "");
+  record.set("bezug_art", art);
+  record.set("bezug", bezug);
+  record.set("status", "wartend");
+  record.set("naechster", new Date());
+  tx.save(record);
+}
+
+/** Alles Wartende stoppen: Nach dem Einspielen alter Daten ginge es sonst ein zweites Mal hinaus. */
+function anhalten(status, fehler) {
+  try {
+    $app.findCollectionByNameOrId("post");
+  } catch {
+    return; // Datenstand von vor Migration 52
+  }
+  $app.db().newQuery("UPDATE post SET status = {:status}, fehler = {:fehler} WHERE status IN ('wartend', 'sendet')")
+    .bind({ status, fehler }).execute();
+}
+
+module.exports = { reservieren, ergebnis, einlegen, anhalten };

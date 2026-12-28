@@ -12,6 +12,7 @@ onBootstrap((e) => {
   const settings = $app.settings();
   settings.backups.cron = "";
   $app.save(settings);
+  require(`${__hooks}/post.js`).anhalten("fehler", "Testkopie: nicht verschickt");
   $os.remove(marke);
-  console.log("fitundfun: Testkopie ohne Nachtbackups");
+  console.log("fitundfun: Testkopie ohne Nachtbackups und ohne wartende Post");
 });

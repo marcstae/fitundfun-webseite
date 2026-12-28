@@ -126,7 +126,7 @@ try {
   await geh("/admin");
   await hydriert("nav[aria-label=Admin-Navigation] a");
   const gruppen = await js("[...document.querySelectorAll('nav[aria-label=Admin-Navigation] [role=group]')].map((g) => g.getAttribute('aria-label') || '')");
-  assert.deepEqual(gruppen, ["", "Website", "Verwaltung"]);
+  assert.deepEqual(gruppen, ["", "Lagerbetrieb", "Website", "Verwaltung"]);
   await js(`[...document.querySelectorAll('nav[aria-label=Admin-Navigation] a')].find((a) => a.textContent.trim() === 'Statistik').click()`);
   assert.ok(await bis(async () => (await pfad()) === "/admin/statistik" && (await js("document.querySelector('h1')?.textContent")) === "Statistik"), "Statistik-Seite");
   assert.equal(await js("document.querySelector('nav[aria-label=Admin-Navigation] a[aria-current=page]').textContent.trim()"), "Statistik");

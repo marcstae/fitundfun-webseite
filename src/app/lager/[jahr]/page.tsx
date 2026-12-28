@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { getLagerByJahr } from "@/features/lager/oeffentlich";
 import { richTextToPlainText } from "@/lib/sanitize";
 import { LagerDetail } from "@/features/lager/lager-detail";
+import { anmeldefenster, anmeldungOffen } from "@/features/anmeldung/annehmen";
+import { AnmeldeKnopf } from "@/features/anmeldung/anmelde-knopf";
 
 export const dynamic = "force-dynamic";
 
@@ -35,9 +37,13 @@ export default async function LagerPage({ params, searchParams }: Props) {
   const search = await searchParams;
   const lager = await ladeLager(Number((await params).jahr), search.vorschau === "1");
 
+  // Ohne Antwort fehlt nur der Knopf, nicht die Seite.
+  const fenster = lager.status === "veroeffentlicht" ? await anmeldefenster(lager).catch(() => null) : null;
+
   return (
     <LagerDetail
       lager={lager}
+      aktion={fenster && anmeldungOffen(lager, fenster) ? <AnmeldeKnopf jahr={lager.jahr} bis={fenster.bis} /> : null}
       weiter={search.weiter}
       fotos={search.fotos}
     />

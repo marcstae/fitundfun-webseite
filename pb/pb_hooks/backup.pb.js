@@ -66,6 +66,7 @@ onBootstrap((e) => {
     zugang.set("cookie_version", Number($security.randomStringWithAlphabet(15, "123456789")));
     $app.save(zugang);
   }
+  require(`${__hooks}/post.js`).anhalten("unklar", "Backup eingespielt: vielleicht schon verschickt");
   $os.remove(marke);
   if (name) $app.store().set("fitundfun_wiederhergestellt", name);
   console.log("fitundfun: Nach der Wiederherstellung alle Familien abgemeldet");

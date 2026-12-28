@@ -66,6 +66,26 @@ export function formatDateRangeWithDays(von: string | Date, bis: string | Date):
   return `${start} ${NB[a.getUTCMonth()]} – ${ende} ${NB[b.getUTCMonth()]}`;
 }
 
+/** Für Dokumente und Mails: «5. – 12. Februar 2028», über den Monatswechsel «31. Januar – 7. Februar 2026». */
+export function formatZeitraum(von: string | Date, bis: string | Date): string {
+  const a = asDate(von), b = asDate(bis);
+  const ende = `${b.getUTCDate()}. ${NB_LONG[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
+  if (a.getUTCFullYear() !== b.getUTCFullYear()) return `${a.getUTCDate()}. ${NB_LONG[a.getUTCMonth()]} ${a.getUTCFullYear()} – ${ende}`;
+  return a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}. – ${ende}` : `${a.getUTCDate()}. ${NB_LONG[a.getUTCMonth()]} – ${ende}`;
+}
+
+/** Heutiger Kalendertag in der Schweiz als YYYY-MM-DD. */
+export const zuerichTag = (jetzt: Date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(jetzt);
+
+/** «06.02.2027» */
+export const formatTagKurz = (datum: string) => datum.slice(0, 10).split("-").reverse().join(".");
+
+/** «Sa 6. Feb» */
+export function formatTagMitWochentag(datum: string | Date): string {
+  const d = asDate(datum);
+  return `${WOCHENTAG[d.getUTCDay()]} ${d.getUTCDate()}. ${NB[d.getUTCMonth()]}`;
+}
+
 /** «Samstag, 6. Februar» */
 export function formatTag(datum: string | Date): string {
   return asDate(datum).toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });

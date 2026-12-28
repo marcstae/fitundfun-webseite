@@ -80,7 +80,7 @@ Entferne nach der Auswertung das Verzeichnis des jeweiligen Testlaufs unter `.te
 
 Änderungen laufen über einen Branch und einen Pull Request. Nach erfolgreicher CI übernimmt der Inhaber den Merge.
 
-**Zuletzt vollständig geprüft:** noch nie mit dieser Tabelle.
+**Zuletzt vollständig geprüft:** 28. Dezember 2026. Aufgeschoben: nodemailer 10.6.11 (ab 29. Dezember eine Woche alt) und 11.x (neuer Adressparser, eigene Prüfung), Alpine 3.25.
 
 Alle vier Wochen kommt jedes Produkt dran, auch die, die Dependabot prüft: Er meldet neue Versionen, liest aber keine Release Notes. Die Version selbst steht nur in der genannten Datei.
 
@@ -93,6 +93,11 @@ Alle vier Wochen kommt jedes Produkt dran, auch die, die Dependabot prüft: Er m
 | **PocketBase** | [pb/Dockerfile](../pb/Dockerfile) | **niemand** | [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase/releases) |
 | GitHub Actions | [ci.yml](../.github/workflows/ci.yml) | Dependabot | Releases der Action |
 | **Server:** Betriebssystem, Docker, Compose, cloudflared | auf dem Server | **niemand** | [Docker](https://docs.docker.com/engine/release-notes/), [Compose](https://github.com/docker/compose/releases), [cloudflared](https://github.com/cloudflare/cloudflared/releases) |
+
+- **`npm audit` genügt nicht.** Am 28. Dezember 2026 meldete er null Funde, obwohl acht Lücken in Next.js bekannt waren. Immer auch die Release Notes und die Sicherheitshinweise des Projekts auf GitHub lesen. PocketBase kündigt Lücken zuerst unter «Discussions» an.
+- **Eine Woche Wartezeit auch von Hand:** `npm install --min-release-age=7 paket@version`, nie `npm update`. So gilt sie auch für indirekte Pakete.
+- **Basis-Images** bekommen ihre Korrekturen nur mit `docker compose build --pull`. Beide Deploy-Skripte machen das.
+- **Nach einem Wechsel von PocketBase** auch das lokale Programm unter `.pb-local/` ersetzen, sonst testet man die alte Version.
 
 Der Server trägt noch andere Dienste. Upgrades dort immer zuerst mit dem Inhaber absprechen.
 

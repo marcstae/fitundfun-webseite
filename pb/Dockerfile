@@ -1,11 +1,11 @@
 # PocketBase — Minimal-Image mit Migrations
 FROM alpine:3.24
 
-ARG PB_VERSION=0.43.1
+ARG PB_VERSION=0.43.3
 # SHA-256 aus checksums.txt des Releases (https://ganigeorgiev.com/pocketbase/pocketbase/releases);
 # beim Anheben von PB_VERSION mit anpassen. Nur genau diese Dateien kommen ins Image.
-ARG PB_SHA256_AMD64=1e36956cd0bffa047fc62974cb42d190964eb33658952c9dbf9bd3aa3d5b3d2f
-ARG PB_SHA256_ARM64=40ca5775a17bd2d8d92e5caac839e8e3a7e560043648dcb00f00bf6dc3ae80a0
+ARG PB_SHA256_AMD64=9e34bd66faa6fbb972d17964f980a47947c1f1e8175edaecc9ad02845f07f607
+ARG PB_SHA256_ARM64=003b7f6a7046bd6643df71cb9f467e452b64c0a57294ba84f71966e409a7e366
 
 RUN apk add --no-cache unzip ca-certificates tzdata curl su-exec && \
     addgroup -S pb && adduser -S -G pb pb

@@ -116,7 +116,8 @@ mail() {
 
 start() {
   env_laden
-  compose build
+  # Wie scripts/deploy.sh: Sonst bleibt das zuerst geladene Node.js samt seinen Lücken.
+  compose build --pull
   [ -f "$PB_DATA_DIR/data.db" ] || daten
   compose up -d --wait --wait-timeout 300
   # Caddy liest seine Datei nur beim Start.

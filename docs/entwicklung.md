@@ -1,6 +1,15 @@
 # Entwickeln, testen und warten
 
-Die [Demo im README](../README.md#demo-starten) zeigt Website und Cockpit mit Beispieldaten. Hier geht es um die Arbeit am Code. Für den Server gibt es das [Betriebshandbuch](betrieb.md).
+Die [Demo im README](../README.md#demo-starten) zeigt Website und Cockpit mit Beispieldaten. Hier geht es um die Arbeit am Code. Wie die Teile zusammenspielen, steht im [Aufbau](aufbau.md), alles zum Server im [Betriebshandbuch](betrieb.md).
+
+## Demo beenden
+
+Beende beide Server im selben Terminal. Lösche danach nur das angezeigte Verzeichnis. Es enthält Zugangsdaten und Logs.
+
+```bash
+source tests/prozesse.sh && stoppe_server next 3100 && stoppe_server pb 8091
+echo "$S"
+```
 
 ## Code prüfen
 
@@ -85,3 +94,4 @@ Entferne nach der Auswertung das Verzeichnis des jeweiligen Testlaufs unter `.te
 - **Next.js** liefert die zur installierten Version passenden Anleitungen unter `node_modules/next/dist/docs/`. Vor Änderungen dort nachlesen.
 - **PocketBase** im [Dockerfile](../pb/Dockerfile) samt beiden SHA-256-Prüfsummen aktualisieren. Schemaänderungen als neue [Migration](../pb/pb_migrations) anhängen.
 - **App-Icons** in [favicon.svg](favicon.svg) ändern und mit `node scripts/favicon.mjs` neu erzeugen.
+- **Bilder im README** zeigen die Demo mit erfundenen Familien. Jedes gibt es für Tag und Nacht (`-nacht`), dazu ein Standbild der Animation für reduzierte Bewegung. `bilder/architektur.svg` enthält beide Fassungen und die Schrift Fredoka, Texte und Farben lassen sich direkt in der Datei ändern.

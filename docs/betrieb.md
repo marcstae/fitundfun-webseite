@@ -1,6 +1,6 @@
 # Betriebshandbuch
 
-Hier findest du die [Installation](#installation), den [Deploy](#deploy), die [Wiederherstellung](#wiederherstellung) und die Konfiguration ausserhalb des Codes.
+Hier findest du die [Installation](#installation), die [Arbeit im Cockpit](#lager-veröffentlichen-und-zimmerplan-ersetzen), den [Deploy](#deploy), die [Wiederherstellung](#wiederherstellung) und die Konfiguration ausserhalb des Codes.
 Begründungen stehen in [entscheidungen.md](entscheidungen.md), offene Aufgaben als
 [GitHub-Issues mit Label `backlog`](https://github.com/marcstae/fitundfun-webseite/issues?q=is%3Aissue+label%3Abacklog).
 Interne Details wie Adressen, Konto- und Tunnel-Kennungen und die genauen Firewall-Regeln stehen nicht in diesem
@@ -8,6 +8,8 @@ Interne Details wie Adressen, Konto- und Tunnel-Kennungen und die genauen Firewa
 `~/security-maintenance/fitundfun/BETRIEB-PRIVAT.md`. Es ist gleich gegliedert wie diese Datei.
 
 ## 1. Überblick
+
+Wie die Dienste zusammenspielen, wo welche Daten liegen und wie sie geschützt sind, steht im [Aufbau](aufbau.md).
 
 ```
 Porkbun (Registrar) → Cloudflare (DNS, DNSSEC, Firewall, Tunnel) → Heimserver (Docker: web, pb) → Backups
@@ -42,6 +44,14 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 1. Auf dem Linux-Server [Docker Compose](../docker-compose.yml) und Cloudflare Tunnel einrichten. [`.env.example`](../.env.example) als `.env` mit Rechten `600` anlegen. Adressen und das erste Administratorkonto eintragen.
 2. Für `FAMILY_ACCESS_SECRET` und `REVALIDATE_SECRET` jeweils separat `openssl rand -hex 32` ausführen. Den Familienschlüssel getrennt vom Datenbackup sichern. Für `PB_DATA_DIR`, `BACKUP_DIR` und `DEPLOY_BACKUP_DIR` drei getrennte Verzeichnisse verwenden.
 3. Mit `docker compose up -d --build --wait` starten. Im Cockpit das Startpasswort ändern und unter **Konto** das Lagerpasswort setzen.
+
+### Lager veröffentlichen und Zimmerplan ersetzen
+
+1. Unter **Lager** einen Entwurf anlegen, die Reisedaten eintragen und Dokumente hochladen. Neue Dokumente sind auf **Nur mit Lagerpasswort** voreingestellt.
+2. Unter **Konto** das Lagerpasswort prüfen.
+3. Speichern, die Vorschau ansehen und das Lager veröffentlichen. Das bisherige wandert automatisch ins Archiv.
+4. Beim Zimmerplan **Link kopieren** wählen und in die Mail einfügen.
+5. Ändert sich der Plan, denselben Eintrag über den Stift öffnen und die Datei unter **Neue Fassung** ersetzen. Löschen und Neuanlegen macht den verschickten Link ungültig.
 
 ### Regelmässige Aufgaben
 
@@ -125,6 +135,8 @@ Der Datenvergleich zeigt die neue Sammlung, sechs weitere geschützte Dokumente,
 **PocketBase:** SMTP ist aus, PocketBase verschickt keine Mails.
 
 ## 5. Stolpersteine
+
+Der erste Blick bei einem Fehler: auf dem Server im Projektordner `docker compose logs --since 15m web pb`.
 
 | Beobachtung | Ursache und Lösung |
 |---|---|

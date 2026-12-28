@@ -7,11 +7,12 @@ import type { Pistenbericht } from "./pisten";
 import { Bergbericht } from "./bergbericht";
 import styles from "./lager-kopf.module.css";
 
-export function LagerKopf({ lager, haus, schnee, pisten }: {
+export function LagerKopf({ lager, haus, schnee, pisten, aktion }: {
   lager: LagerRecord;
   haus: { name: string; url: string };
   schnee: Schneestand | null;
   pisten: Pistenbericht | null;
+  aktion?: React.ReactNode;
 }) {
   const hinweis = pisten ? "" : countdown(lager);
   const archiv = lager.status === "archiviert";
@@ -59,6 +60,7 @@ export function LagerKopf({ lager, haus, schnee, pisten }: {
             </a>
           ) : null}
         </div>
+        {aktion ? <div className={styles.aktion}>{aktion}</div> : null}
       </header>
       {lager.titel && lager.titel !== `Lager ${lager.jahr}` ? (
         <p className="mt-4 wrap-anywhere px-1 font-display text-xl text-ink sm:text-2xl">{lager.titel}</p>

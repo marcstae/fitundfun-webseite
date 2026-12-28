@@ -21,6 +21,7 @@ routerAdd("POST", "/api/post/{id}/nochmals", (e) => {
   $app.runInTransaction((tx) => {
     const mail = tx.findRecordById("post", e.request.pathValue("id"));
     if (!["fehler", "unklar"].includes(mail.getString("status"))) throw new ApiError(409, "Diese Mail ist schon unterwegs oder verschickt.");
+    mail.set("an", e.requestInfo().body.an);
     mail.set("status", "wartend");
     mail.set("versuche", 0);
     mail.set("fehler", "");
@@ -35,7 +36,7 @@ routerAdd("GET", "/api/post/{id}/pdf", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
   const mail = $app.findRecordById("post", e.request.pathValue("id"));
   const eintrag = $app.findRecordById(mail.getString("bezug_art"), mail.getString("bezug"));
-  const datei = eintrag.getStringSlice("pdf").at(-1);
+  const datei = eintrag.getStringSlice("pdf").at(-1); // auch bei nur einer Datei eine Liste
   if (!datei) throw new NotFoundError("Kein PDF vorhanden.");
   const fsys = $app.newFilesystem();
   try {

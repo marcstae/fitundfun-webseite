@@ -32,10 +32,10 @@ export async function korrigieren(id: string, stand: string, angaben: unknown, n
   return e.grund === "angaben" ? { ok: false, meldung: ANGABEN, fehler: e.fehler } : { ok: false, meldung: "Diese Anmeldung wurde inzwischen geändert. Bitte deine Eingaben vor dem Neuladen kopieren." };
 }
 
-export async function nochmalsSenden(id: string): Promise<{ ok: boolean }> {
+export async function nochmalsSenden(id: string, an: string): Promise<{ ok: boolean }> {
   await requireEditor();
   if (!/^[a-z0-9]{15}$/.test(id)) return { ok: false };
-  const antwort = await pbWebsite(`/api/post/${id}/nochmals`, { method: "POST" });
+  const antwort = await pbWebsite(`/api/post/${id}/nochmals`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ an }) });
   if (antwort.ok) after(postVersenden);
   revalidatePath("/admin", "layout");
   return { ok: antwort.ok };

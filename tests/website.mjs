@@ -337,7 +337,7 @@ try {
   });
 
   const cockpit = [
-    ["Übersicht", "/admin"], ["Anmeldungen", "/admin/anmeldungen"], ["Einstellungen", "/admin/einstellungen"], ["Lager & Dokumente", "/admin/lager"], ["Statistik", "/admin/statistik"], ["Startseite", "/admin/website"],
+    ["Übersicht", "/admin"], ["Anmeldungen", "/admin/anmeldungen"], ["Rechnungen", "/admin/rechnungen"], ["Einstellungen", "/admin/einstellungen"], ["Lager & Dokumente", "/admin/lager"], ["Statistik", "/admin/statistik"], ["Startseite", "/admin/website"],
     ["Lagerarchiv", "/admin/inhaltsseiten/archiv"], ["Kontakt", "/admin/inhaltsseiten/kontakt"], ["Nützliche Links", "/admin/inhaltsseiten/links"],
     ["Lagerhaus", "/admin/inhaltsseiten/lagerhaus"], ["Konto", "/admin/konto"], ["Backups", "/admin/backups"],
   ];

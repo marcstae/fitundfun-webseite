@@ -1,5 +1,5 @@
 import {
-  Archive, CalendarDays, ChartColumn, ClipboardList, DatabaseBackup, Globe, House, LayoutDashboard, Link2, Mail, Settings,
+  Archive, CalendarDays, ChartColumn, ClipboardList, DatabaseBackup, Globe, House, LayoutDashboard, Link2, Mail, ReceiptText, Settings,
   SlidersHorizontal, type LucideIcon,
 } from "lucide-react";
 import { INHALTSSEITEN_BEREICHE } from "@/features/inhalte/inhaltsseiten";
@@ -19,6 +19,7 @@ export const NAVIGATION: { titel: string; punkte: Punkt[] }[] = [
     titel: "Lagerbetrieb",
     punkte: [
       { href: "/admin/anmeldungen", label: "Anmeldungen", icon: ClipboardList },
+      { href: "/admin/rechnungen", label: "Rechnungen", icon: ReceiptText },
       { href: "/admin/einstellungen", label: "Einstellungen", icon: SlidersHorizontal },
     ],
   },

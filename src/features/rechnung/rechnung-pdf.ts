@@ -1,0 +1,61 @@
+import { SwissQRBill } from "swissqrbill/pdf";
+import { formatTag } from "../../lib/datum.ts";
+import { pdfDokument } from "../../lib/pdf/dokument.ts";
+import { franken, summe, type Adresse, type Betrag, type Zeile, type Zusatz } from "./rechnen.ts";
+
+/** Die Schrift im Zahlteil kennt nur westeuropäische Zeichen: Petrović wird dort zu Petrovic. */
+const latein = (s: string) => [...s].map((z) => (z.charCodeAt(0) < 256 ? z : z.normalize("NFD").replace(/[^\x20-\xff]/g, ""))).join("");
+
+export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, total, konto }: {
+  lager: { titel: string; zeitraum: string };
+  nummer: string;
+  datum: string;
+  frist: string;
+  an: Adresse;
+  zeilen: Zeile[];
+  /** Kartendepot, Anzahlung, Rabatte. */
+  zusatz: Zusatz[];
+  total: number;
+  /** Nur nötig, wenn etwas zu bezahlen ist. */
+  konto: (Adresse & { iban: string }) | null;
+}) {
+  const pdf = pdfDokument({ titel: "Rechnung", lager: lager.titel, zeitraum: lager.zeitraum });
+  pdf.titelzeile(`Nr. ${nummer} vom ${formatTag(datum).replace(/^\S+ /, "")} ${datum.slice(0, 4)}`, [an.name, an.strasse, `${an.plz} ${an.ort}`]);
+  pdf.band([
+    { titel: total < 0 ? "Guthaben" : "Zu bezahlen", wert: `CHF ${franken(Math.abs(total))}`, anteil: 39, gross: true },
+    ...(total > 0 ? [{ titel: "Bis", wert: `${formatTag(frist)} ${frist.slice(0, 4)}`, anteil: 61 }] : []),
+  ]);
+
+  const betrag = (b: Betrag) => (b.rappen || b.text ? [franken(b.rappen ?? 0), b.rappen === 0 ? "gratis" : b.text] : "–");
+  pdf.tabelle([
+    { titel: "Person", breite: 170 },
+    { titel: "Lager", breite: 80, rechts: true },
+    { titel: "Skipass", breite: 80, rechts: true },
+    { titel: "Kurtaxe", breite: 80, rechts: true },
+    { titel: "Betrag", breite: 90, rechts: true },
+  ], zeilen.map((z) => [
+    [{ text: z.name, fett: true }, z.kategorie],
+    betrag(z.lager), betrag(z.skipass), betrag(z.kurtaxe),
+    [{ text: franken(summe([z], [])), fett: true }],
+  ]));
+  pdf.summen(zusatz.map((z) => [z.text, franken(z.rappen)]), ["Total", `CHF ${franken(total)}`]);
+
+  // Bei Total 0 oder Guthaben gibt es nichts einzuzahlen.
+  if (total > 0) {
+    if (!konto) throw new Error("Konto fehlt");
+    const teil = (a: Adresse) => {
+      // Die QR-Rechnung verlangt Strasse und Nummer getrennt.
+      const [, strasse, nr] = a.strasse.match(/^(.*?)\s+(\d+\s?[a-zA-Z]?(?:[/-]\d+)?)$/) ?? [null, a.strasse, undefined];
+      return { name: latein(a.name).slice(0, 70), address: latein(strasse!).slice(0, 70), buildingNumber: nr, zip: a.plz, city: latein(a.ort).slice(0, 35), country: "CH" };
+    };
+    const qr = new SwissQRBill({
+      amount: total / 100, currency: "CHF", creditor: { ...teil(konto), account: konto.iban }, debtor: an.name && an.strasse && an.plz && an.ort ? teil(an) : undefined,
+      message: latein(`Rechnung ${nummer}, ${lager.titel}`).slice(0, 140),
+    }, { separate: true });
+    if (pdf.y > pdf.doc.page.height - 298 - 12) pdf.seite();
+    pdf.doc.fillColor("black");
+    pdf.doc.y = 0; // sonst rechnet das Paket ab der letzten Textzeile und legt eine neue Seite an
+    qr.attachTo(pdf.doc, 0, pdf.doc.page.height - 297.64);
+  }
+  return pdf.fertig();
+}

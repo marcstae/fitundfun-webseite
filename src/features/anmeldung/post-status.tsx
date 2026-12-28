@@ -10,7 +10,7 @@ const STATUS = {
   fehler: ["nicht verschickt", "bg-red-100 text-red-800"], unklar: ["unklar", "bg-red-100 text-red-800"],
 } as const;
 
-/** Mails zu einem Eintrag. Fehlgeschlagene lassen sich nochmals senden, Unklares erst nach Rückfrage. */
+/** Mails zu einem Eintrag. Fehlgeschlagene lassen sich nochmals senden, auch an eine berichtigte Adresse. */
 export function PostStatus({ post }: { post: Postzeile[] }) {
   const [laeuft, start] = useTransition();
   if (!post.length) return null;
@@ -27,8 +27,9 @@ export function PostStatus({ post }: { post: Postzeile[] }) {
           {m.status === "fehler" || m.status === "unklar" ? (
             <button type="button" disabled={laeuft} className="mt-1 inline-flex min-h-10 items-center text-sm font-bold text-accent disabled:opacity-50"
               onClick={() => {
-                if (m.status === "unklar" && !window.confirm("Diese Mail kam vielleicht schon an. Trotzdem nochmals senden?")) return;
-                start(async () => { if ((await nochmalsSenden(m.id)).ok) toast.success("Wird nochmals verschickt"); else toast.error("Das hat nicht geklappt. Bitte die Seite neu laden."); });
+                const an = window.prompt(m.status === "unklar" ? "Diese Mail kam vielleicht schon an. Trotzdem nochmals senden an:" : "Nochmals senden an:", m.an);
+                if (!an) return;
+                start(async () => { if ((await nochmalsSenden(m.id, an.trim())).ok) toast.success("Wird nochmals verschickt"); else toast.error("Das hat nicht geklappt. Bitte die Adresse prüfen oder die Seite neu laden."); });
               }}>
               Nochmals senden
             </button>

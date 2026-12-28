@@ -33,7 +33,7 @@ function personZeile(p: Person, lager: Lager): [string, string] {
     `${alterAm(p.geburtsdatum, lager.von)} Jahre`,
     p.anreise === lager.von && p.abreise === lager.bis ? "" : formatDateRangeWithDays(p.anreise, p.abreise),
     p.sport ? `${SPORT[p.sport]}${p.niveau ? ` ${NIVEAU[p.niveau].toLowerCase()}` : ""}` : "",
-    skitage(p) ? `Skipass ${skitage(p)} ${skitage(p) === 1 ? "Tag" : "Tage"}` : "ohne Skipass",
+    skitage(p) ? `Skipass ${skitage(p)}\u00a0${skitage(p) === 1 ? "Tag" : "Tage"}` : "ohne Skipass",
   ];
   return [`${p.vorname} ${p.nachname}`, teile.filter(Boolean).join(", ")];
 }

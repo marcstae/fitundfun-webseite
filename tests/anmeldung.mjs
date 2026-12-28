@@ -510,7 +510,7 @@ try {
   await geh(`/admin/rechnungen/${petra}`);
   assert.match(await text(), /Storniert, Nr\. 2098-001/);
   await geh(`/admin/emails/${rund}`);
-  assert.ok(await js("document.querySelector('iframe').contentDocument.documentElement.innerHTML.includes('Bald ist Lager')"));
+  assert.ok(await bis(() => js("!!document.querySelector('iframe')?.contentDocument?.documentElement?.innerHTML.includes('Bald ist Lager')")), "verschickte Rundmail bleibt lesbar");
   ok("Löschfristen: nach 60 Tagen keine Allergien, PDFs und Mails mehr, nach zwei Jahren keine Anmeldung. Rechnungen bleiben");
 } finally {
   await b?.schliessen();

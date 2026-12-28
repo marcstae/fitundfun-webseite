@@ -72,6 +72,20 @@ Seit E-42 speichert die Website Adressen, Geburtsdaten und Allergien, seit E-43 
 - **Funde** mit Schweregrad ins private Betriebsdokument. Öffentlich werden sie erst mit der Korrektur. Zu jedem behobenen Fund gehört ein Test unter `tests/`.
 - **Zuletzt durchgeführt:** noch nie.
 
+### Von der Testseite zur echten Seite
+
+Entwickelt wird direkt auf der [Testseite](#testseite), ohne CI und ohne Merge. Ist der Stand gut, führt ein Befehl ihn auf die echte Seite. Entscheid und Gründe stehen in E-48.
+
+```sh
+SERVER=<ssh-name> bash scripts/live.sh
+```
+
+1. **Erster Aufruf.** Er prüft, dass genau dieser Stand auf der Testseite läuft, und meldet Werte, die in der `.env` der echten Seite fehlen. Neue Migrationen probt er auf dem neuesten echten Backup, **das ersetzt alle Testdaten**. Dann eröffnet er den Pull Request und wartet auf die CI.
+2. **Merge** auf GitHub. Das ist die Freigabe.
+3. **Derselbe Aufruf nochmals.** Er rollt aus, wenn `main` genau dem getesteten Stand entspricht und gerade niemand speichert. Danach prüft er die öffentliche Seite.
+
+Bei jedem Hindernis hält er an und sagt, was zu tun ist. Eine dringende Korrektur geht weiterhin über einen eigenen Zweig ab `main`.
+
 ### Deploy
 
 Vor dem ersten Einsatz den laufenden Commit mit `git tag deployed <commit>` markieren. Für ältere Datenstände zuerst die Hinweise zum [Schemawechsel](#deploy-und-wiederherstellung-ab-migration-45) und zum [Jimdo-Archiv](#einmaliger-import-des-jimdo-archivs-mit-migration-50) lesen.

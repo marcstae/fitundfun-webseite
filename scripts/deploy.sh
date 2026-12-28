@@ -70,6 +70,11 @@ main() {
   local vergleich=0
   if python3 scripts/datenstand.py "$ziel" "$vorher" && python3 scripts/datenstand.py "$daten" "$nachher" >/dev/null; then
     diff "$vorher" "$nachher" || vergleich=$?
+    # Nur neue Zeilen: Eine Migration hat Sammlungen oder Felder ergänzt, alles Bisherige ist unverändert.
+    if [ "$vergleich" = 1 ] && [ -z "$(diff "$vorher" "$nachher" | grep '^<')" ]; then
+      echo "Nur Neues dazugekommen, alles Bisherige unverändert"
+      vergleich=0
+    fi
   else
     vergleich=2
   fi
@@ -81,7 +86,7 @@ main() {
     echo "$neu läuft, Datenvergleich fehlgeschlagen oder abweichend. Kopien behalten. Vor weiterem Deploy prüfen (docs/betrieb.md)." >&2
     exit "$vergleich"
   fi
-  echo "Datenstand unverändert"
+  echo "Datenstand in Ordnung"
   aufraeumen "$DEPLOY_BACKUP_DIR" "${DEPLOY_BACKUP_BEHALTEN:-5}"
   echo "Fertig: $neu läuft, Cache neu aufgebaut."
 }

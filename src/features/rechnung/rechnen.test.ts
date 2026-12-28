@@ -66,9 +66,11 @@ test("PDF: Beträge, Guthaben, viele Personen, fremde Zeichen und Strassen ohne 
   assert.deepEqual([234600, -5000, 0, 100000050].map(franken), ["2’346.00", "–50.00", "0.00", "1’000’000.50"]);
   const konto = { name: "Lager Beispiel", strasse: "Beispielstrasse 1", plz: "8000", ort: "Zürich", iban: "CH9300762011623852957" };
   const v = vorschlag(Array.from({ length: 15 }, () => p("1980-01-01", L)), L, T);
-  const basis = { lager: { titel: "fit&fun Familienlager", zeitraum: "5. – 12. Februar 2028" }, nummer: "2028-001", datum: "2028-01-04", frist: "2028-01-18", konto };
+  const basis = { lager: { titel: "fit&fun Familienlager", zeitraum: "5. – 12. Februar 2028" }, nummer: "2028-001", datum: "2028-01-04", frist: "2028-01-18", konto, grundlage: "Anmeldung vom 3. November 2027 und Lagerbeschrieb 2028" };
   const seiten = (pdf: Buffer) => pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length;
   assert.equal(seiten(await rechnungPdf({ ...basis, ...v, total: summe(v.zeilen, v.zusatz), an: { name: "Ana Petrović-Şahin", strasse: "Dorfplatz", plz: "7165", ort: "Breil/Brigels" } })), 2);
+  const fuenf = vorschlag(Array.from({ length: 5 }, () => p("1980-01-01", L)), L, T), adresse = { name: "A", strasse: "Weg 1a", plz: "5000", ort: "Aarau" };
+  assert.equal(seiten(await rechnungPdf({ ...basis, ...fuenf, total: summe(fuenf.zeilen, fuenf.zusatz), an: adresse })), 1, "fünf Personen auf einer Seite");
   const eine = vorschlag([p("1980-01-01", L)], L, T);
   assert.equal(seiten(await rechnungPdf({ ...basis, ...eine, total: summe(eine.zeilen, eine.zusatz), an: { name: "A", strasse: "Weg 1a", plz: "5000", ort: "Aarau" } })), 1);
   assert.equal(seiten(await rechnungPdf({ ...basis, ...eine, zusatz: [{ text: "Guthaben", rappen: -100000 }], total: -22000, an: { name: "A", strasse: "", plz: "", ort: "" } })), 1);

@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createTransport } from "nodemailer";
 import { pbWebsite } from "@/lib/pb";
-import { empfaenger } from "./mail";
+import { empfaenger, KONTAKT_MAIL } from "./mail";
 
 const SERVER = new URL(process.env.SMTP2GO_URL || "smtps://mail.smtp2go.com:465");
-const ABSENDER = process.env.MAIL_ABSENDER || "fit&fun Lager Brigels <anmeldung@fitund.fun>";
+const ABSENDER = process.env.MAIL_ABSENDER || `fit&fun Lager Brigels <${KONTAKT_MAIL}>`;
 // Minuten bis zum nächsten Versuch. Danach entscheidet die Lagerleitung im Cockpit.
 const PAUSEN = [1, 5, 30, 120, 720];
 

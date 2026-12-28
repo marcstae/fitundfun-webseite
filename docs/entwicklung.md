@@ -59,6 +59,7 @@ npm run lint
 npm test
 npm run build
 bash tests/deploy-aufraeumen.sh
+bash tests/live.sh
 E2E=1 bash tests/integration.sh
 ```
 

@@ -469,6 +469,8 @@ Diese Annahmen sind mit der Lagerleitung noch zu bestätigen:
 - Eine Teilwoche kostet Nächte mal Nachtpreis, höchstens die Wochenpauschale. Ohne eigenen Nachtpreis gilt ein Siebtel der Woche, auf 10 Franken aufgerundet.
 - Fehlt ein Preis, bleibt er offen und die Rechnung lässt sich nicht senden.
 
+Auf der Rechnung stehen zusätzlich der Rechnungssteller mit Kontakt, «Zahlbar bis» und die Grundlage (Datum der Anmeldung und Lagerbeschrieb). Laut Recherche vom 28. Dezember 2026 schreibt das Gesetz ohne Mehrwertsteuerpflicht nichts davon vor. Es zeigt aber, wer fordert und worauf die Forderung beruht. Bewusst fehlen Unterschrift, Mahngebühr und jeder Hinweis auf Mehrwertsteuer. Der Rechnungssteller ist der Inhaber des Kontos aus den Einstellungen.
+
 Beträge sind ganze Rappen. Der Einzahlungsschein braucht eine normale IBAN, keine QR-IBAN. «Bezahlt» wird von Hand abgehakt, einen Bankabgleich gibt es nicht.
 
 ### E-44 Rundmails und Adressen
@@ -501,7 +503,7 @@ Beim Tippen der Strasse schlägt das Formular Adressen aus dem amtlichen Verzeic
 
 Die Abfrage läuft über unseren Server. swisstopo sieht deshalb die getippte Strasse, aber weder Gerät noch Person. Gespeichert wird nichts. Der Dienst liefert höchstens 50 beliebige Treffer. Darum fragt der Server zusätzlich gezielt nach dem Kanton, aus dem die Anfrage kommt, und stellt die getippte Hausnummer voran.
 
-Es bleibt ein Vorschlag. Adressen im Ausland oder in Neubauten tippt man einfach fertig, ebenso wenn der Dienst ausfällt. Füllt das iPhone die Adresse selbst aus, erscheinen keine Vorschläge. Als angemessen gelten laut Betreiber im Schnitt 20 Anfragen pro Minute, davon sind wir weit entfernt.
+Es bleibt ein Vorschlag. Adressen im Ausland oder in Neubauten tippt man einfach fertig, ebenso wenn der Dienst ausfällt. Füllt das iPhone die Adresse selbst aus und steht sie genau so im Verzeichnis, bleibt das Feld still. Sonst erscheinen Vorschläge. Als angemessen gelten laut Betreiber im Schnitt 20 Anfragen pro Minute, davon sind wir weit entfernt.
 
 ### E-47 Cockpit: Zuerst die Aufgabe, dann die Zahlen
 
@@ -510,3 +512,11 @@ Auf der Seite «Anmeldungen» steht zuoberst, was zu tun ist. Eine Anmeldung öf
 **Farben der Knöpfe im Lagerbetrieb:** Grün sagt zu oder schliesst ab (Bestätigen, Bezahlt). Rot storniert oder löscht. Blau ist alles andere, auch Senden. Gelb markiert, was auf die Lagerleitung wartet.
 
 **Excel-Version:** Die Nummer steigt nur, wenn sich der Inhalt der Liste seit dem letzten Download geändert hat. Sie steht auf dem Knopf und im Dateinamen.
+
+### E-48 Freigabe durch den Merge, ohne CI beim Entwickeln
+
+Seit dem 28. Dezember 2026 läuft die CI nur noch bei der Freigabe. Änderungen kommen in ein bis zwei Minuten direkt auf die Testseite. `scripts/live.sh` macht aus dem Stand, der dort gefallen hat, den Pull Request und nach dem Merge den Deploy.
+
+Die Prüfungen im Skript stellen sicher, dass nichts Ungetestetes live geht. Verglichen wird der Inhalt aller Dateien, nicht der Name des Zweigs. Ist `main` inzwischen weiter, muss der gemeinsame Stand nochmals auf die Testseite. Pro Freigabe gibt es einen Pull Request, denn nur der Gesamtstand wurde getestet.
+
+**Verworfen:** ein Deploy aus GitHub Actions. Das Repo ist öffentlich, und GitHub bräuchte Zugang zum Heimserver. Auch das fertige Image der Testseite lässt sich nicht übernehmen, weil die Adresse der Website fest eingebaut ist.

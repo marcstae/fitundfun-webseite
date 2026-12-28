@@ -16,20 +16,26 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
   const zu = () => { clearTimeout(suche.current.uhr); suche.current.ab?.abort(); setListe([]); setAktiv(-1); };
   React.useEffect(() => { const s = suche.current; return () => { clearTimeout(s.uhr); s.ab?.abort(); }; }, []);
 
-  const suchen = (strasse: string, ort: string) => {
+  // Beim automatischen Ausfüllen kommen PLZ und Ort erst nach der Strasse. Die Suche braucht den neuesten Stand.
+  const neuester = React.useRef(kontakt);
+  React.useEffect(() => { neuester.current = kontakt; }, [kontakt]);
+
+  const suchen = (strasse: string, mitOrt: boolean) => {
     zu();
     if (strasse.trim().length < 3) return;
+    const plzVorher = kontakt.plz;
     suche.current.uhr = setTimeout(async () => {
-      const ab = (suche.current.ab = new AbortController());
+      if (document.activeElement !== feld.current) return;
+      const { plz, ort } = neuester.current, ab = (suche.current.ab = new AbortController());
+      const q = mitOrt || plz !== plzVorher ? `${strasse.trim()} ${plz} ${ort}`.trim() : strasse.trim();
       try {
-        const antwort = await fetch("/api/adresse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: `${strasse.trim()} ${ort}`.trim() }), signal: ab.signal });
+        const antwort = await fetch("/api/adresse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q }), signal: ab.signal });
         const neu = antwort.ok ? ((await antwort.json()) as Vorschlag[]) : [];
-        // Steht genau das schon da, gibt es nichts vorzuschlagen.
-        const passend = neu.filter((v) => !(v.strasse === strasse && v.plz === kontakt.plz));
-        if (ab.signal.aborted || document.activeElement !== feld.current) return;
-        setListe(passend);
+        // Steht genau diese Adresse schon da, ist sie richtig, und es gibt nichts vorzuschlagen.
+        if (ab.signal.aborted || document.activeElement !== feld.current || neu.some((v) => v.strasse === strasse.trim() && v.plz === plz)) return;
+        setListe(neu);
         // Auf dem Handy verdeckt die Tastatur die untere Hälfte: Feld nach oben, damit die Vorschläge sichtbar sind.
-        if (passend.length && matchMedia("(pointer: coarse)").matches) feld.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+        if (neu.length && matchMedia("(pointer: coarse)").matches) feld.current?.scrollIntoView({ block: "start", behavior: "smooth" });
       } catch { /* ohne Vorschläge weitertippen */ }
     }, 200);
   };
@@ -47,11 +53,11 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
         role="combobox" aria-expanded={offen} aria-controls={`${id}-liste`} aria-autocomplete="list" aria-activedescendant={aktiv >= 0 ? `${id}-${aktiv}` : undefined}
         onChange={(e) => {
           const strasse = e.target.value;
-          // Füllt das Handy die ganze Adresse selbst aus, braucht es keine Vorschläge.
-          const getippt = /^(insertText|insertComposition|delete|insertFromPaste)/.test((e.nativeEvent as InputEvent).inputType ?? "");
           const gleicheStrasse = /\s$|\d/.test(strasse) && !!kontakt.plz && strasse.startsWith(kontakt.strasse.replace(/\s*\d.*$/, "").trim());
           setKontakt({ ...kontakt, strasse });
-          if (getippt) suchen(strasse, gleicheStrasse ? `${kontakt.plz} ${kontakt.ort}` : ""); else zu();
+          // Bei jeder Änderung, nicht nur bei Tastendrücken: Wortvorschläge der Tastatur, Diktat und automatisches
+          // Ausfüllen melden sich in Safari anders.
+          suchen(strasse, gleicheStrasse);
         }}
         onKeyDown={(e) => {
           if (!offen) return;

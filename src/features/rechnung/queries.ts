@@ -4,7 +4,7 @@ import { editorPB } from "@/features/auth/admin-auth";
 import { lagerAngaben } from "@/features/anmeldung/annehmen";
 import type { Anmeldung, Postzeile } from "@/features/anmeldung/queries";
 import { ibanFehler, type Lagerplanung } from "@/features/planung/tarife";
-import { zuerichTag } from "@/lib/datum";
+import { formatTag, zuerichTag } from "@/lib/datum";
 import type { LagerRecord } from "@/lib/pb-types";
 import { adresseAus, fehltPreis, type Adresse, type Zeile, type Zusatz } from "./rechnen";
 import { rechnungPdf } from "./rechnung-pdf";
@@ -56,8 +56,10 @@ export function hindernis(r: Rechnung, planung: Lagerplanung | null, anmeldungSt
   return "";
 }
 
-export function pdfErzeugen({ rechnung: r, lager, planung }: Rechnungsdaten, nummer: string) {
-  return rechnungPdf({ lager: lagerAngaben(lager), nummer, datum: zuerichTag(), frist: r.frist, an: r.an, zeilen: r.zeilen, zusatz: r.zusatz, total: r.total, konto: planung?.konto ?? null });
+export function pdfErzeugen({ rechnung: r, lager, planung, anmeldung }: Rechnungsdaten, nummer: string) {
+  const tag = anmeldung && zuerichTag(new Date(anmeldung.created));
+  const grundlage = `${tag ? `Anmeldung vom ${formatTag(tag).replace(/^\S+ /, "")} ${tag.slice(0, 4)} und ` : ""}Lagerbeschrieb ${lager.jahr}`;
+  return rechnungPdf({ lager: lagerAngaben(lager), nummer, datum: zuerichTag(), frist: r.frist, an: r.an, zeilen: r.zeilen, zusatz: r.zusatz, total: r.total, konto: planung?.konto ?? null, grundlage });
 }
 
 /** Wann Anmeldungen und Rechnungen entstanden sind: Damit warnt «Backups», was ein altes Backup nicht enthält. */

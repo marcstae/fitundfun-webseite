@@ -204,6 +204,16 @@ try {
   await passt("Adressvorschläge");
   await js("document.querySelectorAll('[role=option]')[0].click()");
   assert.ok(await bis(async () => (await adresse()) === "Musterweg |5000|Aarau" && (await vorschlaege()) === 0));
+  // Wort aus der iPhone-Tastatur: kein Tastendruck, trotzdem Vorschläge. Danach stimmt die Adresse genau: still.
+  const ersetze = (w) => js(`(() => { const e = document.getElementById("kontakt.strasse"); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ${JSON.stringify(w)}); e.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertReplacementText" })); })()`);
+  await ersetze("Musterstrasse");
+  assert.ok(await bis(async () => (await vorschlaege()) === 2), "Wortvorschlag der Tastatur");
+  await setze("kontakt.plz", "8000");
+  await ersetze("Musterweg 12");
+  await sleep(600);
+  assert.equal(await vorschlaege(), 0, "genau diese Adresse steht schon da");
+  await setze("kontakt.plz", "5000");
+  await ersetze("Musterweg ");
   await js("window.adresseAus = true");
   await tippe("7");
   await sleep(500);

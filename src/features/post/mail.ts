@@ -11,6 +11,8 @@ const sicher = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").rep
 /** Im Betreff keine Zeilenumbrüche, sonst liessen sich weitere Kopfzeilen einschleusen. */
 export const betreffZeile = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 200);
 
+/** Absender aller Mails. Antworten leitet Cloudflare weiter, darum steht nirgends eine private Adresse. */
+export const KONTAKT_MAIL = "anmeldung@fitund.fun";
 /** Andreas plant das Lager und unterschreibt alle Mails an die Familien. */
 export const GRUSS = "<p>Liebe Grüsse<br>Andreas Locher</p>";
 const SCHRIFT = "font-family:Archivo,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";

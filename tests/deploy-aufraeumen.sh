@@ -38,3 +38,10 @@ if bash "$T/scripts/deploy.sh" > "$T/lauf.log" 2>&1; then exit 1; fi
 [ -s "$T/cache-erneuert" ] && [ -d "$T/kopien/pre-a-von-b-20260101T000000Z" ] || exit 1
 grep -q 'Kopien behalten' "$T/lauf.log"
 echo "✔ deploy: abweichender Datenstand meldet Fehler und behält alle Kopien"
+
+# Eine Migration ergänzt nur: kein Fehler, und die alte Kopie darf weg.
+rm -f "$T/cache-erneuert"; echo alt > "$T/pb_data/data.db"; rm -rf "$T"/kopien/pre-abc123-*
+sed -i.bak 's/echo neu > pb_data/printf "alt\\nneu\\n" > pb_data/' "$T/.env"
+bash "$T/scripts/deploy.sh" > "$T/lauf.log" 2>&1 || { cat "$T/lauf.log"; exit 1; }
+grep -q 'Nur Neues dazugekommen' "$T/lauf.log" && [ -s "$T/cache-erneuert" ] || { cat "$T/lauf.log"; exit 1; }
+echo "✔ deploy: neue Sammlungen und Felder sind kein Fehler"

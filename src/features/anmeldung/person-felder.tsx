@@ -138,12 +138,9 @@ export function PersonFelder({ pfad, person: p, setPerson, fehler, lager }: {
           <Input {...fehlerProps(id("nachname"), f("nachname"))} value={p.nachname} autoComplete="off" autoCapitalize="words" onChange={(e) => setze({ nachname: e.target.value })} />
         </Feld>
         <Feld id={id("geburtsdatum")} label="Geburtsdatum" fehler={f("geburtsdatum")} className="col-span-2">
-          <div className="flex items-center gap-3">
-            <Input {...fehlerProps(id("geburtsdatum"), f("geburtsdatum"))} className={cn("max-w-44", f("geburtsdatum") && "border-red-600")} inputMode="numeric"
-              autoComplete="off" placeholder="TT.MM.JJJJ" maxLength={10} value={/^\d{4}-/.test(p.geburtsdatum) ? p.geburtsdatum.split("-").reverse().join(".") : p.geburtsdatum}
-              onChange={(e) => setze({ geburtsdatum: mitPunkten(e.target.value, p.geburtsdatum) })} />
-            {alter !== null && alter >= 0 ? <span className="text-sm text-muted">{alter} {alter === 1 ? "Jahr" : "Jahre"} im Lager</span> : null}
-          </div>
+          <Input {...fehlerProps(id("geburtsdatum"), f("geburtsdatum"))} className={cn("max-w-44", f("geburtsdatum") && "border-red-600")} inputMode="numeric"
+            autoComplete="off" placeholder="TT.MM.JJJJ" maxLength={10} value={/^\d{4}-/.test(p.geburtsdatum) ? p.geburtsdatum.split("-").reverse().join(".") : p.geburtsdatum}
+            onChange={(e) => setze({ geburtsdatum: mitPunkten(e.target.value, p.geburtsdatum) })} />
         </Feld>
       </div>
 

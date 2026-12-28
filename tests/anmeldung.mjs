@@ -235,7 +235,7 @@ try {
   await klick("Weiter");
   assert.equal(await wert("personen.0.vorname"), "Petra", "erste Person vorausgefüllt");
   for (const ziffern of ["1", "17", "17.0", "17.04", "17.04.1", "17.04.1981"]) await setze("personen.0.geburtsdatum", ziffern);
-  assert.match(await text(), /116 Jahre im Lager/);
+  assert.doesNotMatch(await text(), /\d+ Jahre/, "kein Alter im Formular");
   await klick("Weiter");
   assert.match(await text(), /Niveau wählen/);
   await klick("Mittel");

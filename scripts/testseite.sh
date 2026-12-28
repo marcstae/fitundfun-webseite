@@ -102,8 +102,10 @@ daten() {
   # Die Dateien gehören dem Benutzer im Container, deshalb dort löschen und entpacken.
   docker run --rm -v "$PB_DATA_DIR:/pb/pb_data" -v "$zip:/kopie.zip:ro" --entrypoint sh "$STACK-webseite-pb" -euc '
     find /pb/pb_data -mindepth 1 -delete
-    unzip -q /kopie.zip -d /pb/pb_data'
-  # Beim Start stellt PocketBase das Familienkonto auf den Schlüssel der Testseite um (backup.pb.js).
+    unzip -q /kopie.zip -d /pb/pb_data
+    touch /pb/pb_data/.testkopie'
+  # Beim Start stellt PocketBase das Familienkonto auf den Schlüssel der Testseite um (backup.pb.js) und
+  # entschärft die Kopie (testseite.pb.js): keine Nachtbackups, keine wartende Post der echten Seite.
   compose up -d --wait pb
   # Der Webserver hält Listen im Zwischenspeicher.
   [ -z "$(docker ps -q --filter "name=^${STACK}-web$")" ] || compose restart web

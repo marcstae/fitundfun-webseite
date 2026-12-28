@@ -4,7 +4,7 @@ import { pbWebsite } from "@/lib/pb";
 import type { LagerRecord } from "@/lib/pb-types";
 import { siteUrl } from "@/lib/site";
 import { telefonAnzeige } from "@/lib/telefon";
-import { absaetze, betreffZeile, GRUSS, mailInhalt, marken, notiz, personenKarten, zeilen, type Mail, type PersonKarte } from "@/features/post/mail";
+import { absaetze, betreffZeile, GRUSS, knopfTeil, mailInhalt, marken, notiz, personenKarten, zeilen, type Mail, type PersonKarte } from "@/features/post/mail";
 import { anmeldungPdf } from "./anmeldung-pdf";
 import { besonderes } from "./besonderes";
 import { alterAm, anrede, istOffen, NIVEAU, pruefen, skitage, SPORT, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
@@ -31,7 +31,7 @@ const dateiname = (jahr: number, name: string) =>
 const personKarte = (p: Person, lager: Lager): PersonKarte => ({
   name: `${p.vorname} ${p.nachname}`, neben: `${alterAm(p.geburtsdatum, lager.von)} Jahre`,
   spalten: [
-    ["kalender", "Im Lager", p.anreise === lager.von && p.abreise === lager.bis ? "Ganze Woche" : formatDateRangeWithDays(p.anreise, p.abreise).replace(/ (?!Sa|So|Mo|Di|Mi|Do|Fr)/g, "\u00a0")],
+    ["kalender", "Im Lager", p.anreise === lager.von && p.abreise === lager.bis ? "Ganze\u00a0Woche" : formatDateRangeWithDays(p.anreise, p.abreise).replace(/ (?!Sa|So|Mo|Di|Mi|Do|Fr)/g, "\u00a0")],
     ["piste", "Auf der Piste", p.sport ? `${SPORT[p.sport]}${p.niveau ? `, ${NIVEAU[p.niveau].toLowerCase()}` : ""}` : "–"],
     ["skipass", "Skipass", skitage(p) ? `${skitage(p)}\u00a0${skitage(p) === 1 ? "Tag" : "Tage"}` : "–"],
   ],
@@ -55,20 +55,24 @@ function mails(angaben: Angaben, lager: Lager, mailAn: string): Mail[] {
   };
   if (!mailAn) return [familie];
   const achtung = besonderes(personen, lager), telefon = telefonAnzeige(kontakt.telefon);
+  // Mit Vornamen angesprochen wird nur, wer allein kommt. Sonst steht die ganze Familie oben.
+  const wer = n === 1 ? name : anrede(kontakt, n);
   return [familie, {
-    an: mailAn, antwort_an: kontakt.email, pdf, betreff: betreffZeile(`Anmeldung ${lager.jahr}: ${name}, ${anzahl}`),
+    an: mailAn, antwort_an: kontakt.email, pdf, betreff: betreffZeile(`Anmeldung ${lager.jahr}: ${wer}, ${anzahl}`),
     ...mailInhalt({
-      zeitraum: lager.zeitraum, titel: name, inhalt: "", vorschau: achtung.join(", ") || "Nichts Besonderes",
+      zeitraum: lager.zeitraum, titel: wer, vorschau: [personen.map((p) => p.vorname).join(", "), ...achtung].join(", "),
+      inhalt: n === 1 ? "" : absaetze(new Intl.ListFormat("de-CH").format(personen.map((p) => `${p.vorname}${p.nachname === kontakt.nachname ? "" : ` ${p.nachname}`}`))),
       teile: [
-        ...(achtung.length ? [marken(achtung.map((text) => ({ text, warnen: text.includes("Allergie") })))] : []),
-        zeilen("", [
+        ...(achtung.length ? [marken(achtung.map((text) => ({ text: text.replace(/^1 (.)/, (_, z: string) => z.toUpperCase()), warnen: text.includes("Allergie") })))] : []),
+        // Die Kennung setzt anmeldung.pb.js ein, sie entsteht erst beim Speichern.
+        knopfTeil("Prüfen und bestätigen", `${siteUrl()}/admin/anmeldungen/__ID__`),
+        ...(bemerkung ? [notiz("Bemerkung", bemerkung)] : []),
+        karten,
+        zeilen(`Kontakt: ${name}`, [
           { symbol: "telefon", text: telefon, url: `tel:${telefon.replace(/\s/g, "")}` }, { symbol: "mail", text: kontakt.email, url: `mailto:${kontakt.email}` },
-          { symbol: "ort", text: `${kontakt.strasse}\n${kontakt.plz} ${kontakt.ort}` },
+          { symbol: "ort", text: `${kontakt.strasse}, ${kontakt.plz} ${kontakt.ort}` },
         ]),
-        ...(bemerkung ? [notiz("Bemerkung", bemerkung)] : []), karten,
       ],
-      // Die Kennung setzt anmeldung.pb.js ein, sie entsteht erst beim Speichern.
-      knopf: { text: "Prüfen und bestätigen", url: `${siteUrl()}/admin/anmeldungen/__ID__` },
     }),
   }];
 }
@@ -130,8 +134,8 @@ export async function anmeldungBestaetigen(record: LagerRecord, { id, kontakt, p
     ...mailInhalt({
       zeitraum: lager.zeitraum, symbol: "fertig", titel: n === 1 ? "Du bist dabei" : "Ihr seid dabei", vorschau: `Die Anmeldung ist bestätigt. ${lager.zeitraum}`,
       inhalt: absaetze(`Hoi ${anrede(kontakt, n)}`, "Die Anmeldung ist bestätigt."),
-      teile: [personenKarten(`${n} ${n === 1 ? "Person" : "Personen"}`, personen.map((p) => personKarte(p, lager)))],
-      knopf: { text: `Zum Lager ${lager.jahr}`, url: `${siteUrl()}/lager/${lager.jahr}` }, gruss: GRUSS,
+      teile: [personenKarten(`${n} ${n === 1 ? "Person" : "Personen"}`, personen.map((p) => personKarte(p, lager))), knopfTeil(`Zum Lager ${lager.jahr}`, `${siteUrl()}/lager/${lager.jahr}`)],
+      gruss: GRUSS,
     }),
   };
   const antwort = await pbWebsite(`/api/anmeldung/${id}/bestaetigen`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mail }) });

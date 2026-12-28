@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { absaetze, betragFeld, betreffZeile, empfaenger, GRUSS, mailInhalt, marken, notiz, personenKarten, zeilen } from "./mail.ts";
+import { absaetze, betragFeld, betreffZeile, empfaenger, GRUSS, knopfTeil, mailInhalt, marken, notiz, personenKarten, zeilen } from "./mail.ts";
 
 test("Nur mit «*» gehen Mails an die echte Adresse", () => {
   assert.deepEqual(empfaenger("familie@example.ch", "Hallo", "*"), { an: "familie@example.ch", betreff: "Hallo" });
@@ -34,9 +34,9 @@ test("Jedes Bild einer Mail gibt es als Datei, und der Versand erkennt es", () =
 });
 
 test("Text aus dem Editor bleibt formatiert und im Nur-Text lesbar", () => {
-  const { html, text } = mailInhalt({ zeitraum: "", titel: "Einladung", inhalt: '<p>Hoi zäme</p><ul><li>Eins</li><li>Zwei</li></ul><p><a href="https://fitund.fun">Website</a></p>', knopf: { text: "Anmelden", url: "https://fitund.fun/a?b=1&c=2" } });
-  assert.match(html, /<ul style=[^>]+><li>Eins<\/li>/);
-  assert.match(html, /<a style="color:#1d4fc4" href="https:\/\/fitund.fun"/);
+  const { html, text } = mailInhalt({ zeitraum: "", titel: "Einladung", inhalt: '<p>Hoi zäme</p><ul><li>Eins</li><li>Zwei</li></ul><p><a href="https://fitund.fun">Website</a></p>', teile: [knopfTeil("Anmelden", "https://fitund.fun/a?b=1&c=2")] });
+  assert.match(html, /<ul class="t" style=[^>]+><li>Eins<\/li>/);
+  assert.match(html, /<a class="a" style="color:#1d4fc4" href="https:\/\/fitund.fun"/);
   assert.match(html, /b=1&amp;c=2/);
   assert.match(text, /Hoi zäme\n\n- Eins\n\n- Zwei/);
   assert.match(text, /Anmelden: https:\/\/fitund.fun\/a\?b=1&c=2/);
@@ -46,4 +46,11 @@ test("Automatische Mails enden mit dem Gruss, nach den Angaben", () => {
   const { html, text } = mailInhalt({ zeitraum: "", titel: "Rechnung", inhalt: absaetze("Hoi Petra"), teile: [betragFeld("Zu bezahlen", "CHF 10.00", [["Rechnung", "2028-001"]])], gruss: GRUSS });
   assert.ok(html.indexOf("CHF 10.00") < html.indexOf("Liebe Grüsse<br"));
   assert.ok(text.endsWith("Zu bezahlen: CHF 10.00\nRechnung: 2028-001\n\nLiebe Grüsse\nAndreas Locher"));
+});
+
+test("Kein farbiger Rahmen und keine getönte Fläche: Mailprogramme machen im Dunkelmodus grelle Farben daraus", () => {
+  const { html } = mailInhalt({ zeitraum: "", titel: "x", inhalt: "", symbol: "eingang", teile: [personenKarten("P", [karte]), betragFeld("a", "b", [["c", "d"]]), notiz("a", "b"), marken([{ text: "a" }])] });
+  const flaechen = [...html.replace(/<style>.*?<\/style>/, "").matchAll(/background:(#[0-9a-f]{6})/g)].map((m) => m[1]);
+  // Fast-Weiss (alle Kanäle ab 0xf0) bleibt ruhig, alles andere wäre eine getönte Fläche.
+  for (const f of flaechen) assert.ok((f.match(/[0-9a-f]{2}/g) ?? []).every((k) => parseInt(k, 16) >= 0xf0), f);
 });

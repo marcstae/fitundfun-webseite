@@ -98,7 +98,7 @@ try {
   assert.match(zurFamilie.from, /<anmeldung@fitund\.fun>$/);
   assert.deepEqual([zurFamilie, zurLeitung].map((m) => m.text_body.endsWith("Liebe Grüsse\nAndreas Locher")), [true, false]);
   assert.match(zurFamilie.text_body, /Hoi Petra\n\nDie Anmeldung ist eingegangen\. Die definitive Bestätigung folgt/);
-  assert.match(zurLeitung.text_body, /Prüfen und bestätigen: http:\/\/localhost:3100\/admin\/anmeldungen\/[a-z0-9]{15}\n?$/);
+  assert.match(zurLeitung.text_body, /^Petra Muster\n\nPrüfen und bestätigen: http:\/\/localhost:3100\/admin\/anmeldungen\/[a-z0-9]{15}\n/);
   assert.equal(zurLeitung.subject, "Anmeldung 2098: Petra Muster, 1 Person");
   for (const m of post.mails) {
     assert.equal(m.attachments[0].filename, "Anmeldung-2098-Muster.pdf");

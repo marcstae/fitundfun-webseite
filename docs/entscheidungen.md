@@ -483,7 +483,11 @@ Nicht gebaut sind Rückmeldungen über unzustellbare Mails. «Verschickt» heiss
 
 ### E-45 Gestaltung der Mails
 
-Am 28. Dezember 2026 wurde die Textliste durch Bausteine ersetzt. Oben steht das Bild des Lagerpasses mit dem Brigels-Logo, damit man den Absender erkennt. Danach kommt das Wichtigste und dann je Person oder Thema ein eigenes Feld. Die Angaben stehen in jedem Feld am gleichen Platz, so vergleicht man, ohne zu lesen. Farbe trägt Bedeutung: Blau heisst eingegangen, Grün bestätigt, Orange ist für Allergien reserviert.
+Am 28. Dezember 2026 wurde die Textliste durch Bausteine ersetzt. Oben stehen wie auf den PDFs das Brigels-Logo, der Name des Lagers und das Datum. Danach kommt das Wichtigste und dann je Person oder Thema ein eigenes Feld. Die Angaben stehen in jedem Feld am gleichen Platz, so vergleicht man, ohne zu lesen. Farbe trägt Bedeutung: Blau heisst eingegangen, Grün bestätigt, Orange ist für Allergien reserviert.
+
+**Dunkelmodus:** Viele lesen auf dem iPhone im Dunkelmodus. Proton und Gmail rechnen die Farben selbst um. Weiss wird zum Hintergrund der App, eine hellblaue Fläche dagegen zu kräftigem Blau. Darum ist die Mail randlos weiss, Felder sind fast weiss, und Warnungen haben einen Rand statt einer Fläche. Ein Test hält das fest. Das schwarze Logo sitzt auf einem weissen Schild, das man nur im Dunkeln sieht. Nicht gewählt wurden ein farbiger Rahmen und das Bild des Lagerpasses im Kopf: Der Rahmen wirkte im Dunkeln fremd, das Bild machte die Mail schwerer.
+
+**Mail an die Lagerleitung:** Oben steht, wer kommt («Familie Muster» und alle Vornamen), was zu beachten ist und der Knopf zum Bestätigen. Einzelheiten und Kontakt folgen darunter.
 
 Symbole stehen immer neben einem Wort. Sie sind PNG, weil Outlook kein SVG zeigt, und kommen mit `node scripts/mailbilder.mjs` aus derselben Sammlung wie im Cockpit. Ohne Bilder bleibt jede Mail verständlich, dazu gibt es immer eine Fassung als reinen Text. Neue Mails setzen die Bausteine aus `src/features/post/mail.ts` zusammen.
 

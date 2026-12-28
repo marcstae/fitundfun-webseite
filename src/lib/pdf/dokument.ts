@@ -43,7 +43,7 @@ export function pdfDokument({ quer = false, titel, lager, zeitraum }: { quer?: b
 
   function seite() {
     doc.addPage();
-    doc.image(datei("brigels-logo.png"), RAND - 4, 34, { width: 142 });
+    doc.image(datei("brigels-druck.png"), RAND - 4, 34, { width: 142 });
     zeile(lager, RAND + 180, 42, breite() - 180, { schrift: "fett", groesse: 17, rechts: true });
     zeile(zeitraum, RAND + 180, 64, breite() - 180, { schrift: "fett", groesse: 17, rechts: true });
     y = 122;

@@ -8,7 +8,7 @@ export function besonderes(personen: Person[], lager: { von: string; bis: string
   return [
     [n((p) => p.allergien), "Allergie", "Allergien"],
     [n((p) => p.vegetarisch), "vegetarisch", "vegetarisch"],
-    [n((p) => p.anreise !== lager.von || p.abreise !== lager.bis), "Person nur teilweise da", "Personen nur teilweise da"],
+    [n((p) => p.anreise !== lager.von || p.abreise !== lager.bis), "teilweise da", "teilweise da"],
     [n((p) => p.leiter), "möglicher Leiter", "mögliche Leiter"],
   ].filter(([anzahl]) => anzahl).map(([anzahl, eins, viele]) => mehrzahl(Number(anzahl), String(eins), String(viele)));
 }

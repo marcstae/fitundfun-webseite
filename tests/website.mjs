@@ -147,9 +147,17 @@ try {
     await geh("/");
     await hydriert("main");
     await hochwischen(".camp-hero-bottom");
+    // Tippen, sobald React den Knopf kennt: Das Menü darf sich nach dem Laden nicht gleich wieder schliessen.
+    const { identifier } = (await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => {
+        const knopf = document.querySelector("header button");
+        if (knopf && Object.keys(knopf).some((k) => k.startsWith("__react"))) knopf.click(); else port2.postMessage(0);
+      };
+      port2.postMessage(0);
+    })()` })).result;
     await geh("/kontakt");
-    await hydriert("header button");
-    await klick("header button[aria-haspopup], header button[aria-label*='Menü'], header button", "header button");
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
     assert.ok(await bis(() => js("!!document.querySelector('[role=dialog]')")), "Dialog offen");
     assert.ok(await bis(() => js(`!document.querySelector('header img').checkVisibility({ opacityProperty: true })
       && document.querySelector('[role=dialog] img').checkVisibility({ opacityProperty: true })`)), "Nur das Logo im Menü ist sichtbar");
@@ -162,6 +170,15 @@ try {
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     assert.ok(await bis(() => js("!document.querySelector('[role=dialog]')")), "Dialog zu");
+    const menue = () => js("document.querySelector('header button').click()"), offen = (pfad, ja) => bis(() => js(`location.pathname === '${pfad}' && !!document.querySelector('[role=dialog]') === ${ja}`));
+    await menue();
+    assert.ok(await offen("/kontakt", true));
+    await js("document.querySelector('[role=dialog] a[href=\"/lagerhaus\"]').click()");
+    assert.ok(await offen("/lagerhaus", false), "Link schliesst das Menü");
+    await menue();
+    assert.ok(await offen("/lagerhaus", true));
+    await js("history.back()");
+    assert.ok(await offen("/kontakt", false), "Zurück-Geste schliesst das Menü");
     await desktop();
   });
 

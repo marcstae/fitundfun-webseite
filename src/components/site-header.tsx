@@ -49,9 +49,12 @@ export function SiteHeader({
   const meta: [string, string][] = [["/login", "Admin-Login"]];
 
   // Zurück/Vor-Geste bei offenem Menü. Scroll-Lock macht Radix (RemoveScroll im Overlay).
-  React.useEffect(() => {
+  // Kein Effekt: Der liefe auch nach dem Laden einmal und schlösse ein Menü, das jemand sofort geöffnet hat.
+  const [seite, setSeite] = React.useState(pathname);
+  if (seite !== pathname) {
+    setSeite(pathname);
     setOpen(false);
-  }, [pathname]);
+  }
 
   // Statusleiste der Handy-Browser (liegt ausserhalb der Seite) bei offenem Menü abdunkeln.
   React.useEffect(() => {

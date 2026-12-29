@@ -20,7 +20,7 @@ interface Rahmen { lager: { datum_von: string; datum_bis: string }; planung: Lag
 const kennung = ({ email, an, zeilen, zusatz }: Inhalt) => {
   const betrag = (b: Betrag) => [b.rappen, b.text];
   return createHash("sha1").update(JSON.stringify([
-    email, an.name, an.strasse, an.plz, an.ort, zeilen.map((z) => [z.name, z.kategorie, betrag(z.lager), betrag(z.skipass), betrag(z.kurtaxe)]), zusatz.map((z) => [z.text, z.rappen]),
+    email, an.name, an.strasse, an.plz, an.ort, zeilen.map((z) => [z.name, z.kategorie, betrag(z.lager), betrag(z.skipass), betrag(z.kurtaxe), ...(z.gratis ? [z.gratis] : [])]), zusatz.map((z) => [z.text, z.rappen]),
   ])).digest("hex");
 };
 /** Kennung des Inhalts (40 Zeichen) und dahinter die Zahlungsfrist: Diese zählt nur bei Entwürfen. */

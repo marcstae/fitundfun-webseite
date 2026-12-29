@@ -2,44 +2,60 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Gift, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DirtySaveBar, useFormular } from "@/components/edit/save-dialog";
 import { ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LEITER } from "@/features/anmeldung/personen";
 import { franken, rappenAus, rappenText } from "@/features/planung/tarife";
 import { cn } from "@/lib/utils";
 import { speichern } from "./actions";
 import type { Rechnung } from "./lage";
-import { summe, type Adresse, type Zeile } from "./rechnen";
+import { DEPOT, kartendepot, summe, type Adresse, type Zeile, type Zusatz } from "./rechnen";
 
 const ARTEN = [["lager", "Lager"], ["skipass", "Skipass"], ["kurtaxe", "Kurtaxe"]] as const;
 type Art = (typeof ARTEN)[number][0];
 /** Beträge stehen als Text in den Eingaben, damit Halbfertiges beim Tippen stehen bleibt. */
-interface Formular { an: Adresse; frist: string; betraege: Record<Art, string>[]; zusatz: { text: string; betrag: string }[] }
+interface Formular { an: Adresse; frist: string; betraege: Record<Art, string>[]; /** Grund je Person, null = bezahlt normal. */ gratis: (string | null)[]; zusatz: { text: string; betrag: string }[] }
 
 /** Wie `rappenAus`, aber auch negativ: Anzahlung oder Rabatt. */
 const mitVorzeichen = (text: string) => {
   const minus = /^\s*[-–]/.test(text), r = rappenAus(text.replace(/^\s*[-–]/, ""));
   return minus && r ? -r : r;
 };
-const aus = (r: Rechnung): Formular => ({
-  an: r.an, frist: r.frist, betraege: r.zeilen.map((z) => ({ lager: rappenText(z.lager.rappen), skipass: rappenText(z.skipass.rappen), kurtaxe: rappenText(z.kurtaxe.rappen) })),
-  zusatz: r.zusatz.map((z) => ({ text: z.text, betrag: rappenText(z.rappen) })),
-});
+const betraegeAus = (z: Zeile): Record<Art, string> => ({ lager: rappenText(z.lager.rappen), skipass: rappenText(z.skipass.rappen), kurtaxe: rappenText(z.kurtaxe.rappen) });
+const zusatzAus = (z: Zusatz) => ({ text: z.text, betrag: rappenText(z.rappen) });
+const aus = (r: Rechnung): Formular => ({ an: r.an, frist: r.frist, betraege: r.zeilen.map(betraegeAus), gratis: r.zeilen.map((z) => z.gratis ?? null), zusatz: r.zusatz.map(zusatzAus) });
 
 /** `gesperrt`: Der Entwurf wird gerade nachgeführt, Getipptes ginge verloren. `children`: der Entscheid. Er verschwindet, solange etwas ungespeichert ist, sonst gälte er dem alten Stand. */
-export function RechnungEditor({ rechnung: r, gesperrt, children }: { rechnung: Rechnung; gesperrt: boolean; children: React.ReactNode }) {
+export function RechnungEditor({ rechnung: r, gesperrt, berechnet, depot, leiter, children }: {
+  rechnung: Rechnung; gesperrt: boolean; children: React.ReactNode;
+  /** Was die Personen nach Anmeldung und Preisen bezahlen, falls doch nicht gratis. */ berechnet: Zeile[]; depot: number | null; /** Namen der potenziellen Leiter. */ leiter: string[];
+}) {
   const router = useRouter();
   const start = React.useMemo(() => aus(r), [r]);
   const { wert: f, setWert, dirty, alsGespeichert } = useFormular(start);
   const [saving, setSaving] = React.useState(false);
   const setze = (neu: Partial<Formular>) => setWert((alt) => ({ ...alt, ...neu }));
-  const zeilen: Zeile[] = r.zeilen.map((z, i) => ({ ...z, ...Object.fromEntries(ARTEN.map(([art]) => [art, { ...z[art], rappen: rappenAus(f.betraege[i][art]) ?? null }])) }));
+  const zeilen: Zeile[] = r.zeilen.map((z, i) => ({ ...z, ...Object.fromEntries(ARTEN.map(([art]) => [art, { ...z[art], rappen: rappenAus(f.betraege[i][art]) ?? null }])), gratis: f.gratis[i]?.trim() || undefined }));
   const zusatz = f.zusatz.map((z) => ({ text: z.text, rappen: mitVorzeichen(z.betrag) ?? 0 }));
 
+  /** Gratis heisst alles auf 0, auch das Kartendepot dieser Person. Einzelne Beträge lassen sich danach wieder eintragen. */
+  const setGratis = (i: number, grund: string | null) => {
+    const vorher = f.gratis[i], gratis = f.gratis.map((g, n) => (n === i ? grund : g)), z = r.zeilen[i];
+    if ((vorher === null) === (grund === null)) return setze({ gratis });
+    const normal = berechnet[i]?.name === z.name ? berechnet[i] : berechnet.find((b) => b.name === z.name) ?? z;
+    setze({
+      gratis, betraege: f.betraege.map((b, n) => (n !== i ? b : grund === null ? betraegeAus(normal) : { lager: "0", skipass: "0", kurtaxe: "0" })),
+      zusatz: [...kartendepot(r.zeilen.filter((x, n) => x.skipass.text && gratis[n] === null).length, depot).map(zusatzAus), ...f.zusatz.filter((x) => !x.text.startsWith(DEPOT))],
+    });
+  };
+
   const save = async () => {
+    const ohneGrund = f.gratis.findIndex((g) => g !== null && !g.trim());
+    if (ohneGrund >= 0) return void toast.error(`Bitte angeben, warum ${r.zeilen[ohneGrund].name} gratis kommt.`);
     const falsch = [...f.betraege.flatMap((b) => Object.values(b)).filter((t) => rappenAus(t) === undefined), ...f.zusatz.map((z) => z.betrag).filter((t) => mitVorzeichen(t) === undefined)][0];
     if (falsch !== undefined) return void toast.error(`«${falsch}» ist kein Betrag.`);
     if (f.zusatz.some((z) => z.betrag.trim() && !z.text.trim())) return void toast.error("Bitte jeden weiteren Betrag beschreiben.");
@@ -66,7 +82,9 @@ export function RechnungEditor({ rechnung: r, gesperrt, children }: { rechnung: 
         <ul className="divide-y divide-ink/[0.07]">
           {r.zeilen.map((z, i) => (
             <li key={i} className="grid items-end gap-x-3 gap-y-3 py-4 first:pt-0 md:grid-cols-[minmax(0,1fr)_repeat(3,7rem)_6rem]">
-              <p className="self-center"><span className="block wrap-anywhere font-bold text-ink">{z.name}</span><span className="text-sm text-muted">{z.kategorie}</span></p>
+              <p className="self-center"><span className="block wrap-anywhere font-bold text-ink">{z.name}</span><span className="block text-sm text-muted">{z.kategorie}</span>
+                {leiter.includes(z.name) ? <span className="block text-sm font-semibold text-ink">{LEITER}</span> : null}
+                {f.gratis[i] === null ? <button type="button" aria-label={`${z.name} kommt gratis`} onClick={() => setGratis(i, "")} className="-ml-1 mt-0.5 inline-flex min-h-10 items-center gap-1.5 px-1 text-sm font-bold text-accent hover:underline"><Gift className="size-4" aria-hidden /> Gratis</button> : null}</p>
               <div className="grid grid-cols-3 gap-3 md:contents">
                 {ARTEN.map(([art, label]) => (
                   <label key={art} className="block">
@@ -77,6 +95,7 @@ export function RechnungEditor({ rechnung: r, gesperrt, children }: { rechnung: 
                 ))}
               </div>
               <p className="pb-2.5 text-right font-bold tabular-nums text-ink">{franken(summe([zeilen[i]], []))}</p>
+              {f.gratis[i] === null ? null : <GratisWeil name={z.name} grund={f.gratis[i]} setGrund={(grund) => setGratis(i, grund)} />}
             </li>
           ))}
         </ul>
@@ -97,6 +116,20 @@ export function RechnungEditor({ rechnung: r, gesperrt, children }: { rechnung: 
         <div className="space-y-2 sm:col-span-3"><Label htmlFor="frist">Zahlbar bis</Label><Input id="frist" type="date" value={f.frist} onChange={(e) => setze({ frist: e.target.value })} /></div>
       </section>
       {dirty ? <DirtySaveBar dirty saving={saving} onSave={() => void save()} /> : children}
+    </div>
+  );
+}
+
+const GRUENDE = ["Ski-Leiter", "Board-Leiter", "Küchenteam"];
+
+/** Warum jemand nichts bezahlt. Die Knöpfe füllen nur das Feld aus. Der Grund steht auch auf der Rechnung. */
+function GratisWeil({ name, grund, setGrund }: { name: string; grund: string; setGrund: (grund: string | null) => void }) {
+  return (
+    <div role="group" aria-label={`${name} kommt gratis, weil`} className="col-span-full flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3">
+      <span className="mr-1 flex items-center gap-1.5 font-bold text-emerald-900"><Gift className="size-4" aria-hidden /> Gratis, weil</span>
+      {GRUENDE.map((g) => <button key={g} type="button" aria-pressed={grund === g} onClick={() => setGrund(g)} className={cn("min-h-11 rounded-xl border px-3.5 text-sm font-bold", grund === g ? "border-emerald-700 bg-emerald-700 text-white" : "border-ink/15 bg-white text-ink hover:border-ink/40")}>{g}</button>)}
+      <Input aria-label={`Grund, ${name}`} placeholder="anderer Grund" autoComplete="off" maxLength={40} value={grund} onChange={(e) => setGrund(e.target.value)} className="h-11 min-w-36 flex-1 px-3" />
+      <button type="button" onClick={() => setGrund(null)} className="min-h-11 px-1 text-sm font-bold text-accent hover:underline">Doch nicht gratis</button>
     </div>
   );
 }

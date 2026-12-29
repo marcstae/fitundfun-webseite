@@ -27,8 +27,10 @@ export default async function RechnungenPage({ params }: { params: Promise<{ id:
   const zugesagt = anmeldungen.some((a) => a.status === "angemeldet" && a.bestaetigt);
   const fehltNoch = !zugesagt ? null : !planung?.tarife ? ["preise", "Zuerst braucht es Preise."] : !planung.zahlbar_bis || kontoFehlt(planung.konto) ? ["konto", "Vor dem Senden braucht es ein Konto und ein Datum «zahlbar bis»."] : null;
 
-  const mit = (wahl: (e: Eintrag) => boolean) => eintraege.filter(wahl), mailFehlt = (e: Eintrag) => post.has(e.r.id);
-  const verschickt = mit((e) => e.r.status === "gesendet" && !mailFehlt(e)), ueberfaellig = (e: Eintrag) => e.r.total > 0 && e.r.frist < heute;
+  const mit = (wahl: (e: Eintrag) => boolean) => eintraege.filter(wahl), mailFehlt = (e: Eintrag) => post.has(e.r.id), ueberfaellig = (e: Eintrag) => e.r.total > 0 && e.r.frist < heute;
+  // Über 0 Franken, etwa für einen Leiter: Mit dem Versand ist sie erledigt.
+  const nichts = (e: Eintrag) => e.r.status === "gesendet" && e.r.total === 0;
+  const verschickt = mit((e) => e.r.status === "gesendet" && !mailFehlt(e) && !nichts(e)), bezahlt = mit((e) => e.r.status === "bezahlt" || (nichts(e) && !mailFehlt(e))), wartet = verschickt.filter((e) => !ueberfaellig(e));
   // Das Älteste zuerst, wie bei den Anmeldungen.
   const pruefen = mit((e) => e.r.status === "entwurf" && !e.geprueft).reverse(), bereit = mit((e) => e.geprueft).reverse(), ohneMail = mit((e) => e.r.status === "gesendet" && mailFehlt(e));
   const summe = (l: Eintrag[]) => `CHF ${franken(l.reduce((s, { r }) => s + r.total, 0))}`;
@@ -51,8 +53,8 @@ export default async function RechnungenPage({ params }: { params: Promise<{ id:
         aktion={<AlleSenden lagerId={lager.id} anzahl={bereit.length} gesperrt={!alles} />}>{reihen(bereit)}</Gruppe>
       <Gruppe art="problem" titel="Mail nicht angekommen" text="Antippen und nochmals senden" anzahl={ohneMail.length}>{reihen(ohneMail)}</Gruppe>
       <Gruppe art="problem" titel="Überfällig" text={`Zahlungsfrist vorbei, ${summe(verschickt.filter(ueberfaellig))}`} anzahl={verschickt.filter(ueberfaellig).length}>{reihen(verschickt.filter(ueberfaellig))}</Gruppe>
-      <Gruppe art="warten" titel="Warten auf Zahlung" text={`Haken setzen, sobald das Geld da ist, ${summe(verschickt.filter((e) => !ueberfaellig(e)))}`} anzahl={verschickt.filter((e) => !ueberfaellig(e)).length}>{reihen(verschickt.filter((e) => !ueberfaellig(e)))}</Gruppe>
-      <Gruppe art="fertig" titel="Bezahlt" text={summe(mit((e) => e.r.status === "bezahlt"))} anzahl={mit((e) => e.r.status === "bezahlt").length}>{reihen(mit((e) => e.r.status === "bezahlt"))}</Gruppe>
+      <Gruppe art="warten" titel="Warten auf Zahlung" text={`Haken setzen, sobald das Geld da ist, ${summe(wartet)}`} anzahl={wartet.length}>{reihen(wartet)}</Gruppe>
+      <Gruppe art="fertig" titel="Bezahlt" text={summe(bezahlt)} anzahl={bezahlt.length}>{reihen(bezahlt)}</Gruppe>
       <Gruppe art="weg" titel="Storniert" text="Oder ohne Rechnung. Antippen, um eine neue zu erstellen" anzahl={mit((e) => e.r.status === "storniert").length}>{reihen(mit((e) => e.r.status === "storniert"))}</Gruppe>
       {eintraege.length || zugesagt || unbestaetigt ? null : <p className="mt-6 rounded-[1.5rem] border border-dashed border-ink/15 bg-white p-8 text-center text-muted">Noch keine bestätigten Anmeldungen für das Lager {lager.jahr}.</p>}
     </LagerRahmen>
@@ -63,14 +65,16 @@ export default async function RechnungenPage({ params }: { params: Promise<{ id:
 function Reihe({ e: { r, a, fehlt, geaendert }, ersetzt }: { e: Eintrag; ersetzt: boolean }) {
   const storniert = r.status === "storniert", verschickt = r.status === "gesendet" || r.status === "bezahlt";
   const hinweise = storniert ? [] : [fehlt, geaendert ? "Anmeldung oder Preise seither geändert" : "", verschickt && a?.status === "storniert" ? "Anmeldung storniert" : ""].filter(Boolean);
-  const text = r.status === "gesendet" && r.total > 0 ? `zahlbar bis ${formatTag(r.frist)}` : r.bezahlt ? `bezahlt am ${formatTag(r.bezahlt)}` : storniert && !ersetzt ? "keine gültige Rechnung" : "";
+  const text = r.status === "gesendet" ? (r.total > 0 ? `zahlbar bis ${formatTag(r.frist)}` : r.total ? "" : "nichts zu bezahlen") : r.bezahlt ? `bezahlt am ${formatTag(r.bezahlt)}` : storniert && !ersetzt ? "keine gültige Rechnung" : "";
+  const gratis = r.zeilen.filter((z) => z.gratis).map((z) => `${z.name} gratis (${z.gratis})`);
   return (
     <li className="flex items-center">
-      {verschickt ? <BezahltHaken id={r.id} bezahlt={r.status === "bezahlt"} name={r.an.name} /> : null}
+      {verschickt && r.total ? <BezahltHaken id={r.id} bezahlt={r.status === "bezahlt"} name={r.an.name} /> : null}
       <Link href={lagerPfad(r.lager, "rechnungen", r.id)} className="flex min-w-0 flex-1 items-center gap-4 px-5 py-4 transition hover:bg-accent/5 sm:px-6">
         <span className="min-w-0 flex-1">
           <span className={cn("block wrap-anywhere font-bold", storniert ? "text-muted line-through" : "text-ink")}>{r.an.name}</span>
           <span className="block text-sm text-muted">{[r.nummer, text].filter(Boolean).join(", ") || `${r.zeilen.length} ${r.zeilen.length === 1 ? "Person" : "Personen"}`}</span>
+          {gratis.length ? <span className="block wrap-anywhere text-sm font-semibold text-emerald-800">{gratis.join(", ")}</span> : null}
           {hinweise.map((h) => <span key={h} className="mr-3 mt-1 inline-flex items-center gap-1 text-sm font-semibold text-red-800"><TriangleAlert className="size-4 shrink-0" aria-hidden /> {h}</span>)}
         </span>
         <span className={cn("shrink-0 font-bold tabular-nums", storniert ? "text-muted line-through" : "text-ink")}>{franken(r.total)}</span>

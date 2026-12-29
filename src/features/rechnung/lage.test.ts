@@ -49,6 +49,17 @@ test("Unberührte Entwürfe folgen Preisen, Frist und Anmeldung, geänderte nur 
   assert.deepEqual([laenger.nachzufuehren, laenger.eintraege[0].geaendert], [0, false]);
 });
 
+test("Gratis ist ein Entscheid: Der Entwurf folgt keinen neuen Preisen mehr und bleibt geprüft gültig", () => {
+  const x = a("x"), normal = r(x), null0 = { rappen: 0, text: "" }, gratis = r(x, { zeilen: normal.zeilen.map((z) => ({ ...z, lager: null0, skipass: null0, kurtaxe: null0, gratis: "Ski-Leiter" })), zusatz: [], total: 0 });
+  assert.deepEqual(ids(lage([x], [gratis])), { neu: [], veraltet: [], ueberzaehlig: [] });
+  assert.deepEqual(ids(lage([x], [gratis], planung({ tarife: tarife(60000) }))).veraltet, [], "neue Preise ändern daran nichts");
+  assert.equal(lage([x], [{ ...gratis, geprueft: "2028-01-01" }]).eintraege[0].geprueft, true);
+  assert.equal(lage([x], [{ ...gratis, geprueft: "2028-01-01" }], planung({ konto: null })).eintraege[0].geprueft, true, "für 0 Franken braucht es kein Konto");
+  // Auch wo schon alles 0 war, etwa bei einem Baby, bleibt der Grund stehen.
+  const nurGrund = { ...normal, zeilen: normal.zeilen.map((z) => ({ ...z, gratis: "Küchenteam" })) };
+  assert.equal(lage([x], [nurGrund], planung({ tarife: tarife(60000) })).eintraege[0].unberuehrt, false);
+});
+
 test("Ohne Zusage braucht es keinen Entwurf, ausser jemand hat ihn bearbeitet oder er hat schon eine Nummer", () => {
   const x = a("x", { bestaetigt: "" });
   assert.deepEqual(ids(lage([x], [r(x)])).ueberzaehlig, ["r-x"]);

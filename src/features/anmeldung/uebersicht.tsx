@@ -108,7 +108,7 @@ function Gruppen({ z }: { z: Zusammenzug }) {
         </table>
       </div>
       <div>
-        <Titel>Könnten leiten</Titel>
+        <Titel>Potenzielle Leiter</Titel>
         {z.leiter.length ? <ul className="space-y-1.5">{z.leiter.map((l) => <li key={l.name} className="wrap-anywhere text-ink">{l.name} <span className="text-sm text-muted">{l.sport}</span></li>)}</ul> : <p className="text-muted">Noch niemand.</p>}
       </div>
     </div>

@@ -3,11 +3,11 @@ import { createHash } from "node:crypto";
 import { editorPB } from "@/features/auth/admin-auth";
 import { formatTagKurz } from "@/lib/datum";
 import type { LagerRecord } from "@/lib/pb-types";
-import { alterAm, naechte, NIVEAU, PREISART, skitage, SPORT, type Preisart } from "./personen";
+import { alterAm, LEITER, naechte, NIVEAU, PREISART, skitage, SPORT, type Preisart } from "./personen";
 import type { Anmeldung } from "./queries";
 import { csvZeile } from "./zahlen";
 
-const KOPF = ["Nachname", "Vorname", "Geboren", "Alter", "Anreise", "Abreise", "Nächte", "Sport", "Niveau", "Skipass von", "Skipass bis", "Skitage", "Ausweis", "Vegetarisch", "Allergien", "Leiter", "Kontakt", "Strasse", "PLZ", "Ort", "E-Mail", "Telefon", "Bemerkung", "Bestätigt", "Nicht da", "Eigener Preis"];
+const KOPF = ["Nachname", "Vorname", "Geboren", "Alter", "Anreise", "Abreise", "Nächte", "Sport", "Niveau", "Skipass von", "Skipass bis", "Skitage", "Ausweis", "Vegetarisch", "Allergien", LEITER, "Kontakt", "Strasse", "PLZ", "Ort", "E-Mail", "Telefon", "Bemerkung", "Bestätigt", "Nicht da", "Eigener Preis"];
 
 /** Excel-Liste, eine Zeile je Person, und ihre Prüfsumme. Nur ein anderer Inhalt ergibt eine neue Version. */
 export function excelListe(lager: LagerRecord, anmeldungen: Anmeldung[]) {

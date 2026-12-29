@@ -3,7 +3,7 @@ import { franken } from "@/features/planung/tarife";
 import { formatTagKurz } from "@/lib/datum";
 import { telefonAnzeige } from "@/lib/telefon";
 import { cn } from "@/lib/utils";
-import { alterAm, aufenthaltText, aufPiste, ganzeWoche, istDa, NIVEAU, PREISART, skitage, SPORT, tage, type Person, type Preisart } from "./personen";
+import { alterAm, aufenthaltText, aufPiste, ganzeWoche, istDa, LEITER, NIVEAU, PREISART, skitage, SPORT, tage, type Person, type Preisart } from "./personen";
 import type { Anmeldung } from "./queries";
 
 const WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -19,7 +19,7 @@ export function PersonenAnsicht({ personen, lager }: { personen: Person[]; lager
       <ul className="mt-3 divide-y divide-ink/[0.07]">
         {personen.map((p, i) => {
           const n = skitage(p), eigene = Object.entries(p.preis ?? {}).map(([art, r]) => `${PREISART[art as Preisart]} ${franken(r)}`);
-          const marken = [p.vegetarisch && "Vegetarisch", p.ausweis && "Mit Ausweis", p.leiter && "Könnte leiten"].filter(Boolean);
+          const marken = [p.vegetarisch && "Vegetarisch", p.ausweis && "Mit Ausweis", p.leiter && LEITER].filter(Boolean);
           return (
             <li key={i} className="grid grid-cols-1 gap-x-8 gap-y-4 px-5 py-5 sm:px-7 md:grid-cols-[minmax(0,1fr)_20rem]">
               <div className="min-w-0">

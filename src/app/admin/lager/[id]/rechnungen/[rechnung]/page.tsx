@@ -19,7 +19,7 @@ const STATUS = { entwurf: ["Zu prüfen", "bg-amber-200 text-amber-950"], gesende
 export default async function RechnungPage({ params }: { params: Promise<{ id: string; rechnung: string }> }) {
   const { id, rechnung } = await params, [daten, alle] = await Promise.all([rechnungLaden(rechnung), rechnungenLaden(id)]);
   if (daten?.lager.id !== id || !alle) notFound();
-  const { rechnung: r, lager, post, anmeldung, fehlt, geaendert, unberuehrt, geprueft, neu } = daten, liste = lagerPfad(id, "rechnungen");
+  const { rechnung: r, lager, planung, post, anmeldung, fehlt, geaendert, unberuehrt, geprueft, neu } = daten, liste = lagerPfad(id, "rechnungen");
   // Nach dieser die nächste in der Reihe, am Schluss wieder von vorn mit den übersprungenen.
   const offen = alle.eintraege.filter((e) => e.r.status === "entwurf" && !e.geprueft).reverse(), platz = offen.findIndex((e) => e.r.id === r.id);
   const naechste = [...offen.slice(platz + 1), ...offen.slice(0, Math.max(0, platz))][0]?.r.id, weiter = naechste ? lagerPfad(id, "rechnungen", naechste) : liste;
@@ -44,7 +44,8 @@ export default async function RechnungPage({ params }: { params: Promise<{ id: s
       ) : null}
       {r.status === "entwurf" ? (
         <div className="mt-6 max-w-4xl">
-          <RechnungEditor key={r.updated} rechnung={r} gesperrt={alle.veraltet.some((e) => e.r.id === r.id)}>
+          <RechnungEditor key={r.updated} rechnung={r} gesperrt={alle.veraltet.some((e) => e.r.id === r.id)} berechnet={neu?.zeilen ?? []} depot={planung?.tarife?.kartendepot ?? null}
+            leiter={anmeldung?.personen.filter((p) => p.leiter).map((p) => `${p.vorname} ${p.nachname}`) ?? []}>
             {unberuehrt || !neu ? null : <p className="flex flex-wrap items-center gap-x-3 px-1 text-sm font-semibold text-muted">Von Hand angepasst. <NeuBerechnen id={r.id} stand={r.updated} /></p>}
             <EntwurfLeiste id={r.id} stand={r.updated} gesehen={neu ? standVon(neu) : ""} nummer={r.nummer} fehlt={fehlt} geprueft={geprueft} email={anmeldung?.kontakt.email ?? r.email} weiter={weiter} />
           </RechnungEditor>

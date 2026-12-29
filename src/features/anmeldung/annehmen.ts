@@ -7,7 +7,7 @@ import { telefonAnzeige } from "@/lib/telefon";
 import { absaetze, betreffZeile, GRUSS, knopfTeil, mailInhalt, marken, notiz, personenKarten, zeilen, type Mail, type PersonKarte } from "@/features/post/mail";
 import { anmeldungPdf } from "./anmeldung-pdf";
 import { besonderes } from "./besonderes";
-import { alterAm, anrede, aufenthaltText, aufzaehlen, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
+import { alterAm, anrede, aufenthaltText, aufzaehlen, LEITER, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
 
 export const lagerAngaben = (lager: LagerRecord) => ({
   jahr: lager.jahr, titel: "fit&fun Familienlager", zeitraum: formatZeitraum(lager.datum_von, lager.datum_bis),
@@ -32,7 +32,7 @@ const personKarte = (p: Person, lager: Lager): PersonKarte => ({
     ["piste", "Auf der Piste", p.sport ? `${SPORT[p.sport]}${p.niveau ? `, ${NIVEAU[p.niveau].toLowerCase()}` : ""}` : "–"],
     ["skipass", "Skipass", skitage(p) ? `${skitage(p)}\u00a0${skitage(p) === 1 ? "Tag" : "Tage"}` : "–"],
   ],
-  marken: [p.vegetarisch && "Vegetarisch", p.ausweis && "Mit Ausweis", p.leiter && "Könnte leiten"].filter((m) => m !== false),
+  marken: [p.vegetarisch && "Vegetarisch", p.ausweis && "Mit Ausweis", p.leiter && LEITER].filter((m) => m !== false),
   achtung: p.allergien && `Allergie: ${p.allergien}`,
 });
 

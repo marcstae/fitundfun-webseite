@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { formatTagMitWochentag } from "@/lib/datum";
 import { cn } from "@/lib/utils";
 import { StrasseFeld } from "./strasse-feld";
-import { alterAm, ausRaster, datumAusText, istDa, NIVEAU, rasterAus, SPORT, tage, type Fehler, type Kontakt, type Person, type Preisart } from "./personen";
+import { alterAm, ausRaster, datumAusText, istDa, LEITER, NIVEAU, rasterAus, SPORT, tage, type Fehler, type Kontakt, type Person, type Preisart } from "./personen";
 import { EigenePreise, TageRaster } from "./tage-raster";
 
 /** Person im Formular: dazu, ob jemand «Andere Tage» gewählt hat, auch wenn die Tage noch die üblichen sind. */
@@ -184,7 +184,7 @@ export function PersonFelder({ pfad, person: p, setPerson, fehler, lager, cockpi
       <div className="divide-y divide-ink/[0.07] border-y border-ink/[0.07]">
         <Haken id={id("vegetarisch")} checked={p.vegetarisch} onChange={(vegetarisch) => setze({ vegetarisch })}>Isst vegetarisch</Haken>
         {alter === null || alter >= 15 || p.ausweis ? <Haken id={id("ausweis")} checked={p.ausweis} onChange={(ausweis) => setze({ ausweis })}>Hat einen gültigen Studenten- oder Lehrlingsausweis</Haken> : null}
-        {alter === null || alter >= 15 || p.leiter ? <Haken id={id("leiter")} checked={p.leiter} onChange={(leiter) => setze({ leiter })}>Könnte eine Ski- oder Snowboardgruppe leiten</Haken> : null}
+        {alter === null || alter >= 15 || p.leiter ? <Haken id={id("leiter")} checked={p.leiter} onChange={(leiter) => setze({ leiter })}>{LEITER}</Haken> : null}
       </div>
       <Feld id={id("allergien")} label="Allergien, die die Küche kennen muss">
         <textarea id={id("allergien")} rows={p.allergien.length > 40 ? 3 : 1} maxLength={500} value={p.allergien} placeholder="Keine" onChange={(e) => setze({ allergien: e.target.value })}

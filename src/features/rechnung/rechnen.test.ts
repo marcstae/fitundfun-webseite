@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Person } from "../anmeldung/personen.ts";
 import { franken, LEERE_TARIFE, nachtpreis, type Tarife } from "../planung/tarife.ts";
-import { fehltPreis, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
+import { fehltPreis, kartendepot, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
 import { rechnungPdf } from "./rechnung-pdf.ts";
 
 const tage = (preise: Record<number, number>) => Array.from({ length: 8 }, (_, i) => (preise[i + 1] === undefined ? null : preise[i + 1] * 100));
@@ -106,4 +106,12 @@ test("PDF: Beträge, Guthaben, viele Personen, fremde Zeichen und Strassen ohne 
   const eine = vorschlag([p("1980-01-01", L)], L, T);
   assert.equal(seiten(await rechnungPdf({ ...basis, ...eine, total: summe(eine.zeilen, eine.zusatz), an: { name: "A", strasse: "Weg 1a", plz: "5000", ort: "Aarau" } })), 1);
   assert.equal(seiten(await rechnungPdf({ ...basis, ...eine, zusatz: [{ text: "Guthaben", rappen: -100000 }], total: -22000, an: { name: "A", strasse: "", plz: "", ort: "" } })), 1);
+});
+
+test("Gratis mit Grund: Er übersteht das Speichern, ein leerer zählt nicht", () => {
+  const zeile = { name: "Kim Muster", kategorie: "Erwachsene ab 21", lager: { rappen: 0, text: "ganze Woche" }, skipass: { rappen: 0, text: "6 Tage" }, kurtaxe: { rappen: 0, text: "7 Nächte" } };
+  const nach = (gratis: unknown) => rechnungPruefen({ an: {}, zeilen: [{ ...zeile, gratis }], zusatz: [], frist: "" })!.zeilen[0];
+  assert.deepEqual(nach("  Ski-Leiter "), { ...zeile, gratis: "Ski-Leiter" });
+  for (const leer of ["", "  ", undefined, 5]) assert.deepEqual(nach(leer), zeile);
+  assert.deepEqual([kartendepot(3, 500), kartendepot(0, 500), kartendepot(2, null)], [[{ text: "Kartendepot, 3 × 5.00", rappen: 1500 }], [], []]);
 });

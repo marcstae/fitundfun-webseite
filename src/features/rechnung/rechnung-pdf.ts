@@ -38,7 +38,7 @@ export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, t
     { titel: "Kurtaxe", breite: 80, rechts: true },
     { titel: "Betrag", breite: 90, rechts: true },
   ], zeilen.map((z) => [
-    [{ text: z.name, fett: true }, z.kategorie],
+    [{ text: z.name, fett: true }, z.gratis || z.kategorie],
     betrag(z.lager), betrag(z.skipass), betrag(z.kurtaxe),
     [{ text: franken(summe([z], [])), fett: true }],
   ]), { hoehe: 30 }); // damit eine Familie mit fünf Personen auf eine Seite passt

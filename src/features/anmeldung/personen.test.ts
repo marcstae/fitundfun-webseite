@@ -15,6 +15,10 @@ test("Vollständige Angaben gehen durch, das Datum wird vereinheitlicht", () => 
   assert.deepEqual([naechte(angaben.personen[0]), skitage(angaben.personen[0])], [7, 6]);
 });
 
+test("Sport und Niveau nur aus der Auswahl", () => {
+  assert.deepEqual(["constructor", "toString", "golf", 5].map((sport) => pruefe({ sport }).angaben.personen[0].sport), ["", "", "", ""]);
+});
+
 test("Geburtsdatum: getippte Formen, Schaltjahr, unmögliche Daten", () => {
   assert.equal(datumAusText("29.2.2024", 2027), "2024-02-29");
   for (const falsch of ["29.02.2023", "31.04.2010", "00.01.2010", "1.13.2010", "2010", "gestern", ""]) assert.equal(datumAusText(falsch, 2027), "", falsch);

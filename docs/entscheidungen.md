@@ -573,3 +573,15 @@ Seit dem 29. Dezember 2026. Das Formular der Familien kennt An- und Abreise, min
 **Nur im Cockpit:** Schickt jemand über das Formular einen Preis oder eine Ausnahme mit, fällt sie weg.
 
 **Preise eintragen:** Die Jüngsten stehen zuoberst. Eingegeben wird nur, bis zu welchem Alter eine Stufe gilt, die nächste schliesst von selbst an. In den bisherigen Lagerbeschrieben schliessen die Stufen lückenlos aneinander an, einzig der Tarif für Lernende und Studierende mit Ausweis gilt daneben und behält eigene Grenzen.
+
+### E-52 Leiter und Küche kommen gratis
+
+Seit dem 29. Dezember 2026. Wer eine Ski- oder Boardgruppe leitet oder in der Küche hilft, bezahlt nichts.
+
+**In der Anmeldung nur ein Hinweis:** «Potenzieller Ski- / Board-Leiter» heisst es wörtlich wie im bisherigen Anmeldeformular. Das Häkchen ändert keinen Preis, denn ob jemand wirklich leitet, entscheidet die Lagerleitung erst später.
+
+**Entschieden wird beim Prüfen der Rechnung.** «Gratis» setzt alle Beträge einer Person auf 0, auch ihr Kartendepot. Ein Grund ist Pflicht und steht auch auf der Rechnung. Einzelne Beträge lassen sich danach wieder eintragen, etwa wenn jemand den Skipass selbst bezahlt. «Doch nicht gratis» holt die berechneten Preise zurück.
+
+**Rechnung über 0 Franken:** Sie lässt sich verschicken wie jede andere und ist damit erledigt. Wer keine verschicken will, wählt «Keine Rechnung».
+
+**Nicht gebaut:** Rollen mit eigenen Preisen, weil der Entscheid ohnehin je Person fällt. Sackgeld, weil es die Lagerleitung bar auszahlt.

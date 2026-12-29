@@ -27,6 +27,7 @@ export interface Person {
   ausweis: boolean;
   vegetarisch: boolean;
   allergien: string;
+  /** Nur ein Angebot, siehe `LEITER`. Wer wirklich leitet und darum gratis kommt, steht auf der Rechnung. */
   leiter: boolean;
   // Ausnahmen trägt nur die Lagerleitung ein. Fehlen sie, gilt der übliche Fall.
   /** Tage zwischen An- und Abreise, an denen jemand nicht da ist. */
@@ -42,6 +43,8 @@ export const PREISART = { lager: "Lager", skipass: "Skipass", kurtaxe: "Kurtaxe"
 export type Preisart = keyof typeof PREISART;
 
 export const SPORT = { ski: "Ski", snowboard: "Snowboard" } as const;
+/** Wortlaut wie im bisherigen Anmeldeformular der Lagerleitung. */
+export const LEITER = "Potenzieller Ski- / Board-Leiter";
 export const NIVEAU = { anfaenger: "Anfänger", mittel: "Mittel", fortgeschritten: "Fortgeschritten" } as const;
 
 const TAG_MS = 86_400_000;
@@ -125,7 +128,7 @@ const HOECHSTENS = 60;
 const text = (wert: unknown, max: number) =>
   typeof wert === "string" ? wert.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, " ").trim().slice(0, max) : "";
 const einzeilig = (wert: unknown, max = 80) => text(wert, max).replace(/\s+/g, " ");
-const ausWahl = <T extends string>(wert: unknown, wahl: Record<T, string>): T | "" => (typeof wert === "string" && wert in wahl ? (wert as T) : "");
+const ausWahl = <T extends string>(wert: unknown, wahl: Record<T, string>): T | "" => (typeof wert === "string" && Object.hasOwn(wahl, wert) ? (wert as T) : "");
 
 /** So streng wie PocketBase: Was hier durchgeht und dort scheitert, sähe für die Familie wie ein Ausfall aus. */
 const EMAIL = /^[\p{L}\d!#$%&'*+/=?^_`{|}~-]+(\.[\p{L}\d!#$%&'*+/=?^_`{|}~-]+)*@([\p{L}\d]([\p{L}\d-]*[\p{L}\d])?\.)+\p{L}([\p{L}\d-]*\p{L})$/u;

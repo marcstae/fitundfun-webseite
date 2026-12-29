@@ -267,6 +267,7 @@ try {
   assert.equal(await wert("personen.0.vorname"), "Petra", "erste Person vorausgefüllt");
   for (const ziffern of ["1", "17", "17.0", "17.04", "17.04.1", "17.04.1981"]) await setze("personen.0.geburtsdatum", ziffern);
   assert.doesNotMatch(await text(), /\d+ Jahre/, "kein Alter im Formular");
+  assert.match(await text(), /Potenzieller Ski- \/ Board-Leiter/, "Wortlaut des bisherigen Anmeldeformulars");
   await klick("Weiter");
   assert.match(await text(), /Niveau wählen/);
   await klick("Mittel");
@@ -611,16 +612,16 @@ try {
 
   await geh(`${L}/rechnungen/${petra}`);
   await b.hydriert("#frist");
-  const feld = (label, w) => js(`(() => { const e = document.querySelector('[aria-label=${JSON.stringify(label)}]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(w)}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const feldSetzen = (label, w) => js(`(() => { const e = document.querySelector('[aria-label=${JSON.stringify(label)}]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(w)}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await klick("Betrag");
   await js("[...document.querySelectorAll('[aria-label=\"Weiterer Betrag, Beschreibung\"]')].at(-1).focus()");
   await send("Input.insertText", { text: "Anzahlung" });
-  await feld("Betrag, Anzahlung", "-100");
-  await feld("Lager, Petra Muster", "4x0");
+  await feldSetzen("Betrag, Anzahlung", "-100");
+  await feldSetzen("Lager, Petra Muster", "4x0");
   assert.ok(!(await js(`!!${knopf("Geprüft")}`)), "erst speichern, dann prüfen");
   await klick("Speichern");
   assert.ok(await bis(async () => /«4x0» ist kein Betrag/.test(await text())));
-  await feld("Lager, Petra Muster", "480.50");
+  await feldSetzen("Lager, Petra Muster", "480.50");
   await klick("Speichern");
   assert.ok(await bis(() => rechnung("total", "petra@example.ch") === String(48050 + 24800 + 1400 + 500 - 10000)));
   assert.equal((await rufe(`/${petra}`, { stand: "alt", total: 1 }, "PUT")).status, 409);
@@ -744,9 +745,39 @@ try {
   await b.hydriert("main button");
   await js(`(() => { const k = ${knopf("Neue Rechnung erstellen")}; k.click(); k.click(); })()`);
   assert.ok(await bis(() => zahl(`and anmeldung='${besuch}' and status='entwurf'`) === 1));
-  await geh(`${L}/rechnungen`);
+  // Wer leitet oder kocht, kommt gratis: ein Tipp und ein Grund, alles auf 0, auch das Kartendepot.
+  const frei = sql(`select id from rechnungen where anmeldung='${besuch}' and status='entwurf'`), freiJetzt = () => sql(`select total||'|'||coalesce(json_extract(zeilen,'$[0].gratis'),'')||'|'||zusatz from rechnungen where id='${frei}'`);
+  const lagerpreis = () => js("document.querySelector('[aria-label=\"Lager, Petra Muster\"]').value");
+  await geh(`${L}/rechnungen/${frei}`);
+  await b.hydriert("#frist");
+  const [vorGratis, preisVorher] = [freiJetzt(), await lagerpreis()];
+  assert.match(vorGratis, /^[1-9]\d+\|\|.*Kartendepot, 1 × 5\.00/);
+  await klick("Petra Muster kommt gratis");
+  await klick("Speichern");
+  assert.ok(await bis(async () => /Bitte angeben, warum Petra Muster gratis kommt/.test(await text())), "nie ohne Grund");
+  await klick("Ski-Leiter");
+  for (const breite of [320, 390, 1280]) { await groesse(breite, 800); await sleep(150); assert.ok(await js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), `Gratis bei ${breite} px`); }
+  await klick("Speichern");
+  assert.ok(await bis(() => freiJetzt() === "0|Ski-Leiter|[]"));
+  // Doch nicht: Die berechneten Preise und das Depot kommen zurück.
+  await geh(`${L}/rechnungen/${frei}`);
+  await b.hydriert("#frist");
+  await klick("Doch nicht gratis");
+  assert.equal(await lagerpreis(), preisVorher);
+  await klick("Speichern");
+  assert.ok(await bis(() => freiJetzt() === vorGratis));
+  await geh(`${L}/rechnungen/${frei}`);
+  await b.hydriert("#frist");
+  await klick("Petra Muster kommt gratis");
+  await feldSetzen("Grund, Petra Muster", "Ski-Leiter, halbe Woche");
+  await klick("Speichern");
+  assert.ok(await bis(() => freiJetzt() === "0|Ski-Leiter, halbe Woche|[]"));
+  assert.equal((await fetch(`${W}/api/pdf/rechnungen/${frei}`, { headers: editor })).headers.get("content-type"), "application/pdf");
+  await geh(`${L}/rechnungen`); await sleep(900);
+  assert.equal(freiJetzt(), "0|Ski-Leiter, halbe Woche|[]", "bleibt beim Nachführen stehen");
+  assert.match(await text(), /Petra Muster gratis \(Ski-Leiter, halbe Woche\)/);
   assert.ok(await js(`${knopf(`${bereit - 1} Rechnungen senden`)}.disabled`));
-  await geh(`${L}/rechnungen/${sql(`select id from rechnungen where anmeldung='${besuch}' and status='entwurf'`)}`);
+  await geh(`${L}/rechnungen/${frei}`);
   await b.hydriert("#frist");
   await klick("Geprüft");
   assert.ok(await bis(() => js(`location.pathname === '${L}/rechnungen'`)));
@@ -760,6 +791,10 @@ try {
   assert.equal((await pb("POST", `post/${falschePost}/nochmals`, { an: "richtig@example.ch" }, intern)).status, 204);
   await anstossen();
   assert.ok(await bis(() => postZu("richtig@example.ch")[0] === "gesendet"));
+  assert.match(post.mails.at(-1).text_body, /CHF 0\.00/);
+  // Über 0 Franken verschickt: Darauf wartet niemand mehr.
+  await geh(`${L}/rechnungen`);
+  assert.match(await text(), /Bezahlt\s+1\s[^]*nichts zu bezahlen/);
   ok("Alle senden: erst wenn jede einzeln geprüft ist, jede einmal, Nummern lückenlos. Eine falsche Adresse lässt sich berichtigen");
 
   // Die letzte Zusage kommt nach dem Versand: Ihr Entwurf entsteht, und ohne Zusage verschwindet er wieder.

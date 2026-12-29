@@ -69,6 +69,9 @@ export const naechte = (p: Aufenthalt) => tage(p.anreise, p.abreise).filter((tag
 export const skitage = (p: Skipass) => tage(p.skipass_von, p.skipass_bis).filter((tag) => aufPiste(p, tag)).length;
 export const ganzeWoche = (p: Aufenthalt, lager: { von: string; bis: string }) => p.anreise === lager.von && p.abreise === lager.bis && naechte(p) === tage(lager.von, lager.bis).length - 1;
 
+/** Der Lagerzeitraum wurde seit der Anmeldung geändert, und diese Person hätte Tage davor oder danach. */
+export const ausserhalb = (p: Pick<Person, "anreise" | "abreise">, lager: { von: string; bis: string }) => p.anreise < lager.von || p.abreise > lager.bis;
+
 /** «Ganze Woche», «Di 8. – Do 10. Februar», «Sa 5. – Sa 12. Februar, 4 Nächte» oder «Mi 9. Feb, ohne Übernachtung». */
 export function aufenthaltText(p: Aufenthalt, lager: { von: string; bis: string }): string {
   if (ganzeWoche(p, lager)) return "Ganze Woche";
@@ -157,7 +160,7 @@ export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute
   const liste = Array.isArray(e.personen) ? e.personen : [];
   if (!liste.length) fehler.personen = "Mindestens eine Person erfassen";
   if (liste.length > HOECHSTENS) fehler.personen = `Höchstens ${HOECHSTENS} Personen je Anmeldung`;
-  const lagertag = (wert: unknown) => (typeof wert === "string" && JAHR.test(wert) && wert >= lager.von && wert <= lager.bis ? wert : "");
+  const lagertag = (wert: unknown) => (typeof wert === "string" && JAHR.test(wert) && datumAusText(wert) === wert && wert >= lager.von && wert <= lager.bis ? wert : "");
   const personen = liste.slice(0, HOECHSTENS).map((r, i): Person => {
     const p = (r ?? {}) as Record<string, unknown>;
     const melden = (feld: string, meldung: string) => { fehler[`personen.${i}.${feld}`] = meldung; };

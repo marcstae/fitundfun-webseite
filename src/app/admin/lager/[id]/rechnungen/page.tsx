@@ -50,10 +50,10 @@ export default async function RechnungenPage({ params }: { params: Promise<{ id:
       <Gruppe art="tun" titel="Zu prüfen" text="Von selbst berechnet. Jede einzeln anschauen, erst dann lässt sie sich senden" anzahl={pruefen.length}
         aktion={pruefen.length ? <Button asChild variant="success" className="w-full sm:w-auto"><Link href={lagerPfad(lager.id, "rechnungen", pruefen[0].r.id)}>Jetzt prüfen <ArrowRight /></Link></Button> : null}>{reihen(pruefen)}</Gruppe>
       <Gruppe art="bereit" titel="Bereit zum Senden" text={alles ? `Geprüft, ${summe(bereit)}` : "Alle zusammen senden geht, sobald oben jede geprüft ist"} anzahl={bereit.length}
-        aktion={<AlleSenden lagerId={lager.id} anzahl={bereit.length} gesperrt={!alles} />}>{reihen(bereit)}</Gruppe>
+        aktion={<AlleSenden lagerId={lager.id} rechnungen={bereit.map((e) => [e.r.id, e.r.updated])} gesperrt={!alles} />}>{reihen(bereit)}</Gruppe>
       <Gruppe art="problem" titel="Mail nicht angekommen" text="Antippen und nochmals senden" anzahl={ohneMail.length}>{reihen(ohneMail)}</Gruppe>
       <Gruppe art="problem" titel="Überfällig" text={`Zahlungsfrist vorbei, ${summe(verschickt.filter(ueberfaellig))}`} anzahl={verschickt.filter(ueberfaellig).length}>{reihen(verschickt.filter(ueberfaellig))}</Gruppe>
-      <Gruppe art="warten" titel="Warten auf Zahlung" text={`Haken setzen, sobald das Geld da ist, ${summe(wartet)}`} anzahl={wartet.length}>{reihen(wartet)}</Gruppe>
+      <Gruppe art="warten" titel="Warten auf Zahlung" text={`Haken setzen, sobald das Geld da ist, ${summe(wartet.filter((e) => e.r.total > 0))}`} anzahl={wartet.length}>{reihen(wartet)}</Gruppe>
       <Gruppe art="fertig" titel="Bezahlt" text={summe(bezahlt)} anzahl={bezahlt.length}>{reihen(bezahlt)}</Gruppe>
       <Gruppe art="weg" titel="Storniert" text="Oder ohne Rechnung. Antippen, um eine neue zu erstellen" anzahl={mit((e) => e.r.status === "storniert").length}>{reihen(mit((e) => e.r.status === "storniert"))}</Gruppe>
       {eintraege.length || zugesagt || unbestaetigt ? null : <p className="mt-6 rounded-[1.5rem] border border-dashed border-ink/15 bg-white p-8 text-center text-muted">Noch keine bestätigten Anmeldungen für das Lager {lager.jahr}.</p>}
@@ -65,7 +65,7 @@ export default async function RechnungenPage({ params }: { params: Promise<{ id:
 function Reihe({ e: { r, a, fehlt, geaendert }, ersetzt }: { e: Eintrag; ersetzt: boolean }) {
   const storniert = r.status === "storniert", verschickt = r.status === "gesendet" || r.status === "bezahlt";
   const hinweise = storniert ? [] : [fehlt, geaendert ? "Anmeldung oder Preise seither geändert" : "", verschickt && a?.status === "storniert" ? "Anmeldung storniert" : ""].filter(Boolean);
-  const text = r.status === "gesendet" ? (r.total > 0 ? `zahlbar bis ${formatTag(r.frist)}` : r.total ? "" : "nichts zu bezahlen") : r.bezahlt ? `bezahlt am ${formatTag(r.bezahlt)}` : storniert && !ersetzt ? "keine gültige Rechnung" : "";
+  const text = r.status === "gesendet" ? (r.total > 0 ? `zahlbar bis ${formatTag(r.frist)}` : r.total ? "Guthaben" : "nichts zu bezahlen") : r.bezahlt ? `bezahlt am ${formatTag(r.bezahlt)}` : storniert && !ersetzt ? "keine gültige Rechnung" : "";
   const gratis = r.zeilen.filter((z) => z.gratis).map((z) => `${z.name} gratis (${z.gratis})`);
   return (
     <li className="flex items-center">

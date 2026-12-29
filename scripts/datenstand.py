@@ -3,7 +3,6 @@
 # scripts/deploy.sh vergleicht damit die Kopie vor dem Deploy mit dem Stand danach. Von Hand:
 # ssh <server> "python3 - <pb_data> /tmp/vorher.txt" < scripts/datenstand.py, dann diff.
 # Auch für tests/backup.mjs (Backup = Stand vorher).
-# Drittes Argument, optional: Zeitpunkt der Kopie (UTC, YYYY-MM-DD HH:MM:SS). Dann zählt bei LAUFEND nur, was es da schon gab.
 import hashlib, json, os, shutil, signal, sqlite3, sys, tempfile, time
 from pathlib import Path
 
@@ -14,14 +13,12 @@ for sig in (signal.SIGHUP, signal.SIGTERM):
 # per Wörterbuch umkehrbar. Zusammen mit dem gesalzenen password_hash ist die Prüfsumme es nicht.
 GANZE_ZEILE = {"lagerpasswort"}
 
-# Anmeldungen kommen auch während eines Deploys herein, und wartende Mails gehen hinaus. Das ist kein Schaden, darum
-# hier die Felder, die sich beim Versand ändern. Alles andere an den bisherigen Einträgen muss gleich bleiben.
+# Anmeldungen kommen auch während eines Deploys herein, und wartende Mails gehen hinaus. Darum hier eine Prüfsumme je
+# Eintrag und Feld: Neues ergibt nur neue Zeilen, jede Änderung an Bisherigem fällt auf. Ausgenommen sind die Felder, die
+# sich beim Versand ändern. Dafür steht jede verschickte Mail einzeln da: Aus «gesendet» darf nicht wieder «wartend» werden.
 LAUFEND = {"anmeldungen": (), "post": ("status", "versuche", "naechster", "fehler", "gesendet", "updated")}
 
 quelle, ausgabe = sys.argv[1], sys.argv[2]
-kopie_um = sys.argv[3] if len(sys.argv) > 3 else ""
-def auswahl(sammlung):
-    return (" where created <= ?", (kopie_um,)) if kopie_um and sammlung in LAUFEND else ("", ())
 tmp = tempfile.mkdtemp(prefix="fitundfun-check-")
 os.chmod(tmp, 0o700)
 try:
@@ -42,8 +39,8 @@ try:
     # Statistik und «gesehen» (Migration 41) ändern sich laufend durch Besuche und Cockpit: nicht vergleichen.
     namen = [r[0] for r in db.execute("select name from _collections where type != 'view' and name not in ('statistik', 'statistik_gesehen') order by name")]
     for n in namen:
-        wo, werte = auswahl(n)
-        zeilen.append(f"zeilen {n} {db.execute(f'select count(*) from [{n}]{wo}', werte).fetchone()[0]}")
+        if n not in LAUFEND:
+            zeilen.append(f"zeilen {n} {db.execute(f'select count(*) from [{n}]').fetchone()[0]}")
     # Dokumente: Anzahl je Lager (Fremdschlüssel lager), soweit vorhanden.
     for n in ("dokumente", "dokumente_intern"):
         if n in namen:
@@ -61,12 +58,16 @@ try:
                 h.update(repr(row).encode())
             zeilen.append(f"inhalt {n} {h.hexdigest()[:16]}")
             continue
-        wo, werte = auswahl(n)
+        if n in LAUFEND:
+            for c in spalten:
+                if c not in LAUFEND[n]:
+                    zeilen += [f"inhalt {n}.{c} {i} {hashlib.sha256(repr(wert).encode()).hexdigest()[:16]}" for i, wert in db.execute(f"select id, [{c}] from [{n}]")]
+            if n == "post":
+                zeilen += [f"verschickt {i}" for (i,) in db.execute("select id from post where status = 'gesendet'")]
+            continue
         for c in spalten:
-            if wo and c in LAUFEND[n]:
-                continue
             h = hashlib.sha256()
-            for (wert,) in db.execute(f"select [{c}] from [{n}]{wo} order by id", werte):
+            for (wert,) in db.execute(f"select [{c}] from [{n}] order by id"):
                 h.update(repr(wert).encode())
             zeilen.append(f"inhalt {n}.{c} {h.hexdigest()[:16]}")
     db.close()

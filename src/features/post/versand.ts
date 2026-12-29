@@ -25,7 +25,7 @@ async function senden(mail: Offen): Promise<Ergebnis & { fehler?: string }> {
   const nochmals = (fehler: string) => mail.versuche <= PAUSEN.length
     ? { status: "wartend" as const, warten: PAUSEN[mail.versuche - 1], fehler }
     : { status: "fehler" as const, fehler };
-  const ziel = empfaenger(mail.an, mail.betreff, process.env.MAIL_NUR_AN);
+  const ziel = empfaenger(mail.an, mail.betreff, process.env.MAIL_NUR_AN, process.env.TESTSEITE === "1");
   if (!ziel || !process.env.SMTP2GO_BENUTZER || !process.env.SMTP2GO_PASSWORT) return { status: "fehler", fehler: "Mailversand ist nicht eingerichtet." };
 
   let bilder: { filename: string; content: Buffer; cid: string; contentDisposition: "inline" }[], pdf: Buffer | null = null;

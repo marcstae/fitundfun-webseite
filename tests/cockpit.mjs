@@ -224,6 +224,10 @@ assert.equal((await senden("lager/" + entwurf, daten)).status, 400);
 assert.equal(aktiv(), alt);
 assert.ok(album() === altesAlbum);
 daten.jahr = Number(sql("select jahr from lager where status='entwurf' and id='" + entwurf + "'"));
+// Zwei Tabs veröffentlichen nacheinander: Der zweite warnte vor einem anderen Lager, als jetzt ins Archiv käme.
+for (const verdraengt of [undefined, "", entwurf]) assert.equal((await senden("lager/" + entwurf, { ...daten, verdraengt })).status, 409);
+assert.deepEqual([aktiv(), album()], [alt, altesAlbum]);
+daten.verdraengt = alt.split("|")[0];
 assert.equal((await senden("lager/" + entwurf, daten)).status, 200);
 assert.equal(aktiv(), entwurf + "|" + daten.jahr);
 assert.equal(album(), daten.fotoUrl);

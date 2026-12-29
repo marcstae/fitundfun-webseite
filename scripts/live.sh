@@ -60,7 +60,7 @@ ausrollen() {
   schreibt=$(ssh "$SERVER" "cd '$ECHT' && set -a && . ./.env && set +a && python3 -" < scripts/schreibzugriffe.py) || halt "Schreibzugriffe nicht lesbar."
   [ -z "$schreibt" ] || { echo "$schreibt"; ja "In den letzten 15 Minuten wurde gespeichert. Trotzdem ausrollen?" "${TROTZDEM:-}"; }
   # Losgelöst: Ein Abbruch der Verbindung trifft den Deploy nicht. Zuerst holen, damit schon das neue deploy.sh läuft.
-  ssh "$SERVER" "cd '$ECHT' && log=\$(mktemp /tmp/fitundfun-deploy.XXXXXX) && { setsid nohup bash -c 'git pull -q --ff-only && [ \$(git rev-parse HEAD^{tree}) = $stand ] && bash scripts/deploy.sh; echo EXIT=\$?' > \"\$log\" 2>&1 < /dev/null & } && until grep -q '^EXIT=' \"\$log\"; do sleep 3; done; tail -n 12 \"\$log\"; grep -q '^EXIT=0' \"\$log\"" ||
+  ssh "$SERVER" "cd '$ECHT' && log=\$(mktemp /tmp/fitundfun-deploy.XXXXXX) && { setsid nohup bash -c 'git pull -q --ff-only && [ \$(git rev-parse HEAD^{tree}) = $stand ] && ERWARTET=$stand bash scripts/deploy.sh; echo EXIT=\$?' > \"\$log\" 2>&1 < /dev/null & } && until grep -q '^EXIT=' \"\$log\"; do sleep 3; done; tail -n 12 \"\$log\"; grep -q '^EXIT=0' \"\$log\"" ||
     halt "Der Deploy meldet einen Fehler. Zuerst die Ausgabe oben und docs/betrieb.md «Deploy» lesen. Die Kopie erst einspielen, wenn klar ist, was seither dazukam: Neue Anmeldungen gingen dabei verloren."
   bash tests/produktion.sh || halt "Der neue Stand läuft, aber die öffentliche Prüfung schlägt an."
   echo "✔ Live: $(git log -1 --format=%h origin/main)"
@@ -73,7 +73,7 @@ zweig=$(git branch --show-current)
 [ -z "$(git status --porcelain)" ] || halt "Zuerst alles committen, sonst geht etwas anderes live, als du getestet hast."
 git fetch -q origin main
 stand=$(git rev-parse 'HEAD^{tree}')
-[ "$(ssh "$SERVER" "cd '$TEST' && git rev-parse 'HEAD^{tree}'")" = "$stand" ] ||
+[ "$(ssh "$SERVER" "cd '$TEST' && git rev-parse -q --verify 'laeuft^{tree}'")" = "$stand" ] ||
   halt "Auf der Testseite läuft ein anderer Stand. Zuerst «SERVER=$SERVER bash scripts/testseite.sh deploy» und dort anschauen."
 echo "✔ Genau dieser Stand läuft auf der Testseite"
 if [ "$(git rev-parse 'origin/main^{tree}')" = "$stand" ]; then ausrollen; else vorbereiten; fi

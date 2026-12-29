@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { copyFileSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { bis, browser, sleep } from "./browser.mjs";
 import { mailserver } from "./mailserver.mjs";
@@ -176,7 +176,7 @@ try {
   // ---------------- Cockpit ----------------
   const eintrag = sql("select a.id from anmeldungen a join lager l on l.id=a.lager where l.jahr=2098 order by a.created limit 1");
   const stand = sql(`select updated from anmeldungen where id='${eintrag}'`);
-  const aendern = (daten) => { const f = new FormData(); f.set("daten", JSON.stringify(daten)); f.set("pdf", new Blob(["%PDF-1.4\n%%Test\n"], { type: "application/pdf" }), "neu.pdf"); return fetch(`${P}/api/anmeldung/${eintrag}`, { method: "PUT", headers: intern, body: f }); };
+  const aendern = (daten, id = eintrag) => { const f = new FormData(); f.set("daten", JSON.stringify(daten)); f.set("pdf", new Blob(["%PDF-1.4\n%%Test\n"], { type: "application/pdf" }), "neu.pdf"); return fetch(`${P}/api/anmeldung/${id}`, { method: "PUT", headers: intern, body: f }); };
   assert.equal((await aendern({ stand, notiz: "Erste" })).status, 204);
   assert.equal((await aendern({ stand, notiz: "Zweite" })).status, 409, "veralteter Stand");
   assert.equal(sql(`select notiz from anmeldungen where id='${eintrag}'`), "Erste");
@@ -185,6 +185,19 @@ try {
   const vonHand = randomUUID(), erfassen = async (notiz) => { const f = new FormData(); f.set("daten", JSON.stringify({ ...angaben("hand@example.ch"), lager, schluessel: vonHand, quelle: "cockpit", notiz, post: [] })); f.set("pdf", new Blob(["%PDF-1.4\n%%Test\n"], { type: "application/pdf" }), "neu.pdf"); return (await fetch(`${P}/api/anmeldung`, { method: "POST", headers: intern, body: f })).status; };
   assert.deepEqual([await erfassen(""), await erfassen(""), await erfassen("Kommt später")], [200, 200, 409]);
   schreiben("delete from anmeldungen where json_extract(kontakt,'$.email')='hand@example.ch'");
+  // Die Mails warten noch, da berichtigt die Lagerleitung die Adresse: Sie gehen an die neue, mit dem PDF, zu dem ihr Text gehört.
+  const zuSpaet = sql("select id from anmeldungen where json_extract(kontakt,'$.email')='spaeter@example.ch'"), standS = () => sql(`select updated from anmeldungen where id='${zuSpaet}'`), mailsS = (feld) => sql(`select ${feld} from post where bezug='${zuSpaet}' order by antwort_an`).split("\n");
+  const kontaktS = JSON.parse(sql(`select kontakt from anmeldungen where id='${zuSpaet}'`)), originalS = sql(`select json_extract(pdf,'$[0]') from anmeldungen where id='${zuSpaet}'`), pdfZu = async (id) => (await (await fetch(`${P}/api/post/${id}/pdf`, { headers: intern })).arrayBuffer()).byteLength;
+  schreiben(`update post set status='wartend', naechster='2099-01-01 00:00:00.000Z' where bezug='${zuSpaet}'`);
+  assert.equal((await aendern({ stand: standS(), kontakt: { ...kontaktS, email: "richtig-spaeter@example.ch" } }, zuSpaet)).status, 204);
+  assert.deepEqual([mailsS("an"), mailsS("antwort_an").at(-1), mailsS("datei")], [["richtig-spaeter@example.ch", "leitung@example.ch"], "richtig-spaeter@example.ch", [originalS, originalS]]);
+  assert.ok(await pdfZu(mailsS("id")[0]) > 5000, "nicht die neue Fassung, hier ein paar Bytes");
+  schreiben(`update post set datei='' where id='${mailsS("id")[0]}'`);
+  assert.ok(await pdfZu(mailsS("id")[0]) < 100, "Mails von vor dieser Regel: neueste Fassung");
+  schreiben(`update post set status='gesendet' where bezug='${zuSpaet}'`);
+  assert.equal((await aendern({ stand: standS(), kontakt: kontaktS }, zuSpaet)).status, 204);
+  assert.equal(mailsS("an")[0], "richtig-spaeter@example.ch", "Verschicktes zeigt weiterhin, wohin es ging");
+  schreiben(`update post set an='spaeter@example.ch' where id='${mailsS("id")[0]}'`);
   const loeschen = await fetch(`${W}/api/cockpit/lager/${lager}`, { method: "DELETE", headers: { ...editor, Origin: W, "X-Cockpit": "1" } });
   assert.ok(loeschen.status >= 400, "Lager mit Anmeldungen nicht löschbar");
   assert.equal(sql(`select count(*) from lager where id='${lager}'`), "1");
@@ -197,6 +210,8 @@ try {
   assert.equal((await pb("PATCH", `collections/lager/records/${lager}`, { status: "archiviert" })).status, 200);
   assert.deepEqual(await datumSetzen("", ""), [409, "Für dieses Lager gibt es Anmeldungen. Das Datum lässt sich ändern, aber nicht leeren."]);
   assert.equal((await datumSetzen("2098-02-02", "2098-02-09"))[0], 200);
+  // Verschoben: Liste, Anmeldung und Formular sagen, dass die Tage nicht mehr passen.
+  for (const [pfad, soll] of [["", /Tage passen nicht mehr zum Lager/], [`/${eintrag}`, /die Tage passen nicht mehr/], [`/${eintrag}?aendern=1`, /Neuer Zeitraum des Lagers/]]) assert.match(await (await fetch(`${W}${L}/anmeldungen${pfad}`, { headers: editor })).text(), soll);
   assert.equal((await datumSetzen(VON, BIS))[0], 200);
   assert.equal((await pb("PATCH", `collections/lager/records/${lager}`, { status: "veroeffentlicht" })).status, 200);
   await erneuern();
@@ -625,6 +640,7 @@ try {
   await klick("Speichern");
   assert.ok(await bis(() => rechnung("total", "petra@example.ch") === String(48050 + 24800 + 1400 + 500 - 10000)));
   assert.equal((await rufe(`/${petra}`, { stand: "alt", total: 1 }, "PUT")).status, 409);
+  for (const stand of ["alt", undefined]) assert.equal((await rufe(`/${petra}`, { stand }, "DELETE")).status, 409, "das Aufräumen löscht keinen inzwischen bearbeiteten Entwurf");
   // In einem zweiten Fenster ändert jemand die Frist: «Neu berechnen» verwirft nur, was auf dem Bildschirm steht.
   await geh(`${L}/rechnungen/${petra}`);
   await b.hydriert("#frist");
@@ -656,6 +672,13 @@ try {
   assert.ok(await bis(() => js(`location.pathname !== '${L}/rechnungen/${petra}' && /rechnungen\\/[a-z0-9]{15}$/.test(location.pathname)`)), "danach gleich die nächste");
   await geh(`${L}/rechnungen`);
   assert.match(await text(), /Bereit zum Senden\s+1\s/);
+  // Ein anderes, ebenfalls gültiges Konto: Das hat niemand geprüft.
+  const kontoJetzt = JSON.parse(planungJetzt("konto"));
+  await planungSetzen({ konto: { ...kontoJetzt, iban: "CH5604835012345678009" } });
+  await geh(`${L}/rechnungen`);
+  assert.doesNotMatch(await text(), /Bereit zum Senden/);
+  await planungSetzen({ konto: kontoJetzt });
+  await geh(`${L}/rechnungen`);
   assert.ok(await js(`${knopf("1 Rechnung senden")}.disabled`), "alle zusammen erst, wenn jede geprüft ist");
   // Jemand speichert, während das PDF entsteht: Es zeigt eine alte Fassung und darf nicht hinaus. Geprüft ist die neue auch nicht mehr.
   const reserviert = (await rufe(`/${petra}/nummer`, { stand: standVon_(petra) }, "POST")).daten;
@@ -782,6 +805,15 @@ try {
   await klick("Geprüft");
   assert.ok(await bis(() => js(`location.pathname === '${L}/rechnungen'`)));
   await b.hydriert("main button");
+  // Während die Liste offen ist, ändert jemand eine Rechnung und prüft sie neu: gleich viele, aber nicht dieselben.
+  const [vorschlagS, fuerS] = sql(`select stand_anmeldung||'~'||geprueft_fuer from rechnungen where id='${spaeter}'`).split("~");
+  assert.equal((await rufe(`/${spaeter}`, { stand: standVon_(spaeter), frist: "2098-01-15" }, "PUT")).status, 204);
+  assert.equal((await rufe(`/${spaeter}/geprueft`, { stand: standVon_(spaeter), stand_anmeldung: vorschlagS, geprueft_fuer: fuerS })).status, 204);
+  await klick(`${bereit} Rechnungen senden`);
+  assert.ok(await bis(async () => /Die Liste hat sich inzwischen geändert[^]*nichts hinausgegangen/.test(await text())));
+  assert.equal(gesendete(), 1);
+  await geh(`${L}/rechnungen`);
+  await b.hydriert("main button");
   await js(`(() => { const k = ${knopf(`${bereit} Rechnungen senden`)}; k.click(); k.click(); })()`);
   assert.ok(await bis(() => gesendete() === zugesagte, 60000));
   assert.deepEqual(sql(`select nummer from rechnungen where lager='${lager}' and nummer!='' order by nummer`).split("\n"), Array.from({ length: zugesagte }, (_, i) => `2098-${String(i + 1).padStart(3, "0")}`), "lückenlos und einmalig");
@@ -826,7 +858,7 @@ try {
   // Das Senden brach nach der Nummer ab: Der Entwurf lässt sich nicht löschen, aber stornieren. Die Familie hat ihn
   // nie bekommen, also nennt ihn die nächste Rechnung nicht.
   const halb = await ersatz(petra), entwurfStatus = (status) => rufe(`/${halb}/status`, { status, von: "entwurf" });
-  assert.equal((await rufe(`/${halb}/geprueft`, { stand: standVon_(halb), stand_anmeldung: sql(`select stand_anmeldung from rechnungen where id='${halb}'`) })).status, 204);
+  assert.equal((await rufe(`/${halb}/geprueft`, { stand: standVon_(halb), stand_anmeldung: sql(`select stand_anmeldung from rechnungen where id='${halb}'`), geprueft_fuer: "x" })).status, 204);
   const halbeNummer = (await rufe(`/${halb}/nummer`, { stand: standVon_(halb) })).daten.nummer;
   assert.equal((await rufe(`/${halb}`, undefined, "DELETE")).status, 409);
   assert.equal((await entwurfStatus("bezahlt")).status, 409);
@@ -972,6 +1004,15 @@ try {
   assert.ok(await bis(() => js(`!!${neuestes}`)));
   await js(`${neuestes}.click()`);
   assert.ok(await bis(async () => /Neuer als dieses Backup und danach weg: Anmeldungen \(1\)\./.test(await text())));
+  // Dieselbe Datei hochgeladen: neues Datum, alter Inhalt. Die Liste darf sie nicht für aktuell halten.
+  const ordner = join(S, "pb_data/backups"), datei = readdirSync(ordner).find((n) => n.startsWith("manuell_"));
+  copyFileSync(join(ordner, datei), join(ordner, "hochgeladen_20980101_000000_test.zip"));
+  await geh("/admin/backups");
+  assert.ok(await bis(async () => /Hochgeladen, Stand unbekannt/.test(await text())));
+  assert.match(await text(), /Letztes Backup\s+[^\n]*Manuell/, "zählt nicht als letztes Backup");
+  await js(`${neuestes}.click()`);
+  assert.ok(await bis(async () => /Hochgeladen am [^]*Wie alt der Inhalt ist, zeigt diese Liste nicht/.test(await text())));
+  await cockpitRuf("backup/hochgeladen_20980101_000000_test.zip", "DELETE");
   ok("Backups: Vor dem Wiederherstellen steht, wie viele Anmeldungen verloren gingen");
 
   // ---------------- Löschfristen ----------------

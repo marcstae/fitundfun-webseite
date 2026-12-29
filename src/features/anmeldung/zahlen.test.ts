@@ -17,6 +17,11 @@ test("Zusammenzug zählt Nächte, Skipässe je Stufe, Gruppen und Essen", () => 
   assert.deepEqual(z.leiter, [{ name: "Kurz Muster", sport: "Snowboard" }]);
 });
 
+test("Ein Skipass am ersten Samstag ist ein anderer als am letzten", () => {
+  const am = (tag: string) => p({ skipass_von: tag, skipass_bis: tag });
+  assert.deepEqual(zusammenzug([am(LAGER.von), am(LAGER.bis), am(LAGER.bis), am("2028-02-09")], LAGER, null).skipaesse.map((s) => [s.anzahl, s.zeitraum]), [[2, "Sa 12."], [1, "Sa 5."], [1, "Mi"]]);
+});
+
 test("Zusammenzug mit Ausnahmen: Wer nur tagsüber kommt, isst mit, schläft aber nicht", () => {
   const ohne = { skipass_von: "", skipass_bis: "" };
   const z = zusammenzug([p({}), p({ anreise: "2028-02-09", abreise: "2028-02-09", ...ohne }), p({ weg: ["2028-02-08"], pause: ["2028-02-08"] }), p({ ohne_nacht: ["2028-02-09"], ...ohne }), p({ anreise: LAGER.bis, abreise: LAGER.bis, ...ohne })], LAGER, null);

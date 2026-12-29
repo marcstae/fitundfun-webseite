@@ -466,7 +466,7 @@ Die Bilder stecken in der Mail, weil die Ländersperre aus E-14 Bildabrufe der M
 
 Mit der Bestätigung einer Anmeldung entsteht von selbst ein Entwurf, seit dem 29. Dezember 2026 auch ohne Knopf. Ändern sich Preise, Frist oder Anmeldung, zieht er nach. Hat die Lagerleitung einen Betrag selbst geändert, bleibt er stehen, und ein Hinweis steht daneben. Erstellt und nachgeführt wird beim Öffnen der Rechnungen, die Übersicht zählt schon vorher mit.
 
-**Verschickt wird nur, was einzeln geprüft ist.** Jede Rechnung braucht ein «Geprüft», danach folgt gleich die nächste. Erst wenn keine mehr offen ist, lassen sich alle zusammen senden. Die Freigabe gilt genau für das, was auf dem Bildschirm stand: Ändert sich danach etwas, muss sie nochmals angeschaut werden. Die Sperre sitzt auch in der Datenbank ([`rechnung.pb.js`](../pb/pb_hooks/rechnung.pb.js)). Was gilt, steht an einer Stelle: [`lage.ts`](../src/features/rechnung/lage.ts).
+**Verschickt wird nur, was einzeln geprüft ist.** Jede Rechnung braucht ein «Geprüft», danach folgt gleich die nächste. Erst wenn keine mehr offen ist, lassen sich alle zusammen senden. Die Freigabe gilt genau für das, was auf dem Bildschirm stand: Ändert sich danach etwas, auch das Konto, das Lagerdatum oder die Zusage, muss sie nochmals angeschaut werden. «Alle senden» verschickt nur die Rechnungen, die gerade in der Liste standen. Die Sperre sitzt auch in der Datenbank ([`rechnung.pb.js`](../pb/pb_hooks/rechnung.pb.js)). Was gilt, steht an einer Stelle: [`lage.ts`](../src/features/rechnung/lage.ts).
 
 Braucht eine Familie keine Rechnung, kommt der Entwurf mit «Keine Rechnung» zu den stornierten. Von selbst entsteht je Zusage nur eine Rechnung, jede weitere ist ein Entscheid. Sagt eine Familie ab und kommt doch, entsteht mit der neuen Zusage wieder ein Entwurf.
 
@@ -477,6 +477,7 @@ Diese Annahmen sind mit der Lagerleitung noch zu bestätigen:
 - Eine Teilwoche kostet Nächte mal Nachtpreis, höchstens die Wochenpauschale. Ohne eigenen Nachtpreis gilt ein Siebtel der Woche, auf 10 Franken aufgerundet. In den bisherigen Lagerbeschrieben steht nie ein Preis pro Nacht, die Formel trifft die einzige bekannte Rechnung. Darum lässt sich der Preis je Altersstufe überschreiben.
 - Wer nur tagsüber da ist, zahlt weder Lagerkosten noch Kurtaxe, ausser es ist ein eigener Preis abgemacht.
 - Fehlt ein Preis, bleibt er offen und die Rechnung lässt sich nicht senden.
+- Wird das Lager verschoben, bleiben die Tage der Anmeldungen stehen. Liegen sie ausserhalb, steht das bei jeder betroffenen Anmeldung, und ihre Rechnung wartet, bis die Lagerleitung die Tage geprüft hat.
 
 Auf der Rechnung stehen zusätzlich der Rechnungssteller mit Kontakt, «Zahlbar bis» und die Grundlage (Datum der Anmeldung und Lagerbeschrieb). Laut Recherche vom 28. Dezember 2026 schreibt das Gesetz ohne Mehrwertsteuerpflicht nichts davon vor. Es zeigt aber, wer fordert und worauf die Forderung beruht. Bewusst fehlen Unterschrift, Mahngebühr und jeder Hinweis auf Mehrwertsteuer. Der Rechnungssteller ist der Inhaber des Kontos, das unter «Einrichten» steht.
 

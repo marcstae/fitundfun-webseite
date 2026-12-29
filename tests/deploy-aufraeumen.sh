@@ -46,21 +46,29 @@ bash "$T/scripts/deploy.sh" > "$T/lauf.log" 2>&1 || { cat "$T/lauf.log"; exit 1;
 grep -q 'Nur Neues dazugekommen' "$T/lauf.log" && [ -s "$T/cache-erneuert" ] || { cat "$T/lauf.log"; exit 1; }
 echo "✔ deploy: neue Sammlungen und Felder sind kein Fehler"
 
+# live.sh hat einen Stand geprüft, danach kam noch ein Merge dazu: nichts bauen, nichts stoppen. Das Git oben meldet immer abc123.
+rm -rf "$T/cache-erneuert" "$T"/kopien/pre-abc123-*
+if ERWARTET=anderer bash "$T/scripts/deploy.sh" > "$T/lauf.log" 2>&1; then echo "✘ deploy: ungeprüfter Stand ausgerollt"; exit 1; fi
+grep -q 'Nichts gebaut' "$T/lauf.log" && [ ! -e "$T/cache-erneuert" ] || { cat "$T/lauf.log"; exit 1; }
+ERWARTET=abc123 bash "$T/scripts/deploy.sh" > "$T/lauf.log" 2>&1 || { cat "$T/lauf.log"; exit 1; }
+echo "✔ deploy: nur der Stand, den live.sh geprüft hat"
+
 # Der echte Datenvergleich: Während des Deploys meldet sich eine Familie an und eine wartende Mail geht hinaus. Kein Fehler.
 # Ändert sich dagegen etwas an den bisherigen Einträgen, fällt es auf.
 V="$(cd "$(dirname "$0")/.." && pwd)/scripts/datenstand.py"; D="$T/daten"; mkdir -p "$D/storage"
 db() { python3 -c 'import sqlite3, sys; v = sqlite3.connect(sys.argv[1]); v.executescript(sys.argv[2]); v.close()' "$D/data.db" "$1"; }
-stand() { python3 "$V" "$D" "$T/$1" "2028-01-01 12:00:00" > /dev/null; }
-gleich() { stand jetzt; cmp -s "$T/kopie" "$T/jetzt"; }
+stand() { python3 "$V" "$D" "$T/$1" > /dev/null; }
+# Wie deploy.sh: Neue Zeilen sind in Ordnung, fehlende oder geänderte nicht.
+gleich() { stand jetzt; [ -z "$(diff "$T/kopie" "$T/jetzt" | grep "^<")" ]; }
 db "create table _collections (name, type); insert into _collections values ('anmeldungen','base'), ('post','base'), ('lager','base');
     create table lager (id, titel); insert into lager values ('l1','Lager');
     create table anmeldungen (id, kontakt, created); insert into anmeldungen values ('a1','Muster','2028-01-01 11:59:59.900Z');
-    create table post (id, an, status, versuche, naechster, fehler, gesendet, updated, created); insert into post values ('p1','a@example.ch','wartend',0,'','','','','2028-01-01 11:00:00.000Z');"
+    create table post (id, an, status, versuche, naechster, fehler, gesendet, updated, created); insert into post values ('p1','a@example.ch','wartend',0,'','','','','2028-01-01 11:00:00.000Z'), ('p2','c@example.ch','gesendet',1,'','','gestern','','2028-01-01 10:00:00.000Z');"
 stand kopie
 db "insert into anmeldungen values ('a0','Neu','2028-01-01 12:00:00.100Z'); insert into post values ('p0','b@example.ch','wartend',0,'','','','','2028-01-01 12:00:00.100Z');
     update post set status = 'gesendet', versuche = 1, gesendet = 'jetzt', updated = 'jetzt';"
 gleich || { echo "✘ Neue Anmeldung oder verschickte Mail gilt als Fehler"; diff "$T/kopie" "$T/jetzt"; exit 1; }
-for schaden in "update anmeldungen set kontakt = 'X' where id = 'a1'" "delete from anmeldungen where id = 'a1'" "update post set an = 'x' where id = 'p1'" "delete from post where id = 'p1'" "update lager set titel = 'X'" "insert into lager values ('l2','Neu')"; do
+for schaden in "update anmeldungen set kontakt = 'X' where id = 'a1'" "delete from anmeldungen where id = 'a1'" "update post set an = 'x' where id = 'p1'" "delete from post where id = 'p1'" "update post set status = 'wartend', gesendet = '' where id = 'p2'" "update lager set titel = 'X'" "insert into lager values ('l2','Neu')"; do
   cp "$D/data.db" "$T/heil.db"; db "$schaden"
   if gleich; then echo "✘ Nicht bemerkt: $schaden"; exit 1; fi
   cp "$T/heil.db" "$D/data.db"

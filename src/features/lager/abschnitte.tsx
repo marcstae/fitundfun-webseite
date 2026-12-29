@@ -25,7 +25,7 @@ interface Props { lager: LagerRecord; /** Link zum Fotoalbum, leer ohne. */ foto
  * Nur die geänderten Felder eines Abschnitts schicken, mit dem Stand beim Öffnen. PocketBase lehnt ab (409), wenn dieselben
  * Felder inzwischen anders lauten. Status und Fotoalbum prüft es immer mit: Dafür gilt der Stand, den die Seite gerade zeigt.
  */
-const lagerSpeichern = (jetzt: Pick<Props, "lager" | "fotoUrl">, start: LagerRecord, daten: Partial<LagerRecord>, fotoUrl = jetzt.fotoUrl) =>
+const lagerSpeichern = (jetzt: Pick<Props, "lager" | "fotoUrl">, start: LagerRecord, daten: Partial<LagerRecord> & { /** Beim Veröffentlichen: welches Lager dabei ins Archiv kommt. */ verdraengt?: string }, fotoUrl = jetzt.fotoUrl) =>
   cockpit<LagerRecord>(`lager/${start.id}`, "POST", { ...daten, vorher: JSON.stringify({ ...start, status: jetzt.lager.status }), fotoUrl, fotoUrlVorher: jetzt.fotoUrl });
 
 const tag = (wert: string) => (wert ? isoToDateInput(wert) : "");
@@ -111,7 +111,7 @@ export function Veroeffentlichung({ lager, fotoUrl, aktuelles, heute, ohneDokume
     const fehler = status === "veroeffentlicht" && lagerzeitFehler(lager.jahr, tag(lager.datum_von), tag(lager.datum_bis), true);
     if (fehler) return void toast.error(fehler);
     if (!verlassenErlaubt() || !window.confirm(frage)) return;
-    void run(async () => { await lagerSpeichern({ lager, fotoUrl }, lager, { status }); }, "Das hat nicht geklappt. Bitte die Seite neu laden.", { entwurf: "Wieder im Entwurf", veroeffentlicht: `Lager ${lager.jahr} ist veröffentlicht ✓`, archiviert: "Im Archiv ✓" }[status]);
+    void run(async () => { await lagerSpeichern({ lager, fotoUrl }, lager, { status, verdraengt: aktuelles?.id ?? "" }); }, "Das hat nicht geklappt. Bitte die Seite neu laden.", { entwurf: "Wieder im Entwurf", veroeffentlicht: `Lager ${lager.jahr} ist veröffentlicht ✓`, archiviert: "Im Archiv ✓" }[status]);
   };
   const verdraengt = !aktuelles ? "" : tag(aktuelles.datum_bis) < heute ? `\n\nDas Lager ${aktuelles.jahr} kommt dabei ins Archiv.`
     : `\n\nAchtung: Das Lager ${aktuelles.jahr} ist noch nicht vorbei (${formatZeitraum(aktuelles.datum_von, aktuelles.datum_bis)}). Es kommt sofort ins Archiv, eine offene Online-Anmeldung schliesst. Soll es ein Entwurf bleiben, dort zuerst «Zurück in den Entwurf» wählen.`;

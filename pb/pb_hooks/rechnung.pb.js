@@ -33,23 +33,27 @@ routerAdd("PUT", "/api/rechnung/{id}", (e) => {
 // Freigabe der Lagerleitung für genau diese Fassung. Ohne sie gibt es weder Nummer noch Versand.
 routerAdd("POST", "/api/rechnung/{id}/geprueft", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
-  const { stand, stand_anmeldung } = e.requestInfo().body;
+  const { stand, stand_anmeldung, geprueft_fuer } = e.requestInfo().body;
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
     if (record.getString("status") !== "entwurf" || record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     record.set("geprueft", new Date());
     record.set("stand_anmeldung", stand_anmeldung);
+    record.set("geprueft_fuer", geprueft_fuer);
     tx.save(record);
   });
   return e.noContent(204);
 });
 
+// Überzählige Entwürfe räumt die Website von selbst weg. Hat inzwischen jemand einen bearbeitet, bleibt er.
 routerAdd("DELETE", "/api/rechnung/{id}", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
+  const { stand } = e.requestInfo().body;
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
     // Eine vergebene Nummer steht vielleicht schon auf einem PDF: nicht mehr löschen, nur stornieren.
     if (record.getString("status") !== "entwurf" || record.getString("nummer")) throw new ApiError(409, "Nur Entwürfe lassen sich löschen.");
+    if (record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     tx.delete(record);
   });
   return e.noContent(204);

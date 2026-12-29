@@ -49,6 +49,8 @@ function einlegen(tx, mail, art, bezug) {
   for (const feld of ["an", "antwort_an", "betreff", "html", "text", "pdf"]) record.set(feld, mail[feld] || "");
   record.set("bezug_art", art);
   record.set("bezug", bezug);
+  // Text und PDF gehören zusammen: Eine spätere Korrektur legt eine neue Fassung ab, diese Mail behält ihre.
+  if (mail.pdf) record.set("datei", tx.findRecordById(art, bezug).getStringSlice("pdf").at(-1) || "");
   record.set("status", "wartend");
   record.set("naechster", new Date());
   tx.save(record);
@@ -63,6 +65,15 @@ function zuruecknehmen(tx, art, bezug) {
   for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && (status = "wartend" || status = "fehler")', "", 0, 0, { art, bezug })) tx.delete(mail);
 }
 
+/** E-Mail-Adresse berichtigt: Was noch nicht hinausging, geht an die neue. */
+function umadressieren(tx, art, bezug, alt, neu) {
+  if (alt === neu) return;
+  for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && (status = "wartend" || status = "fehler")', "", 0, 0, { art, bezug })) {
+    for (const feld of ["an", "antwort_an"]) if (mail.getString(feld) === alt) mail.set(feld, neu);
+    tx.save(mail);
+  }
+}
+
 /** Alles Wartende stoppen: Nach dem Einspielen alter Daten ginge es sonst ein zweites Mal hinaus. */
 function anhalten(status, fehler) {
   try {
@@ -74,4 +85,4 @@ function anhalten(status, fehler) {
     .bind({ status, fehler }).execute();
 }
 
-module.exports = { reservieren, ergebnis, einlegen, zuruecknehmen, anhalten };
+module.exports = { reservieren, ergebnis, einlegen, zuruecknehmen, umadressieren, anhalten };

@@ -17,9 +17,10 @@ export type Antwort = { ok: boolean; meldung: string };
 /** Mehrere Adressen auf einmal. Bereits vorhandene bleiben unverändert, ein zweiter Versuch schadet nicht. */
 export async function adressenEinfuegen(liste: Empfaenger[]): Promise<Antwort> {
   const pb = await editorPB();
+  if (liste.length > 1000) return { ok: false, meldung: "Höchstens 1000 Adressen auf einmal. Es ist keine dazugekommen." };
   let neu = 0;
   const falsch: string[] = [];
-  for (const { name, email } of liste.slice(0, 1000)) {
+  for (const { name, email } of liste) {
     try {
       await pb.collection("adressen").create({ name: String(name).slice(0, 120), email: String(email).toLowerCase(), aktiv: true });
       neu++;
@@ -40,6 +41,7 @@ async function einlegen(id: string, stand: string, test: string | null, erwartet
   if (!daten?.rundmail) return { ok: false, meldung: "Diese E-Mail gibt es nicht mehr." };
   const { rundmail: r, lager } = daten;
   if (r.status !== "entwurf") return { ok: false, meldung: "Diese E-Mail ist schon verschickt." };
+  if (!lager.datum_von || !lager.datum_bis) return { ok: false, meldung: "Das Lager hat noch kein Datum." };
   const ohne = new Set(r.ohne ?? []);
   const an = test ? [test] : empfaengerListe(r.gruppe, daten.adressen, daten.angemeldete).map((e) => e.email).filter((e) => !ohne.has(e));
   // Seit dem Öffnen der Seite hat sich jemand angemeldet oder eine Adresse geändert: zuerst zeigen, dann senden.

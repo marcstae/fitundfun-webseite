@@ -45,12 +45,12 @@ routerAdd("POST", "/api/post/{id}/angekommen", (e) => {
   return e.noContent(204);
 });
 
-// Neueste Fassung des PDFs zu einer Mail.
+// Das PDF zu einer Mail. Mails von vor Migration 58 kennen ihre Fassung nicht und bekommen die neueste.
 routerAdd("GET", "/api/post/{id}/pdf", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
   const mail = $app.findRecordById("post", e.request.pathValue("id"));
   const eintrag = $app.findRecordById(mail.getString("bezug_art"), mail.getString("bezug"));
-  const datei = eintrag.getStringSlice("pdf").at(-1); // auch bei nur einer Datei eine Liste
+  const datei = mail.getString("datei") || eintrag.getStringSlice("pdf").at(-1); // auch bei nur einer Datei eine Liste
   if (!datei) throw new NotFoundError("Kein PDF vorhanden.");
   const fsys = $app.newFilesystem();
   try {

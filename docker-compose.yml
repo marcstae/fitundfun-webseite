@@ -42,7 +42,7 @@ services:
       FAMILY_ACCESS_EMAIL: ${FAMILY_ACCESS_EMAIL:-familie@fitundfun.local}
       FAMILY_ACCESS_SECRET: ${FAMILY_ACCESS_SECRET:?FAMILY_ACCESS_SECRET ist erforderlich}
       # Schlüssel, mit dem nur die Website Statistik-Ereignisse schreiben darf (statistik.pb.js).
-      REVALIDATE_SECRET: ${REVALIDATE_SECRET}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?REVALIDATE_SECRET ist erforderlich}
 
   web:
     build:
@@ -68,7 +68,7 @@ services:
       # Serverseitige Aufrufe direkt im Compose-Netz, unabhängig von DNS/HTTPS der öffentlichen URL.
       PB_INTERNAL_URL: http://pb:8090
       SITE_URL: ${SITE_URL:?SITE_URL ist erforderlich}
-      REVALIDATE_SECRET: ${REVALIDATE_SECRET}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?REVALIDATE_SECRET ist erforderlich}
       FAMILY_ACCESS_EMAIL: ${FAMILY_ACCESS_EMAIL:-familie@fitundfun.local}
       FAMILY_ACCESS_SECRET: ${FAMILY_ACCESS_SECRET:?FAMILY_ACCESS_SECRET ist erforderlich}
       # Mailversand (src/features/post). Ohne beide Werte bleibt alles im Ausgangskorb des Cockpits.

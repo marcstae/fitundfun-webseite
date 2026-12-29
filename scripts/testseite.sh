@@ -102,6 +102,8 @@ start() {
   compose up -d --wait --wait-timeout 300
   # Caddy liest seine Datei nur beim Start.
   compose restart tor
+  # Erst jetzt gilt der Stand als ausprobiert (scripts/live.sh). Scheitert der Bau, läuft noch der alte.
+  git tag -f laeuft > /dev/null
   echo "Testseite läuft: $SITE_URL"
 }
 

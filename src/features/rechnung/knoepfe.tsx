@@ -16,10 +16,10 @@ export function EntwuerfeNachfuehren({ lagerId, anzahl }: { lagerId: string; anz
   return anzahl ? <Button variant="outline" className="mb-4 w-full bg-white sm:w-auto" disabled={laeuft} onClick={() => los(() => entwuerfeNachfuehren(lagerId))}><RotateCcw className={laeuft ? "animate-spin" : ""} /> {laeuft ? "Entwürfe werden nachgeführt" : "Entwürfe nachführen"}</Button> : null;
 }
 
-export function AlleSenden({ lagerId, anzahl, gesperrt }: { lagerId: string; anzahl: number; gesperrt: boolean }) {
+export function AlleSenden({ lagerId, rechnungen, gesperrt }: { lagerId: string; rechnungen: [id: string, stand: string][]; gesperrt: boolean }) {
   const { laeuft, los } = useAktion();
-  const text = anzahl === 1 ? "1 Rechnung" : `${anzahl} Rechnungen`;
-  return <Button className="w-full sm:w-auto" disabled={laeuft || gesperrt} onClick={() => los(() => alleSenden(lagerId), `${text} jetzt per E-Mail verschicken?`)}><Send /> {text} senden</Button>;
+  const text = rechnungen.length === 1 ? "1 Rechnung" : `${rechnungen.length} Rechnungen`;
+  return <Button className="w-full sm:w-auto" disabled={laeuft || gesperrt} onClick={() => los(() => alleSenden(lagerId, rechnungen), `${text} jetzt per E-Mail verschicken?`)}><Send /> {text} senden</Button>;
 }
 
 export function BezahltHaken({ id, bezahlt, name }: { id: string; bezahlt: boolean; name: string }) {
@@ -37,15 +37,15 @@ export function NeuBerechnen({ id, stand }: { id: string; stand: string }) {
 }
 
 /** Entscheid zu einem Entwurf: zuerst prüfen, danach folgt gleich der nächste. Erst Geprüftes lässt sich senden. */
-export function EntwurfLeiste({ id, stand, gesehen, nummer, fehlt, geprueft, email, weiter }: { id: string; stand: string; gesehen: string; nummer: string; fehlt: string; geprueft: boolean; email: string; weiter: string }) {
+export function EntwurfLeiste({ id, stand, gesehen, fuer, nummer, fehlt, geprueft, email, weiter }: { id: string; stand: string; gesehen: string; fuer: string; nummer: string; fehlt: string; geprueft: boolean; email: string; weiter: string }) {
   const { laeuft, los } = useAktion();
   const router = useRouter(), danach = () => router.push(weiter);
   return (
     <Entscheidleiste hinweis={fehlt ? <span className="font-semibold text-red-800">{fehlt}</span> : <>Geht an <span className="font-semibold text-ink">{email}</span></>}>
       <Button variant="dangerOutline" className={LEISTE_KNOPF} disabled={laeuft} onClick={() => los(() => statusSetzen(id, "storniert", "entwurf"), `Braucht diese Familie keine Rechnung?\n\nDer Entwurf kommt zu «Storniert»${nummer ? `, die Nummer ${nummer} bleibt vergeben` : ""}. Dort lässt sich jederzeit eine neue erstellen.`, danach)}><Ban /> Keine Rechnung</Button>
       {fehlt ? null : <Button asChild variant="outline" className={LEISTE_KNOPF}><a href={`/api/pdf/rechnungen/${id}`} target="_blank"><FileText /> PDF ansehen</a></Button>}
-      {geprueft ? <Button className={LEISTE_HAUPTKNOPF} disabled={laeuft} onClick={() => los(() => senden(id), `Rechnung an ${email} senden?`)}><Send /> Senden</Button>
-        : <Button variant="success" className={LEISTE_HAUPTKNOPF} disabled={laeuft || !!fehlt} onClick={() => los(() => pruefen(id, stand, gesehen), undefined, danach)}><Check /> Geprüft</Button>}
+      {geprueft ? <Button className={LEISTE_HAUPTKNOPF} disabled={laeuft} onClick={() => los(() => senden(id, stand), `Rechnung an ${email} senden?`)}><Send /> Senden</Button>
+        : <Button variant="success" className={LEISTE_HAUPTKNOPF} disabled={laeuft || !!fehlt} onClick={() => los(() => pruefen(id, stand, gesehen, fuer), undefined, danach)}><Check /> Geprüft</Button>}
     </Entscheidleiste>
   );
 }

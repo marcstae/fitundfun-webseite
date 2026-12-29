@@ -56,7 +56,8 @@ export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, t
       return { name: latein(a.name).slice(0, 70), address: latein(strasse!).slice(0, 70), buildingNumber: nr, zip: a.plz, city: latein(a.ort).slice(0, 35), country: "CH" };
     };
     const qr = new SwissQRBill({
-      amount: total / 100, currency: "CHF", creditor: { ...teil(konto), account: konto.iban }, debtor: an.name && an.strasse && an.plz && an.ort ? teil(an) : undefined,
+      amount: total / 100, currency: "CHF", creditor: { ...teil(konto), account: konto.iban }, // Das Land steht nirgends. Ohne vierstellige PLZ ist es nicht die Schweiz, dann bleibt das Feld zum Ausfüllen leer.
+      debtor: an.name && an.strasse && /^\d{4}$/.test(an.plz) && an.ort ? teil(an) : undefined,
       message: latein(`Rechnung ${nummer}, ${lager.titel}`).slice(0, 140),
     }, { separate: true });
     if (pdf.y > pdf.doc.page.height - 298 - 12) pdf.seite();

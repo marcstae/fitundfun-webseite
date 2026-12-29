@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anrede, aufenthaltText, ausRaster, ganzeWoche, istDa, werKommt, zusage, alterAm, datumAusText, naechte, pruefen, rasterAus, rasterUmschalten, schlaeft, skitage, tage, type Raster } from "./personen.ts";
+import { anrede, aufenthaltText, ausRaster, ausserhalb, ganzeWoche, istDa, werKommt, zusage, alterAm, datumAusText, naechte, pruefen, rasterAus, rasterUmschalten, schlaeft, skitage, tage, type Raster } from "./personen.ts";
 
 const LAGER = { von: "2028-02-05", bis: "2028-02-12" };
 const HEUTE = "2027-11-03";
@@ -37,6 +37,9 @@ test("Alter: Geburtstag im Lager und am 29. Februar", () => {
 
 test("Aufenthalt und Skipass müssen zum Lager und zueinander passen", () => {
   assert.ok(pruefe({ anreise: "2028-02-01" }).fehler["personen.0.anreise"]);
+  const kurz = { von: "2027-02-27", bis: "2027-03-06" }, unmoeglich = pruefen({ kontakt, personen: [{ ...person, anreise: "2027-02-29", abreise: kurz.bis }], bemerkung: "" }, kurz, "2026-11-03");
+  assert.ok(unmoeglich.fehler["personen.0.anreise"], "29. Februar ohne Schaltjahr");
+  assert.deepEqual([[LAGER.von, LAGER.bis], ["2028-02-06", "2028-02-11"], ["2028-02-04", LAGER.bis], [LAGER.von, "2028-02-13"]].map(([anreise, abreise]) => ausserhalb({ anreise, abreise }, LAGER)), [false, false, true, true]);
   assert.ok(pruefe({ anreise: LAGER.bis, abreise: LAGER.bis }).fehler["personen.0.anreise"]);
   assert.ok(pruefe({ anreise: "2028-02-08" }).fehler["personen.0.skipass_von"], "Skipass vor der Anreise");
   assert.ok(pruefe({ skipass_bis: "" }).fehler["personen.0.skipass_von"]);

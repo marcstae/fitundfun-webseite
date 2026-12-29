@@ -136,8 +136,9 @@ export const absaetze = (...saetze: string[]) => saetze.map((s) => `<p>${sicher(
  * An wen eine Mail wirklich geht. MAIL_NUR_AN ist «*» auf der echten Seite, auf der Testseite eine Liste
  * erlaubter Adressen. Fehlt der Wert, geht nichts hinaus: So verschickt keine Kopie je echte Mails.
  */
-export function empfaenger(an: string, betreff: string, nurAn: string | undefined): { an: string; betreff: string } | null {
-  if (nurAn?.trim() === "*") return { an, betreff };
+export function empfaenger(an: string, betreff: string, nurAn: string | undefined, testseite = false): { an: string; betreff: string } | null {
+  // Auf der Testseite liegen echte Adressen: Dort gilt «*» nicht, auch wenn jemand die falsche .env kopiert.
+  if (nurAn?.trim() === "*") return testseite ? null : { an, betreff };
   const erlaubt = (nurAn ?? "").split(",").map((a) => a.trim().toLowerCase()).filter(Boolean);
   if (!erlaubt.length) return null;
   return erlaubt.includes(an.toLowerCase())

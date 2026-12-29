@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  alterUnbekannt,
   backupArt,
   cronAusZeitplan,
   groesseText,
@@ -83,7 +84,7 @@ export function BackupVerwaltung({ neueres }: { neueres: [art: string, erstellt:
 
   const gesperrt = !!beschaeftigt || !!stand?.laeuft;
   const verloren = neueres.map(([art, erstellt]) => [art, erstellt.filter((zeit) => ziel && Date.parse(zeit) > Date.parse(ziel.datum)).length] as const).filter(([, n]) => n).map(([art, n]) => `${art} (${n})`);
-  const letztes = stand?.backups[0];
+  const letztes = stand?.backups.find((b) => !alterUnbekannt(b.name));
   const quelle = stand?.backups.find((b) => b.name === stand.wiederhergestellt);
 
   const jetztSichern = async () => {
@@ -236,7 +237,7 @@ export function BackupVerwaltung({ neueres }: { neueres: [art: string, erstellt:
             {stand.wiederhergestellt ? (
               <div>
                 <dt className="font-bold text-ink">Zuletzt wiederhergestellt</dt>
-                <dd className="text-muted">{quelle ? `Stand vom ${datumText(quelle.datum)} · ${backupArt(quelle.name)}` : stand.wiederhergestellt}</dd>
+                <dd className="text-muted">{quelle ? `${alterUnbekannt(quelle.name) ? "Hochgeladen am" : "Stand vom"} ${datumText(quelle.datum)} · ${backupArt(quelle.name)}` : stand.wiederhergestellt}</dd>
               </div>
             ) : null}
           </dl>
@@ -306,12 +307,12 @@ export function BackupVerwaltung({ neueres }: { neueres: [art: string, erstellt:
             <DialogTitle>Backup wiederherstellen?</DialogTitle>
             {ziel ? (
               <DialogDescription className="mt-1">
-                Stand vom {datumText(ziel.datum)} ({backupArt(ziel.name)}, {groesseText(ziel.groesse)}).
+                {alterUnbekannt(ziel.name) ? "Hochgeladen am" : "Stand vom"} {datumText(ziel.datum)} ({backupArt(ziel.name)}, {groesseText(ziel.groesse)}).
               </DialogDescription>
             ) : null}
           </DialogHeader>
           <ul className="list-disc space-y-2 pl-5 text-sm font-semibold leading-relaxed text-ink">
-            {verloren.length ? <li className="text-red-800">Neuer als dieses Backup und danach weg: {verloren.join(", ")}. Anmeldungen vorher als Excel sichern.</li> : null}
+            {ziel && alterUnbekannt(ziel.name) ? <li className="text-red-800">Wie alt der Inhalt ist, zeigt diese Liste nicht. Alle Anmeldungen und Rechnungen, die seither dazukamen, sind danach weg. Anmeldungen vorher als Excel sichern.</li> : verloren.length ? <li className="text-red-800">Neuer als dieses Backup und danach weg: {verloren.join(", ")}. Anmeldungen vorher als Excel sichern.</li> : null}
             <li>Die ganze Website geht auf diesen Stand zurück: Inhalte, Dokumente, Einstellungen, Konten und Lagerpasswort. Spätere Änderungen gehen verloren.</li>
             <li>Vorher entsteht automatisch ein Backup des aktuellen Stands («Vor Wiederherstellung»). So lässt sich der Schritt rückgängig machen.</li>
             <li>Die Website ist einige Sekunden nicht erreichbar. Danach gilt das Admin-Passwort aus dem Backup.</li>

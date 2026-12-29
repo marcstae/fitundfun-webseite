@@ -13,7 +13,7 @@ import { franken, rappenAus, rappenText } from "@/features/planung/tarife";
 import { cn } from "@/lib/utils";
 import { speichern } from "./actions";
 import type { Rechnung } from "./lage";
-import { DEPOT, kartendepot, summe, type Adresse, type Zeile, type Zusatz } from "./rechnen";
+import { depotAnpassen, summe, type Adresse, type Zeile, type Zusatz } from "./rechnen";
 
 const ARTEN = [["lager", "Lager"], ["skipass", "Skipass"], ["kurtaxe", "Kurtaxe"]] as const;
 type Art = (typeof ARTEN)[number][0];
@@ -46,10 +46,11 @@ export function RechnungEditor({ rechnung: r, gesperrt, berechnet, depot, leiter
   const setGratis = (i: number, grund: string | null) => {
     const vorher = f.gratis[i], gratis = f.gratis.map((g, n) => (n === i ? grund : g)), z = r.zeilen[i];
     if ((vorher === null) === (grund === null)) return setze({ gratis });
+    const paesse = (g: Formular["gratis"]) => r.zeilen.filter((x, n) => x.skipass.text && g[n] === null).length;
     const normal = berechnet[i]?.name === z.name ? berechnet[i] : berechnet.find((b) => b.name === z.name) ?? z;
     setze({
       gratis, betraege: f.betraege.map((b, n) => (n !== i ? b : grund === null ? betraegeAus(normal) : { lager: "0", skipass: "0", kurtaxe: "0" })),
-      zusatz: [...kartendepot(r.zeilen.filter((x, n) => x.skipass.text && gratis[n] === null).length, depot).map(zusatzAus), ...f.zusatz.filter((x) => !x.text.startsWith(DEPOT))],
+      zusatz: depotAnpassen(f.zusatz, paesse(f.gratis), paesse(gratis), depot),
     });
   };
 

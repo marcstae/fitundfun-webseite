@@ -38,7 +38,7 @@ export async function entwuerfeNachfuehren(lagerId: string): Promise<Antwort> {
   const antworten = [
     ...(neu.length ? [await ruf("", "POST", { entwuerfe: neu.map(({ a, inhalt }) => ({ anmeldung: a.id, lager: lagerId, ...entwurf(inhalt) })).reverse() })] : []),
     ...(await Promise.all(veraltet.map(({ r, neu }) => ruf(`/${r.id}`, "PUT", { stand: r.updated, ...entwurf(neu!) })))),
-    ...(await Promise.all(ueberzaehlig.map(({ r }) => ruf(`/${r.id}`, "DELETE")))),
+    ...(await Promise.all(ueberzaehlig.map(({ r }) => ruf(`/${r.id}`, "DELETE", { stand: r.updated })))),
   ];
   neuLaden();
   // Hat ein zweites offenes Fenster dasselbe schon erledigt, ist das kein Fehler.
@@ -74,26 +74,27 @@ export async function neuBerechnen(id: string, stand: string): Promise<Antwort> 
   return antwort.ok ? { ok: true, meldung: "Neu berechnet" } : { ok: false, meldung: VERALTET };
 }
 
-/** Freigeben, immer einzeln. `stand` und `gesehen` sind Rechnung und Vorschlag auf dem Bildschirm: Geprüft ist nur, was jemand gesehen hat. */
-export async function pruefen(id: string, stand: string, gesehen: string): Promise<Antwort> {
+/** Freigeben, immer einzeln. `stand`, `gesehen` und `fuer` sind Rechnung, Vorschlag und Grundlage auf dem Bildschirm: Geprüft ist nur, was jemand gesehen hat. */
+export async function pruefen(id: string, stand: string, gesehen: string, fuer: string): Promise<Antwort> {
   await requireEditor();
   const daten = await rechnungLaden(id);
   if (daten?.fehlt) return { ok: false, meldung: daten.fehlt };
   // Das Nachführen ist gescheitert: Freigegeben gälte der alte Betrag als gewollt und bliebe für immer stehen.
   if (daten?.unberuehrt && daten.geaendert) return { ok: false, meldung: "Der Betrag ist noch nicht auf dem neusten Stand. Bitte zuerst die Entwürfe nachführen." };
-  if (!daten?.neu || standVon(daten.neu) !== gesehen) return { ok: false, meldung: "Anmeldung oder Preise wurden inzwischen geändert. Bitte die Seite neu laden." };
-  const antwort = await ruf(`/${id}/geprueft`, "POST", { stand, stand_anmeldung: gesehen });
+  if (!daten?.neu || standVon(daten.neu) !== gesehen || daten.fuer !== fuer) return { ok: false, meldung: "Anmeldung oder Preise wurden inzwischen geändert. Bitte die Seite neu laden." };
+  const antwort = await ruf(`/${id}/geprueft`, "POST", { stand, stand_anmeldung: gesehen, geprueft_fuer: fuer });
   neuLaden();
   return antwort.ok ? { ok: true, meldung: "Geprüft ✓" } : { ok: false, meldung: VERALTET };
 }
 
-async function eineSenden(id: string): Promise<Antwort> {
+/** `gesehen`: die Fassung auf dem Bildschirm. */
+async function eineSenden(id: string, gesehen: string): Promise<Antwort> {
   const daten = await rechnungLaden(id);
   if (!daten) return { ok: false, meldung: "Diese Rechnung gibt es nicht mehr." };
   const { rechnung: r, lager, ersetzt } = daten;
   if (r.status !== "entwurf") return { ok: false, meldung: "Diese Rechnung ist schon verschickt." };
   if (!daten.geprueft) return { ok: false, meldung: daten.fehlt || "Diese Rechnung ist noch nicht geprüft." };
-  const reserviert = await ruf(`/${id}/nummer`, "POST", { stand: r.updated });
+  const reserviert = await ruf(`/${id}/nummer`, "POST", { stand: gesehen });
   if (!reserviert.ok) return { ok: false, meldung: VERALTET };
   const { nummer, stand } = (await reserviert.json()) as { nummer: string; stand: string };
   const pdf = await pdfErzeugen(daten, nummer);
@@ -115,23 +116,25 @@ async function eineSenden(id: string): Promise<Antwort> {
   return antwort.ok ? { ok: true, meldung: `Rechnung ${nummer} wird verschickt` } : { ok: false, meldung: antwort.status === 409 ? VERALTET : "Senden fehlgeschlagen. Es ist nichts hinausgegangen." };
 }
 
-export async function senden(id: string): Promise<Antwort> {
+export async function senden(id: string, stand: string): Promise<Antwort> {
   await requireEditor();
-  const antwort = await eineSenden(id);
+  const antwort = await eineSenden(id, stand);
   if (antwort.ok) after(postVersenden);
   neuLaden();
   return antwort;
 }
 
-/** Alle zusammen erst, wenn jede einzelne geprüft ist. */
-export async function alleSenden(lagerId: string): Promise<Antwort> {
+/** Alle zusammen erst, wenn jede einzelne geprüft ist. `gesehen`: genau diese Rechnungen in dieser Fassung standen auf dem Bildschirm. */
+export async function alleSenden(lagerId: string, gesehen: [id: string, stand: string][]): Promise<Antwort> {
   await requireEditor();
   const daten = await rechnungenLaden(lagerId), entwuerfe = daten?.eintraege.filter((e) => e.r.status === "entwurf") ?? [];
   if (!daten || daten.nachzufuehren || entwuerfe.some((e) => !e.geprueft)) { neuLaden(); return { ok: false, meldung: "Zuerst jede Rechnung prüfen. Es ist nichts hinausgegangen." }; }
+  if (entwuerfe.length !== gesehen.length || entwuerfe.some(({ r }) => !gesehen.some(([id, stand]) => id === r.id && stand === r.updated))) { neuLaden(); return { ok: false, meldung: "Die Liste hat sich inzwischen geändert. Bitte nochmals ansehen. Es ist nichts hinausgegangen." }; }
   let gesendet = 0;
   const offen: string[] = [];
   for (const { r } of entwuerfe.reverse()) {
-    const antwort = await eineSenden(r.id);
+    // Scheitert eine, etwa beim PDF, gehen die übrigen trotzdem hinaus.
+    const antwort = await eineSenden(r.id, r.updated).catch((e): Antwort => { console.error("fitundfun: Rechnung nicht verschickt", e); return { ok: false, meldung: "Senden fehlgeschlagen." }; });
     if (antwort.ok) gesendet++;
     else offen.push(`${r.an.name}: ${antwort.meldung}`);
   }

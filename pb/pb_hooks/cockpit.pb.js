@@ -137,6 +137,8 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
     }
     if (daten.status === "veroeffentlicht") {
       for (const alt of tx.findRecordsByFilter("lager", 'status = "veroeffentlicht" && id != {:id}', "", 0, 0, { id })) {
+        // Ins Archiv kommt nur das Lager, vor dem die Rückfrage gewarnt hat.
+        if (alt.id !== daten.verdraengt) throw new ApiError(409, `Inzwischen ist das Lager ${alt.getInt("jahr")} veröffentlicht. Bitte die Seite neu laden und nochmals entscheiden.`);
         alt.set("status", "archiviert");
         tx.save(alt);
       }

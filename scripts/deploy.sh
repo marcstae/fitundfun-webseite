@@ -32,6 +32,9 @@ main() {
   alt=$(git rev-parse --short refs/tags/deployed 2>/dev/null) ||
     { echo "Tag «deployed» fehlt: einmal «git tag deployed <laufender Commit>» setzen." >&2; exit 1; }
   git pull --ff-only
+  # Von live.sh: Nur dieser Stand ist geprüft. Kam inzwischen noch ein Merge dazu, nichts bauen.
+  [ -z "${ERWARTET:-}" ] || [ "$(git rev-parse 'HEAD^{tree}')" = "$ERWARTET" ] ||
+    { echo "main ist seit der Prüfung weiter. Nichts gebaut, nichts geändert." >&2; exit 1; }
   neu=$(git rev-parse --short HEAD)
   echo "Deploy $alt -> $neu"
 
@@ -53,7 +56,6 @@ main() {
     exit 1
   fi
   trap - INT TERM HUP
-  local kopie_um; kopie_um=$(date -u '+%Y-%m-%d %H:%M:%S')
   echo "Backup: $ziel"
 
   if ! docker compose up -d --wait --wait-timeout 300; then
@@ -70,7 +72,7 @@ main() {
   vorher=$(mktemp) nachher=$(mktemp)
   trap "rm -f '$vorher' '$nachher'" EXIT # auch bei Abbruch (Bash führt EXIT auch bei INT/TERM aus)
   local vergleich=0
-  if python3 scripts/datenstand.py "$ziel" "$vorher" "$kopie_um" && python3 scripts/datenstand.py "$daten" "$nachher" "$kopie_um" >/dev/null; then
+  if python3 scripts/datenstand.py "$ziel" "$vorher" && python3 scripts/datenstand.py "$daten" "$nachher" >/dev/null; then
     diff "$vorher" "$nachher" || vergleich=$?
     # Nur neue Zeilen: Eine Migration hat Sammlungen oder Felder ergänzt, alles Bisherige ist unverändert.
     if [ "$vergleich" = 1 ] && [ -z "$(diff "$vorher" "$nachher" | grep '^<')" ]; then

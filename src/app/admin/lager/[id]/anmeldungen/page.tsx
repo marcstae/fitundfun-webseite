@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { besonderes } from "@/features/anmeldung/besonderes";
 import { ExcelKnopf } from "@/features/anmeldung/excel-knopf";
 import { excelListe, naechsteVersion } from "@/features/anmeldung/export";
-import { werKommt } from "@/features/anmeldung/personen";
+import { ausserhalb, werKommt } from "@/features/anmeldung/personen";
 import { anmeldungenListe, moeglicheDoppel, offenePost, zuPruefen, type Anmeldung } from "@/features/anmeldung/queries";
 import { Uebersicht } from "@/features/anmeldung/uebersicht";
 import { zusammenzug } from "@/features/anmeldung/zahlen";
@@ -71,7 +71,7 @@ export default async function AnmeldungenPage({ params, searchParams }: { params
 
 function Reihe({ a, zeitraum, doppelt, mailProblem }: { a: Anmeldung; zeitraum: { von: string; bis: string }; doppelt: boolean; mailProblem: boolean }) {
   const storniert = a.status === "storniert", wartet = !storniert && !a.bestaetigt;
-  const hinweise = [doppelt ? "Vielleicht doppelt" : "", mailProblem ? "Mail nicht angekommen" : ""].filter(Boolean);
+  const hinweise = [doppelt ? "Vielleicht doppelt" : "", mailProblem ? "Mail nicht angekommen" : "", !storniert && a.personen.some((p) => ausserhalb(p, zeitraum)) ? "Tage passen nicht mehr zum Lager" : ""].filter(Boolean);
   return (
     <li>
       <Link href={lagerPfad(a.lager, "anmeldungen", a.id)} className="flex items-center gap-4 px-5 py-4 transition hover:bg-accent/5 sm:px-6">

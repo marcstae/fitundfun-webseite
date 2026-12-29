@@ -11,7 +11,8 @@ import { lagerPfad } from "@/lib/pfade";
 import { cn } from "@/lib/utils";
 import { erfassen, korrigieren } from "./actions";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
-import { alterAm, ausRaster, datumAusText, rasterAus, type Fehler, type Kontakt } from "./personen";
+import { formatZeitraum } from "@/lib/datum";
+import { alterAm, ausRaster, ausserhalb, datumAusText, rasterAus, type Fehler, type Kontakt } from "./personen";
 import type { Anmeldung } from "./queries";
 
 interface Formular { kontakt: Kontakt; personen: Eingabe[]; bemerkung: string; notiz: string }
@@ -62,6 +63,7 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
 
   return (
     <div className="space-y-5" inert={saving}>
+      {anmeldung?.personen.some((p) => ausserhalb(p, lager)) ? <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 font-semibold text-amber-950">Neuer Zeitraum des Lagers: {formatZeitraum(lager.von, lager.bis)}. Tage davor und danach sind hier schon entfernt. Bitte bei jeder Person die Tage prüfen und dann speichern.</p> : null}
       <section className={KARTE}>
         <h2 className="mb-5 font-display text-2xl text-ink">Kontakt</h2>
         <KontaktFelder autofill={false} kontakt={f.kontakt} setKontakt={(kontakt) => { setze({ kontakt }); vergessen("kontakt"); }} fehler={fehler} />

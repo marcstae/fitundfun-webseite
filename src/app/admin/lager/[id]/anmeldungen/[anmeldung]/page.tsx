@@ -4,7 +4,7 @@ import { ArrowLeft, FileText, Receipt, TriangleAlert } from "lucide-react";
 import { AnmeldungEditor } from "@/features/anmeldung/anmeldung-editor";
 import { KontaktAnsicht, PersonenAnsicht } from "@/features/anmeldung/ansicht";
 import { Entscheid } from "@/features/anmeldung/entscheid";
-import { werKommt } from "@/features/anmeldung/personen";
+import { ausserhalb, werKommt } from "@/features/anmeldung/personen";
 import { PostStatus } from "@/features/anmeldung/post-status";
 import { anmeldungenListe, anmeldungLaden, moeglicheDoppel, zuPruefen } from "@/features/anmeldung/queries";
 import { planungLaden } from "@/features/planung/queries";
@@ -66,6 +66,10 @@ export default async function AnmeldungPage({ params, searchParams }: { params: 
       {doppelt.length ? (
         <p className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold text-red-900"><TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
           <span>Vielleicht doppelt: {doppelt.map((x) => <Link key={x.id} href={seite(x.id)} className="mr-2 underline">{werKommt(x.kontakt, x.personen)}, {ZEIT.format(new Date(x.created))}</Link>)}</span></p>
+      ) : null}
+      {a.status === "angemeldet" && a.personen.some((p) => ausserhalb(p, zeitraum)) ? (
+        <p className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold text-red-900"><TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <span>Der Lagerzeitraum wurde seit der Anmeldung geändert, die Tage passen nicht mehr. <Link href={`${seite(a.id)}?aendern=1`} className="underline">Tage prüfen</Link></span></p>
       ) : null}
       <div className="mt-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0 space-y-4">

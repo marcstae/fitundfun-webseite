@@ -5,6 +5,7 @@ import { absaetze, betragFeld, betreffZeile, empfaenger, GRUSS, knopfTeil, mailI
 
 test("Nur mit «*» gehen Mails an die echte Adresse", () => {
   assert.deepEqual(empfaenger("familie@example.ch", "Hallo", "*"), { an: "familie@example.ch", betreff: "Hallo" });
+  assert.equal(empfaenger("familie@example.ch", "Hallo", "*", true), null, "auf der Testseite nie an alle");
   for (const leer of [undefined, "", "  ", ","]) assert.equal(empfaenger("familie@example.ch", "Hallo", leer), null);
   const liste = "Marc@example.ch, zwei@example.ch";
   assert.deepEqual(empfaenger("marc@example.ch", "Hallo", liste), { an: "marc@example.ch", betreff: "[Test] Hallo" });

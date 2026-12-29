@@ -99,7 +99,7 @@ export function vergleichsZeitraum(z: Zeitraum): Zeitraum & { label: string } {
   if (saison) {
     const vor = Number(saison[1]) - 1;
     const von = `${vor}-10-01`;
-    return { key: `saison-${vor}`, von, bis: tagPlus(von, tageZwischen(z.von, z.bis)), label: `Vorsaison ${saisonName(vor)}` };
+    return { key: `saison-${vor}`, von, bis: [tagPlus(von, tageZwischen(z.von, z.bis)), `${vor + 1}-09-30`].sort()[0], label: `Vorsaison ${saisonName(vor)}` };
   }
   const laenge = tageZwischen(z.von, z.bis) + 1;
   return { key: "vorher", von: tagPlus(z.von, -laenge), bis: tagPlus(z.von, -1), label: laenge === 1 ? "Vortag" : `${laenge} Tage davor` };

@@ -10,6 +10,9 @@ test("Altersstufen: Grenzen, Ausweis und Lücken", () => {
   for (const t of [LEERE_TARIFE.lager, LEERE_TARIFE.skipass, LEERE_TARIFE.kurtaxe, skipass]) assert.equal(stufenFehler(t), null);
   assert.match(stufenFehler([{ name: "a", ab: 0, bis: 10 }, { name: "b", ab: 12, bis: null }])!, /11 Jahre fehlt/);
   assert.match(stufenFehler([{ name: "a", ab: 0, bis: 10 }, { name: "b", ab: 10, bis: null }])!, /10 Jahren passen zwei/);
+  const alle = { name: "a", ab: 0, bis: null }, mit = (ab: number, bis: number) => ({ name: "Studierende", ab, bis, ausweis: true });
+  assert.equal(stufenFehler([alle, mit(16, 17), mit(18, 25)]), null, "mit Ausweis neben der gewöhnlichen Stufe");
+  assert.match(stufenFehler([alle, mit(16, 23), mit(18, 25)])!, /18 Jahren passen zwei Stufen mit Ausweis/);
 });
 
 test("Alter: Eingegeben wird nur «bis», der Rest schliesst von selbst an", () => {

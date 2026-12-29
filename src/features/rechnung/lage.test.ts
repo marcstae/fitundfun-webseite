@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Anmeldung } from "../anmeldung/queries.ts";
 import type { Lagerplanung, Tarife } from "../planung/tarife.ts";
-import { rechnungslage, standVon, vorgeschlagen, type Inhalt, type Rechnung } from "./lage.ts";
+import { rechnungslage, rechnungsstand, standVon, vorgeschlagen, type Inhalt, type Rechnung } from "./lage.ts";
 import { summe } from "./rechnen.ts";
 
 const alle = { name: "Alle", ab: 0, bis: null };
@@ -16,7 +16,8 @@ const a = (id: string, mehr: Partial<Anmeldung> = {}, vorname = "Kim") => ({
 }) as unknown as Anmeldung;
 const r = (anmeldung: Anmeldung, mehr: Partial<Rechnung> = {}, p = planung()): Rechnung => {
   const inhalt = vorgeschlagen(anmeldung, { lager, planung: p }) as Inhalt;
-  return { id: `r-${anmeldung.id}`, anmeldung: anmeldung.id, lager: "l", nummer: "", status: "entwurf", geprueft: "", gesendet: "", bezahlt: "", pdf: "", created: "", updated: "", ...inhalt, total: summe(inhalt.zeilen, inhalt.zusatz), stand_anmeldung: standVon(inhalt), ...mehr };
+  const ohne = { id: `r-${anmeldung.id}`, anmeldung: anmeldung.id, lager: "l", nummer: "", status: "entwurf", geprueft: "", gesendet: "", bezahlt: "", pdf: "", created: "", updated: "", ...inhalt, total: summe(inhalt.zeilen, inhalt.zusatz), stand_anmeldung: standVon(inhalt), geprueft_fuer: "", ...mehr } as Rechnung;
+  return { ...ohne, geprueft_fuer: mehr.geprueft_fuer ?? rechnungsstand(ohne, anmeldung, { lager, planung: p, heute: "2028-01-01" }).fuer };
 };
 const lage = (anmeldungen: Anmeldung[], rechnungen: Rechnung[], p = planung(), heute = "2028-01-01") => rechnungslage({ lager, planung: p, anmeldungen, rechnungen, heute });
 const ids = (l: ReturnType<typeof lage>) => ({ neu: l.neu.map((x) => x.a.id), veraltet: l.veraltet.map((x) => x.r.id), ueberzaehlig: l.ueberzaehlig.map((x) => x.r.id) });
@@ -82,6 +83,22 @@ test("Geprüft gilt nur für genau das, was die Lagerleitung gesehen hat", () =>
   assert.equal(geprueft(r(x, ja), planung({ tarife: null })), false, "Preise gelöscht");
   const [ohneDatum] = rechnungslage({ lager: { datum_von: "", datum_bis: "" }, planung: planung(), anmeldungen: [x], rechnungen: [r(x, ja)], heute: "2028-01-01" }).eintraege;
   assert.deepEqual([ohneDatum.geprueft, ohneDatum.fehlt], [false, "Es fehlen die Preise oder das Datum des Lagers."]);
+});
+
+test("Eine Freigabe gilt nur für dieses Konto, diese Zusage und dieses Lagerdatum", () => {
+  const x = a("x"), frei = r(x, { geprueft: "2028-01-01" }), geprueft = (p = planung(), wer = x, l = lager) => rechnungslage({ lager: l, planung: p, anmeldungen: [wer], rechnungen: [frei], heute: "2028-01-01" }).eintraege[0].geprueft;
+  assert.equal(geprueft(), true);
+  assert.equal(geprueft(planung({ konto: { ...konto, iban: "CH5604835012345678009" } })), false, "anderes gültiges Konto");
+  assert.equal(geprueft(planung(), a("x", { bestaetigt: "2027-12-20" })), false, "storniert und neu zugesagt");
+  assert.equal(geprueft(planung(), x, { ...lager, datum_bis: "2028-02-13" }), false, "Lager verlängert");
+  assert.equal(geprueft(planung({ mail_an: "neu@example.ch" })), true, "was nicht auf der Rechnung steht, ändert nichts");
+  assert.equal(lage([x], [{ ...frei, geprueft_fuer: "" }]).eintraege[0].geprueft, false, "Freigaben von vor dieser Regel");
+});
+
+test("Lager verschoben: Mit Tagen ausserhalb lässt sich keine Rechnung freigeben", () => {
+  const x = a("x"), stand = (datum_von: string, datum_bis: string) => rechnungslage({ lager: { datum_von, datum_bis }, planung: planung(), anmeldungen: [x], rechnungen: [r(x)], heute: "2028-01-01" }).eintraege[0].fehlt;
+  assert.equal(stand("2028-02-05", "2028-02-13"), "", "Verlängern ist kein Problem");
+  for (const [von, bis] of [["2028-02-06", "2028-02-12"], ["2028-02-05", "2028-02-11"]]) assert.equal(stand(von, bis), "Die Tage der Anmeldung passen nicht mehr zum Lager.");
 });
 
 test("Verschickt: Eine neue Frist ist kein Grund zur Korrektur, andere Personen oder Preise schon", () => {

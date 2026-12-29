@@ -103,7 +103,7 @@ Vor dem ersten Einsatz den laufenden Commit mit `git tag deployed <commit>` mark
 
 1. Nach grüner CI und Merge im Requestlog prüfen, dass niemand im Cockpit speichert.
 2. Auf dem Server im Projektordner `bash scripts/deploy.sh` ausführen. [Das Skript](../scripts/deploy.sh) baut die Images, stoppt PocketBase für die Kopie und vergleicht nach dem Start den [Datenstand](../scripts/datenstand.py).
-3. **Meldet der Vergleich eine Abweichung, läuft die neue Version bereits.** Vor weiteren Schreibzugriffen den Unterschied klären. Anmeldungen und Mails, die während des Deploys dazukamen, meldet er nicht. Wer die Kopie einspielt, löscht sie: vorher den aktuellen Stand sichern. Nach erfolgreicher Prüfung die öffentliche Website mit `bash tests/produktion.sh` testen.
+3. **Meldet der Vergleich eine Abweichung, läuft die neue Version bereits.** Vor weiteren Schreibzugriffen den Unterschied klären. Anmeldungen und Mails, die während des Deploys dazukamen, zählen nicht als Abweichung. Wer die Kopie einspielt, löscht sie: vorher den aktuellen Stand sichern. Nach erfolgreicher Prüfung die öffentliche Website mit `bash tests/produktion.sh` testen.
 
 ### Testseite
 
@@ -131,7 +131,7 @@ Entscheid und Schutz stehen in E-41. Alle Befehle verweigern die Arbeit, wenn di
 
 ### Wiederherstellung
 
-- **Inhalte zurückholen.** Unter **Backups** ein ZIP einspielen. Anmeldungen und Rechnungen, die neuer sind, gehen verloren. Das Cockpit nennt ihre Zahl. Wartende Mails aus dem Backup werden nicht verschickt und stehen auf «unklar». PocketBase sichert vorher den aktuellen Stand. Danach gilt das Lagerpasswort aus dem Backup. Alle Familien geben es einmal neu ein. Wurde es zwischenzeitlich geändert, unter **Konto** wieder das neue setzen.
+- **Inhalte zurückholen.** Unter **Backups** ein ZIP einspielen. Anmeldungen und Rechnungen, die neuer sind, gehen verloren. Das Cockpit nennt ihre Zahl, ausser bei hochgeladenen Dateien: Dort ist unbekannt, wie alt der Inhalt ist. **Fehlen danach Rechnungen, die schon verschickt sind, vergibt das Cockpit ihre Nummern nochmals.** Vor dem nächsten Versand mit den verschickten PDFs abgleichen. Wartende Mails aus dem Backup werden nicht verschickt und stehen auf «unklar». PocketBase sichert vorher den aktuellen Stand. Danach gilt das Lagerpasswort aus dem Backup. Alle Familien geben es einmal neu ein. Wurde es zwischenzeitlich geändert, unter **Konto** wieder das neue setzen.
 - **Ein Deployment zurücknehmen.** Schreibzugriffe stoppen, aktuellen Stand sichern und PocketBase anhalten. Deploy-Kopie und dazugehörigen Code gemeinsam wiederherstellen. Nach dem Neustart den Tag `deployed` auf den laufenden Commit setzen. Eine manuelle Rücksicherung lässt Freischaltungen bestehen. Hat sich das Lagerpasswort seither geändert, ein neues setzen.
 - **Zugang wiederherstellen.** Über die Serverkonsole ein temporäres PocketBase-Superuser-Konto anlegen. Das Dashboard über einen SSH-Tunnel öffnen, in `users` ein temporäres Passwort setzen und `muss_passwort_aendern` aktivieren. Das Superuser-Konto anschliessend löschen.
 

@@ -9,12 +9,14 @@ const voll = (p: Person) => `${p.vorname} ${p.nachname}`;
 
 /** Was die Lagerleitung für Betten, Skipass-Bestellung, Gruppen und Küche braucht. */
 export function zusammenzug(personen: Person[], lager: { von: string; bis: string }, tarife: Tarife | null) {
+  // Samstag gibt es zweimal: dann mit Datum, sonst zählte ein Pass vom ersten mit einem vom letzten zusammen.
+  const woche = tage(lager.von, lager.bis), genau = (tag: string) => kurz(tag) + (woche.filter((t) => kurz(t) === kurz(tag)).length > 1 ? ` ${Number(tag.slice(8))}.` : "");
   const skipaesse = new Map<string, { stufe: string; tage: number; zeitraum: string; anzahl: number }>();
   for (const p of personen) {
     const n = skitage(p);
     if (!n) continue;
     const stufe = tarife && stufeFuer(tarife.skipass, alterAm(p.geburtsdatum, lager.von), p.ausweis);
-    const zeile = { stufe: stufe ? stufenText(stufe) : "Ohne Tarif", tage: n, zeitraum: p.pause?.length ? tage(p.skipass_von, p.skipass_bis).filter((t) => aufPiste(p, t)).map(kurz).join(", ") : `${kurz(p.skipass_von)}${n > 1 ? `–${kurz(p.skipass_bis)}` : ""}`, anzahl: 0 };
+    const zeile = { stufe: stufe ? stufenText(stufe) : "Ohne Tarif", tage: n, zeitraum: p.pause?.length ? tage(p.skipass_von, p.skipass_bis).filter((t) => aufPiste(p, t)).map(genau).join(", ") : `${genau(p.skipass_von)}${n > 1 ? `–${genau(p.skipass_bis)}` : ""}`, anzahl: 0 };
     const key = JSON.stringify(zeile);
     skipaesse.set(key, skipaesse.get(key) ?? zeile);
     skipaesse.get(key)!.anzahl++;

@@ -35,7 +35,7 @@ git clone -q "$T/origin.git" "$T/server/docker-compose/fitundfun-webseite"; cd "
 printf 'PFLICHT=ja\nPB_DATA_DIR=./pb_data\n' > .env; mkdir pb_data
 log() { python3 -c 'import sqlite3,sys,time; c=sqlite3.connect("pb_data/auxiliary.db"); c.execute("create table if not exists _logs(created,data)"); c.execute("delete from _logs"); [c.execute("insert into _logs values(?,?)",(time.strftime("%Y-%m-%d %H:%M:%S",time.gmtime()),"{\"method\":\"POST\",\"url\":\"%s\"}"%u)) for u in sys.argv[1:]]; c.commit()' "$@"; }
 log /api/files/token /api/collections/users/auth-refresh
-test_auf() { rm -rf "$T/server/docker-compose/fitundfun-test"; git clone -q "$T/laptop" "$T/server/docker-compose/fitundfun-test"; git -C "$T/server/docker-compose/fitundfun-test" checkout -q "$(git -C "$T/laptop" rev-parse HEAD)"; }
+test_auf() { rm -rf "$T/server/docker-compose/fitundfun-test"; git clone -q "$T/laptop" "$T/server/docker-compose/fitundfun-test"; git -C "$T/server/docker-compose/fitundfun-test" checkout -q "$(git -C "$T/laptop" rev-parse HEAD)"; git -C "$T/server/docker-compose/fitundfun-test" tag -f laeuft > /dev/null; }
 cd "$T/laptop"
 
 soll() { # <Fall> <Exitcode> <Text in der Ausgabe>
@@ -47,6 +47,7 @@ soll "nicht auf main" 1 "Im Zweig aufrufen"
 git checkout -q -b neu; echo a > a; soll "nichts Uncommittetes" 1 "Zuerst alles committen"
 git add -A; git commit -qm a; mkdir -p "$T/server/docker-compose/fitundfun-test"; git clone -q "$T/origin.git" "$T/server/docker-compose/fitundfun-test"
 soll "nur was auf der Testseite läuft" 1 "läuft ein anderer Stand"
+test_auf; git -C "$T/server/docker-compose/fitundfun-test" tag -d laeuft > /dev/null; soll "Bau auf der Testseite gescheitert" 1 "läuft ein anderer Stand"
 echo geändert > pb/pb_migrations/1.js; git commit -qam m; test_auf; soll "bestehende Migration geändert" 1 "Bestehende Migration geändert"
 git reset -q --hard HEAD~1; sed -i.bak 's/$/ /;s/PFLICHT/ANDERE/' docker-compose.yml; rm docker-compose.yml.bak; git commit -qam c; test_auf; soll "Pflichtwert fehlt auf der echten Seite" 1 "fehlt ANDERE"
 git reset -q --hard HEAD~1; echo neu > pb/pb_migrations/2.js; sed -i.bak 's/deploy"/neues deploy"/' scripts/deploy.sh; rm scripts/deploy.sh.bak; git add -A; git commit -qm n; test_auf

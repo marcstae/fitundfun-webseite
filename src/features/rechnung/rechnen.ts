@@ -1,5 +1,5 @@
 import { alterAm, ganzeWoche, naechte, skitage, type Kontakt, type Person, type Preisart } from "../anmeldung/personen.ts";
-import { nachtpreis, stufeFuer, stufenText, type Tarife } from "../planung/tarife.ts";
+import { nachtpreis, rappenText, stufeFuer, stufenText, type Tarife } from "../planung/tarife.ts";
 
 /** Betrag in Rappen und wie er zustande kommt, etwa «6 Tage». null = Preis fehlt noch. */
 export interface Betrag { rappen: number | null; text: string }
@@ -15,8 +15,17 @@ export const summe = (zeilen: Zeile[], zusatz: Zusatz[]) =>
 export const fehltPreis = (zeilen: Zeile[]) => zeilen.some((z) => z.lager.rappen === null || z.skipass.rappen === null || z.kurtaxe.rappen === null);
 
 /** Einmal je Skipass, den jemand bezahlt. */
-export const kartendepot = (paesse: number, depot: number | null): Zusatz[] => (paesse && depot ? [{ text: `${DEPOT}, ${paesse} × ${(depot / 100).toFixed(2)}`, rappen: paesse * depot }] : []);
-export const DEPOT = "Kartendepot";
+export const kartendepot = (paesse: number, depot: number | null): Zusatz[] => (paesse && depot ? [{ text: `Kartendepot, ${paesse} × ${(depot / 100).toFixed(2)}`, rappen: paesse * depot }] : []);
+/**
+ * Zusatzzeilen, wenn statt `vorher` nur noch `nachher` Skipässe bezahlt werden. Ersetzt nur die Zeile, die von selbst entstand:
+ * Was jemand umbenannt, geändert oder ergänzt hat, bleibt stehen.
+ */
+export function depotAnpassen(zusatz: { text: string; betrag: string }[], vorher: number, nachher: number, depot: number | null) {
+  const zeile = (paesse: number) => kartendepot(paesse, depot).map((z) => ({ text: z.text, betrag: rappenText(z.rappen) }));
+  if (vorher === nachher) return zusatz;
+  const [alt] = zeile(vorher), stelle = alt ? zusatz.findIndex((z) => z.text === alt.text && z.betrag === alt.betrag) : 0;
+  return stelle < 0 ? zusatz : [...zusatz.slice(0, stelle), ...zeile(nachher), ...zusatz.slice(stelle + (alt ? 1 : 0))];
+}
 
 /** Vorschlag aus Anmeldung und Tarifen. Es zählt das Alter am ersten Lagertag. Die Lagerleitung prüft und ändert. */
 export function vorschlag(personen: Person[], lager: { von: string; bis: string }, tarife: Tarife): { zeilen: Zeile[]; zusatz: Zusatz[] } {
@@ -50,6 +59,7 @@ const rappen = (w: unknown) => (typeof w === "number" && Number.isSafeInteger(w)
 export function rechnungPruefen(roh: unknown): { an: Adresse; zeilen: Zeile[]; zusatz: Zusatz[]; frist: string } | null {
   const r = (roh ?? {}) as Record<string, unknown>;
   if (!Array.isArray(r.zeilen) || !Array.isArray(r.zusatz) || r.zeilen.length > 100 || r.zusatz.length > 50) return null;
+  if (r.zusatz.some((z) => rappen((z as { rappen?: unknown } | null)?.rappen) === null)) return null;
   const a = (r.an ?? {}) as Record<string, unknown>;
   const betrag = (b: unknown): Betrag => { const x = (b ?? {}) as Record<string, unknown>; return { rappen: rappen(x.rappen), text: text(x.text, 40) }; };
   return {

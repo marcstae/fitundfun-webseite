@@ -54,11 +54,14 @@ export function cronAusZeitplan(zeitplan: Zeitplan): string {
 }
 
 /** Herkunft aus dem Dateinamen, den PocketBase bzw. die Hooks vergeben. */
+/** Beim Hochladen bekommt jede Datei ein neues Datum. Wie alt ihr Inhalt ist, weiss niemand. */
+export const alterUnbekannt = (name: string) => name.startsWith("hochgeladen_");
+
 export function backupArt(name: string): string {
   if (name.startsWith("@auto_")) return "Automatisch";
   if (name.startsWith("manuell_")) return "Manuell";
   if (name.startsWith("vor_wiederherstellung_")) return "Vor Wiederherstellung";
-  if (name.startsWith("hochgeladen_")) return "Hochgeladen";
+  if (alterUnbekannt(name)) return "Hochgeladen, Stand unbekannt";
   return "Andere";
 }
 

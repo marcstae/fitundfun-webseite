@@ -69,6 +69,7 @@ export function stufenFehler(stufen: (Stufe & { ausweis?: boolean })[]): string 
   if (stufen.some((s) => !Number.isInteger(s.ab) || s.ab < 0 || (s.bis !== null && (!Number.isInteger(s.bis) || s.bis < s.ab)))) return "Bitte das Alter prüfen, die Jüngsten stehen zuoberst.";
   for (let alter = 0; alter <= 110; alter++) {
     const n = normal.filter((s) => alter >= s.ab && (s.bis === null || alter <= s.bis)).length;
+    if (stufen.filter((s) => s.ausweis && alter >= s.ab && (s.bis === null || alter <= s.bis)).length > 1) return `Mit ${alter} Jahren passen zwei Stufen mit Ausweis.`;
     if (n !== 1) return n ? `Mit ${alter} Jahren passen zwei Stufen.` : `Für ${alter} Jahre fehlt eine Stufe.`;
   }
   return null;

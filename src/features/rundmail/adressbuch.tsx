@@ -29,7 +29,8 @@ export function Adressbuch({ adressen, neue }: { adressen: Adresse[]; neue: Empf
     try {
       const e = await adressenEinfuegen(liste);
       if (e.ok) toast.success(e.meldung); else toast.error(e.meldung, { duration: 12000 });
-      danach?.();
+      // Sonst wäre weg, was noch zu berichtigen ist. Bereits Hinzugefügtes zählt als «schon da».
+      if (e.ok) danach?.();
     } catch {
       toast.error("Keine Verbindung. Bitte nochmals versuchen, Doppelte werden erkannt.");
     }

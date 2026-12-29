@@ -47,9 +47,13 @@ routerAdd("PUT", "/api/anmeldung/{id}", (e) => {
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("anmeldungen", e.request.pathValue("id"));
     if (record.getString("updated") !== daten.stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    const email = () => JSON.parse(record.getString("kontakt")).email, alt = email();
     for (const feld of ["kontakt", "personen", "bemerkung", "notiz"]) if (feld in daten) record.set(feld, daten[feld]);
     record.set("pdf+", pdf);
     tx.save(record);
+    const { umadressieren } = require(`${__hooks}/post.js`);
+    umadressieren(tx, "anmeldungen", record.id, alt, email());
+    for (const rechnung of tx.findRecordsByFilter("rechnungen", "anmeldung = {:id}", "", 0, 0, { id: record.id })) umadressieren(tx, "rechnungen", rechnung.id, alt, email());
   });
   return e.noContent(204);
 }, $apis.bodyLimit(8 << 20));

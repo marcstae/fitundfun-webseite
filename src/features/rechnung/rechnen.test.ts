@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Person } from "../anmeldung/personen.ts";
 import { franken, LEERE_TARIFE, nachtpreis, type Tarife } from "../planung/tarife.ts";
-import { fehltPreis, kartendepot, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
+import { depotAnpassen, fehltPreis, kartendepot, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
 import { rechnungPdf } from "./rechnung-pdf.ts";
 
 const tage = (preise: Record<number, number>) => Array.from({ length: 8 }, (_, i) => (preise[i + 1] === undefined ? null : preise[i + 1] * 100));
@@ -114,4 +114,21 @@ test("Gratis mit Grund: Er übersteht das Speichern, ein leerer zählt nicht", (
   assert.deepEqual(nach("  Ski-Leiter "), { ...zeile, gratis: "Ski-Leiter" });
   for (const leer of ["", "  ", undefined, 5]) assert.deepEqual(nach(leer), zeile);
   assert.deepEqual([kartendepot(3, 500), kartendepot(0, 500), kartendepot(2, null)], [[{ text: "Kartendepot, 3 × 5.00", rappen: 1500 }], [], []]);
+});
+
+test("Kartendepot folgt «Gratis», von Hand Geändertes bleibt stehen", () => {
+  const auto = (n: number) => ({ text: `Kartendepot, ${n} × 5.00`, betrag: String(n * 5) }), rabatt = { text: "Rabatt", betrag: "-20" }, bezahlt = { text: "Kartendepot bereits bezahlt", betrag: "-5" };
+  assert.deepEqual(depotAnpassen([rabatt, auto(3), bezahlt], 3, 2, 500), [rabatt, auto(2), bezahlt], "am selben Platz, eine Gutschrift bleibt");
+  assert.deepEqual(depotAnpassen([auto(1)], 1, 0, 500), []);
+  assert.deepEqual(depotAnpassen([rabatt], 0, 1, 500), [auto(1), rabatt], "doch nicht gratis");
+  for (const eigene of [{ text: "Depot Skipass Alex", betrag: "5" }, { text: "Kartendepot, 1 × 5.00", betrag: "10" }]) assert.deepEqual(depotAnpassen([eigene], 1, 0, 500), [eigene]);
+  assert.deepEqual(depotAnpassen([], 1, 0, 500), [], "von Hand gelöscht");
+  assert.deepEqual(depotAnpassen([bezahlt], 1, 1, 500), [bezahlt], "wer keinen Skipass hat, ändert nichts");
+  assert.deepEqual(depotAnpassen([rabatt], 2, 1, null), [rabatt], "ohne Depot im Tarif");
+});
+
+test("Ein zu grosser Zusatzbetrag wird abgelehnt und nicht zu 0", () => {
+  const mit = (rappen: unknown) => rechnungPruefen({ an: {}, zeilen: [], zusatz: [{ text: "Rabatt", rappen }], frist: "" });
+  for (const falsch of [10_000_001, -10_000_001, 1.5, "5", null]) assert.equal(mit(falsch), null, String(falsch));
+  assert.deepEqual(mit(-5000)?.zusatz, [{ text: "Rabatt", rappen: -5000 }]);
 });

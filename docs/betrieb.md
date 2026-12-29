@@ -81,7 +81,7 @@ Seit E-42 speichert die Website Adressen, Geburtsdaten und Allergien, seit E-43 
   - Uploads und das Einspielen präparierter Backups
   - Abhängigkeiten, Images, HTTP-Kopfzeilen, TLS, DNS und Mail-Schutz
 - **Funde** mit Schweregrad ins private Betriebsdokument. Öffentlich werden sie erst mit der Korrektur. Zu jedem behobenen Fund gehört ein Test unter `tests/`.
-- **Zuletzt durchgeführt:** noch nie.
+- **Zuletzt durchgeführt:** 29. Dezember 2026, mit demselben Code auf einer lokalen Instanz. Testseite und echte Seite nur lesend, weil die Lagerleitung gerade testete. Der Durchgang auf der Testseite selbst steht noch aus.
 
 ### Von der Testseite zur echten Seite
 

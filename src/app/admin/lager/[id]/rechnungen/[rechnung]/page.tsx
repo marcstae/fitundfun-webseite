@@ -45,7 +45,7 @@ export default async function RechnungPage({ params }: { params: Promise<{ id: s
       {r.status === "entwurf" ? (
         <div className="mt-6 max-w-4xl">
           <RechnungEditor key={r.updated} rechnung={r} gesperrt={alle.veraltet.some((e) => e.r.id === r.id)}>
-            {unberuehrt || !neu ? null : <p className="flex flex-wrap items-center gap-x-3 px-1 text-sm font-semibold text-muted">Von Hand angepasst. <NeuBerechnen id={r.id} /></p>}
+            {unberuehrt || !neu ? null : <p className="flex flex-wrap items-center gap-x-3 px-1 text-sm font-semibold text-muted">Von Hand angepasst. <NeuBerechnen id={r.id} stand={r.updated} /></p>}
             <EntwurfLeiste id={r.id} stand={r.updated} gesehen={neu ? standVon(neu) : ""} nummer={r.nummer} fehlt={fehlt} geprueft={geprueft} email={anmeldung?.kontakt.email ?? r.email} weiter={weiter} />
           </RechnungEditor>
         </div>

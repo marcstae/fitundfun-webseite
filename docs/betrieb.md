@@ -103,7 +103,7 @@ Vor dem ersten Einsatz den laufenden Commit mit `git tag deployed <commit>` mark
 
 1. Nach grüner CI und Merge im Requestlog prüfen, dass niemand im Cockpit speichert.
 2. Auf dem Server im Projektordner `bash scripts/deploy.sh` ausführen. [Das Skript](../scripts/deploy.sh) baut die Images, stoppt PocketBase für die Kopie und vergleicht nach dem Start den [Datenstand](../scripts/datenstand.py).
-3. **Meldet der Vergleich eine Abweichung, läuft die neue Version bereits.** Vor weiteren Schreibzugriffen den Unterschied klären. Nach erfolgreicher Prüfung die öffentliche Website mit `bash tests/produktion.sh` testen.
+3. **Meldet der Vergleich eine Abweichung, läuft die neue Version bereits.** Vor weiteren Schreibzugriffen den Unterschied klären. Anmeldungen und Mails, die während des Deploys dazukamen, meldet er nicht. Wer die Kopie einspielt, löscht sie: vorher den aktuellen Stand sichern. Nach erfolgreicher Prüfung die öffentliche Website mit `bash tests/produktion.sh` testen.
 
 ### Testseite
 

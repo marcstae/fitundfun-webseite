@@ -61,7 +61,7 @@ ausrollen() {
   [ -z "$schreibt" ] || { echo "$schreibt"; ja "In den letzten 15 Minuten wurde gespeichert. Trotzdem ausrollen?" "${TROTZDEM:-}"; }
   # Losgelöst: Ein Abbruch der Verbindung trifft den Deploy nicht. Zuerst holen, damit schon das neue deploy.sh läuft.
   ssh "$SERVER" "cd '$ECHT' && log=\$(mktemp /tmp/fitundfun-deploy.XXXXXX) && { setsid nohup bash -c 'git pull -q --ff-only && [ \$(git rev-parse HEAD^{tree}) = $stand ] && bash scripts/deploy.sh; echo EXIT=\$?' > \"\$log\" 2>&1 < /dev/null & } && until grep -q '^EXIT=' \"\$log\"; do sleep 3; done; tail -n 12 \"\$log\"; grep -q '^EXIT=0' \"\$log\"" ||
-    halt "Der Deploy meldet einen Fehler. Weiter mit docs/betrieb.md «Wiederherstellung»."
+    halt "Der Deploy meldet einen Fehler. Zuerst die Ausgabe oben und docs/betrieb.md «Deploy» lesen. Die Kopie erst einspielen, wenn klar ist, was seither dazukam: Neue Anmeldungen gingen dabei verloren."
   bash tests/produktion.sh || halt "Der neue Stand läuft, aber die öffentliche Prüfung schlägt an."
   echo "✔ Live: $(git log -1 --format=%h origin/main)"
 }

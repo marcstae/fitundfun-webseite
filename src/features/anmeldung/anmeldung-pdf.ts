@@ -36,8 +36,8 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
     if (art === "ohne") return;
     doc.moveTo(m - a, n - a).lineTo(m + a, n + a).moveTo(m + a, n - a).lineTo(m - a, n + a).lineWidth(1.9).strokeColor("white").stroke();
   };
-  // Passt in die Spalte. Längeres steht vollständig unter der Tabelle.
-  const kurz = (text: string) => text.length <= 18;
+  // Passt in die Spalte. Längeres und Mehrzeiliges steht vollständig unter der Tabelle.
+  const kurz = (text: string) => text.length <= 18 && !text.includes("\n");
   const haken = (x: number, y: number, hoehe: number) =>
     doc.moveTo(x + 2, y + hoehe / 2).lineTo(x + 5.5, y + hoehe / 2 + 3.5).lineTo(x + 12, y + hoehe / 2 - 4).lineWidth(1.8).strokeColor(FARBE.tinte).stroke();
 

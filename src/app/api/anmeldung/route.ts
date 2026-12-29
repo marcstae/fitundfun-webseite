@@ -5,6 +5,7 @@ import { anmeldefenster, anmeldungSpeichern } from "@/features/anmeldung/annehme
 import { getLagerByJahr } from "@/features/lager/oeffentlich";
 import { anmeldungOffen } from "@/features/planung/stand";
 import { postVersenden } from "@/features/post/versand";
+import { jsonLesen } from "@/lib/anfrage";
 import { zuerichTag } from "@/lib/datum";
 import { clientIp } from "@/lib/ip";
 import { pbRequest } from "@/lib/pb";
@@ -19,14 +20,15 @@ const antwort = (status: number, daten: object) => Response.json(daten, { status
  */
 export async function POST(req: Request) {
   if (req.headers.get("origin") !== siteUrl()) return antwort(403, {});
-  if (Number(req.headers.get("content-length") || 0) > 200_000) return antwort(413, {});
-  const daten = (await req.json().catch(() => null)) as { jahr?: unknown; schluessel?: unknown; angaben?: unknown } | null;
-  if (typeof daten?.schluessel !== "string" || !/^[0-9a-f-]{36}$/.test(daten.schluessel) || !Number.isInteger(daten.jahr)) return antwort(400, {});
   if (!(await hasFamilyAccess((await cookies()).get(FAMILY_ACCESS_COOKIE)?.value))) {
     // Bei einem Ausfall ist nicht das Lagerpasswort schuld.
     return pbRequest().health.check().then(() => antwort(401, {}), () => antwort(503, {}));
   }
   if (zuViele("anmeldung", clientIp(req.headers), 30)) return antwort(429, {});
+  // Erst jetzt lesen: Wer keinen Zugang hat, schickt nichts Grosses.
+  const daten = (await jsonLesen(req, 200_000)) as { jahr?: unknown; schluessel?: unknown; angaben?: unknown } | null | undefined;
+  if (daten === undefined) return antwort(413, {});
+  if (typeof daten?.schluessel !== "string" || !/^[0-9a-f-]{36}$/.test(daten.schluessel) || !Number.isInteger(daten.jahr)) return antwort(400, {});
   try {
     const lager = await getLagerByJahr(daten.jahr as number);
     if (!lager) return antwort(404, {});

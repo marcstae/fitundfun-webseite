@@ -64,12 +64,12 @@ export async function speichern(id: string, stand: string, roh: unknown): Promis
   return antwort.ok ? { ok: true, meldung: "Gespeichert ✓" } : { ok: false, meldung: antwort.status === 409 ? VERALTET : "Speichern fehlgeschlagen." };
 }
 
-/** Eigene Änderungen verwerfen und wieder rechnen, was Anmeldung und Preise ergeben. */
-export async function neuBerechnen(id: string): Promise<Antwort> {
+/** Eigene Änderungen verwerfen und wieder rechnen, was Anmeldung und Preise ergeben. `stand`: die Fassung auf dem Bildschirm, nur sie wird verworfen. */
+export async function neuBerechnen(id: string, stand: string): Promise<Antwort> {
   await requireEditor();
   const daten = await rechnungLaden(id);
   if (!daten?.neu) return { ok: false, meldung: "Preise oder Anmeldung fehlen." };
-  const antwort = await ruf(`/${id}`, "PUT", { stand: daten.rechnung.updated, ...entwurf(daten.neu) });
+  const antwort = await ruf(`/${id}`, "PUT", { stand, ...entwurf(daten.neu) });
   if (antwort.ok) neuLaden();
   return antwort.ok ? { ok: true, meldung: "Neu berechnet" } : { ok: false, meldung: VERALTET };
 }
@@ -104,12 +104,12 @@ async function eineSenden(id: string): Promise<Antwort> {
       zeitraum: lagerAngaben(lager).zeitraum, titel: `Rechnung fürs Lager ${lager.jahr}`,
       inhalt: absaetze(`Hoi ${anrede(daten.anmeldung!.kontakt, daten.anmeldung!.personen)}`, `Im Anhang ist die Lagerrechnung.${ersetzt ? ` Sie ersetzt die Rechnung ${ersetzt}.` : ""} Stimmt etwas nicht, genügt eine Antwort auf diese Mail.`),
       gruss: GRUSS,
-vorschau: `CHF ${franken(r.total)}${r.total > 0 ? `, zahlbar bis ${formatTag(r.frist)}` : ""}`,
+      vorschau: `CHF ${franken(r.total)}${r.total > 0 ? `, zahlbar bis ${formatTag(r.frist)}` : ""}`,
       teile: [betragFeld(r.total < 0 ? "Guthaben" : "Zu bezahlen", `CHF ${franken(Math.abs(r.total))}`, [...(r.total > 0 ? [["Zahlbar bis", `${formatTag(r.frist)} ${r.frist.slice(0, 4)}`] as [string, string]] : []), ["Rechnung", nummer]])],
     }),
   };
   const form = new FormData();
-  form.set("daten", JSON.stringify({ stand, mail }));
+  form.set("daten", JSON.stringify({ stand, anmeldung: daten.anmeldung!.updated, mail }));
   form.set("pdf", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), mail.pdf);
   const antwort = await pbWebsite(`/api/rechnung/${id}/senden`, { method: "POST", body: form });
   return antwort.ok ? { ok: true, meldung: `Rechnung ${nummer} wird verschickt` } : { ok: false, meldung: antwort.status === 409 ? VERALTET : "Senden fehlgeschlagen. Es ist nichts hinausgegangen." };

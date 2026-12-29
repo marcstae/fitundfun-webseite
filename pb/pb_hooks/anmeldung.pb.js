@@ -20,8 +20,9 @@ routerAdd("POST", "/api/anmeldung", (e) => {
     const [schon] = tx.findRecordsByFilter("anmeldungen", "schluessel = {:s}", "", 1, 0, { s: daten.schluessel });
     if (schon) {
       // Doppelklick oder erneuter Versuch: gleiche Angaben sind in Ordnung, geänderte gingen sonst still verloren.
-      // Als Datensätze vergleichen, weil PocketBase die Felder im JSON umsortiert.
-      if (["kontakt", "personen", "bemerkung"].some((feld) => record.getString(feld) !== schon.getString(feld))) throw new ApiError(409, "schon-gesendet");
+      // Als Datensätze vergleichen, weil PocketBase die Felder im JSON umsortiert. Die Notiz gehört der Lagerleitung: Das
+      // Formular schickt keine mit, auch wenn hier schon eine steht.
+      if (["kontakt", "personen", "bemerkung", ...(daten.quelle === "cockpit" ? ["notiz"] : [])].some((feld) => record.getString(feld) !== schon.getString(feld))) throw new ApiError(409, "schon-gesendet");
       antwort = { id: schon.id, neu: false };
       return;
     }

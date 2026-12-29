@@ -31,9 +31,9 @@ export function BezahltHaken({ id, bezahlt, name }: { id: string; bezahlt: boole
   );
 }
 
-export function NeuBerechnen({ id }: { id: string }) {
+export function NeuBerechnen({ id, stand }: { id: string; stand: string }) {
   const { laeuft, los } = useAktion();
-  return <button type="button" disabled={laeuft} onClick={() => los(() => neuBerechnen(id), "Wieder aus Anmeldung und Preisen berechnen? Deine Änderungen an dieser Rechnung gehen verloren.")} className="inline-flex min-h-11 items-center font-bold text-accent hover:underline">Neu berechnen</button>;
+  return <button type="button" disabled={laeuft} onClick={() => los(() => neuBerechnen(id, stand), "Wieder aus Anmeldung und Preisen berechnen? Deine Änderungen an dieser Rechnung gehen verloren.")} className="inline-flex min-h-11 items-center font-bold text-accent hover:underline">Neu berechnen</button>;
 }
 
 /** Entscheid zu einem Entwurf: zuerst prüfen, danach folgt gleich der nächste. Erst Geprüftes lässt sich senden. */

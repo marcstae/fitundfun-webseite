@@ -58,7 +58,8 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
       const neu = await speichern<Rundmail>("rundmails", rundmail?.id, rundmail ? { ...daten, vorher: JSON.stringify(rundmail) } : { ...daten, lager: lager.id, status: "entwurf" });
       alsGespeichert(f);
       toast.success("Gespeichert ✓");
-      if (rundmail) router.refresh(); else danachWechseln(() => router.replace(lagerPfad(lager.id, "emails", neu.id)));
+      // Gesperrt, bis die gespeicherte Fassung da ist: Gesendet wird nur, was auf dem Bildschirm steht.
+      danachWechseln(() => (rundmail ? starte(() => router.refresh()) : router.replace(lagerPfad(lager.id, "emails", neu.id))));
     } catch (e) {
       toast.error(e instanceof CockpitFehler && e.status === 409 && e.response.message ? e.response.message : "Speichern fehlgeschlagen. Deine Eingaben sind noch da, bitte nochmals versuchen.");
     } finally {
@@ -80,8 +81,8 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
     <div className="mt-6">
       {rundmail ? (
         <div className="mb-5 flex flex-wrap items-center gap-2">
-          <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, gewaehlt.map((e) => e.email))); }}><Send /> An {anzahl} senden</Button>
-          <Button variant="outline" className="bg-white" disabled={gesperrt} onClick={() => { const an = window.prompt("Testmail an:", ich); if (an) los(() => testSenden(rundmail.id, an)); }}>Testmail</Button>
+          <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, rundmail.updated, gewaehlt.map((e) => e.email))); }}><Send /> An {anzahl} senden</Button>
+          <Button variant="outline" className="bg-white" disabled={gesperrt} onClick={() => { const an = window.prompt("Testmail an:", ich); if (an) los(() => testSenden(rundmail.id, rundmail.updated, an)); }}>Testmail</Button>
           <Button variant="dangerOutline" disabled={laeuft} onClick={() => { if (window.confirm("Diesen Entwurf löschen?")) los(async () => { await cockpit(`rundmails/${rundmail.id}`, "DELETE"); router.push(lagerPfad(lager.id, "emails")); return { ok: true, meldung: "Entwurf gelöscht" }; }); }}>Löschen</Button>
         </div>
       ) : null}

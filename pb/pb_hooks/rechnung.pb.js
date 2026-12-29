@@ -75,14 +75,16 @@ routerAdd("POST", "/api/rechnung/{id}/nummer", (e) => {
   return e.json(200, { nummer, stand });
 });
 
-// `stand` ist die Fassung, aus der PDF und Mail entstanden. Hat seither jemand gespeichert, geht nichts hinaus.
+// `stand` und `anmeldung` sind die Fassungen, aus denen PDF und Mail entstanden. Hat seither jemand die Rechnung oder die
+// Anmeldung geändert, etwa storniert, geht nichts hinaus.
 routerAdd("POST", "/api/rechnung/{id}/senden", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
-  const { stand, mail } = JSON.parse(e.requestInfo().body.daten);
+  const { stand, anmeldung, mail } = JSON.parse(e.requestInfo().body.daten);
   const [pdf] = e.findUploadedFiles("pdf");
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
-    if (record.getString("status") !== "entwurf" || !record.getString("geprueft") || record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    if (record.getString("status") !== "entwurf" || !record.getString("geprueft") || record.getString("updated") !== stand ||
+      tx.findRecordById("anmeldungen", record.getString("anmeldung")).getString("updated") !== anmeldung) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     record.set("status", "gesendet");
     record.set("gesendet", new Date());
     record.set("pdf", pdf);

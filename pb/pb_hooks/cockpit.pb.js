@@ -131,6 +131,10 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
       lager.set(feld, daten[feld]);
     }
     lagerPruefen(lager, daten);
+    // An- und Abreise, Alter und Rechnungen beziehen sich darauf.
+    if (!lager.getString("datum_von") && aktuell.datum_von && tx.countRecords("anmeldungen", $dbx.hashExp({ lager: id }))) {
+      throw new ApiError(409, "Für dieses Lager gibt es Anmeldungen. Das Datum lässt sich ändern, aber nicht leeren.");
+    }
     if (daten.status === "veroeffentlicht") {
       for (const alt of tx.findRecordsByFilter("lager", 'status = "veroeffentlicht" && id != {:id}', "", 0, 0, { id })) {
         alt.set("status", "archiviert");

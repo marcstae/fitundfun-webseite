@@ -53,6 +53,7 @@ main() {
     exit 1
   fi
   trap - INT TERM HUP
+  local kopie_um; kopie_um=$(date -u '+%Y-%m-%d %H:%M:%S')
   echo "Backup: $ziel"
 
   if ! docker compose up -d --wait --wait-timeout 300; then
@@ -64,11 +65,12 @@ main() {
 
   # Datenstand: die Kopie (pb stand still, also exakt vorher) gegen jetzt; Statistik ausgenommen. Erst nach dem
   # Start, damit pb nicht länger steht. Die Ausgabe zu vorher nennt auch die Schreibzugriffe der letzten Stunde.
+  # Was seit der Kopie dazukam, eine Anmeldung oder eine verschickte Mail, ist kein Fehler.
   local vorher nachher
   vorher=$(mktemp) nachher=$(mktemp)
   trap "rm -f '$vorher' '$nachher'" EXIT # auch bei Abbruch (Bash führt EXIT auch bei INT/TERM aus)
   local vergleich=0
-  if python3 scripts/datenstand.py "$ziel" "$vorher" && python3 scripts/datenstand.py "$daten" "$nachher" >/dev/null; then
+  if python3 scripts/datenstand.py "$ziel" "$vorher" "$kopie_um" && python3 scripts/datenstand.py "$daten" "$nachher" "$kopie_um" >/dev/null; then
     diff "$vorher" "$nachher" || vergleich=$?
     # Nur neue Zeilen: Eine Migration hat Sammlungen oder Felder ergänzt, alles Bisherige ist unverändert.
     if [ "$vergleich" = 1 ] && [ -z "$(diff "$vorher" "$nachher" | grep '^<')" ]; then

@@ -68,6 +68,9 @@ test("Geprüft gilt nur für genau das, was die Lagerleitung gesehen hat", () =>
   assert.equal(geprueft(r(x, ja), planung(), undefined, a("x", {}, "Robin")), false, "Anmeldung geändert");
   assert.equal(geprueft(r(x, ja), planung(), undefined, a("x", { bestaetigt: "" })), false, "Zusage zurückgenommen");
   assert.equal(geprueft(r(x, { ...ja, status: "gesendet" })), false, "schon verschickt");
+  assert.equal(geprueft(r(x, ja), planung({ tarife: null })), false, "Preise gelöscht");
+  const [ohneDatum] = rechnungslage({ lager: { datum_von: "", datum_bis: "" }, planung: planung(), anmeldungen: [x], rechnungen: [r(x, ja)], heute: "2028-01-01" }).eintraege;
+  assert.deepEqual([ohneDatum.geprueft, ohneDatum.fehlt], [false, "Es fehlen die Preise oder das Datum des Lagers."]);
 });
 
 test("Verschickt: Eine neue Frist ist kein Grund zur Korrektur, andere Personen oder Preise schon", () => {

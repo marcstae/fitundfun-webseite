@@ -35,9 +35,10 @@ export function vorgeschlagen(a: Pick<Anmeldung, "kontakt" | "personen">, { lage
 const zugesagt = (a: Pick<Anmeldung, "status" | "bestaetigt"> | null | undefined) => a?.status === "angemeldet" && !!a.bestaetigt;
 
 /** Was einem Entwurf vor dem Senden noch fehlt, sonst leer. */
-function hindernis(r: Rechnung, a: Pick<Anmeldung, "status" | "bestaetigt"> | null | undefined, { planung, heute }: Rahmen): string {
+function hindernis(r: Rechnung, a: Pick<Anmeldung, "status" | "bestaetigt"> | null | undefined, neu: Inhalt | null, { planung, heute }: Rahmen): string {
   if (a?.status !== "angemeldet") return "Die Anmeldung ist storniert.";
   if (!a.bestaetigt) return "Die Anmeldung ist noch nicht bestätigt.";
+  if (!neu) return "Es fehlen die Preise oder das Datum des Lagers.";
   if (!r.zeilen.length) return "Die Rechnung hat keine Positionen.";
   if (fehltPreis(r.zeilen)) return "Es fehlt noch ein Preis.";
   if (r.total > 0 && !r.frist) return "Es fehlt das Datum «Zahlbar bis».";
@@ -49,7 +50,7 @@ function hindernis(r: Rechnung, a: Pick<Anmeldung, "status" | "bestaetigt"> | nu
 export function rechnungsstand(r: Rechnung, a: Anmeldung | null | undefined, rahmen: Rahmen) {
   const entwurf = r.status === "entwurf", neu = a ? vorgeschlagen(a, rahmen) : null;
   const ist = kennung(r), soll = neu && kennung(neu), basis = r.stand_anmeldung.slice(0, 40), basisFrist = r.stand_anmeldung.slice(40);
-  const fehlt = entwurf ? hindernis(r, a, rahmen) : "";
+  const fehlt = entwurf ? hindernis(r, a, neu, rahmen) : "";
   /** Anmeldung, Preise oder Frist haben sich geändert, seit die Rechnung entstand oder geprüft wurde. */
   const geaendert = !!neu && ((soll !== basis && soll !== ist) || (entwurf && neu.frist !== basisFrist && neu.frist !== r.frist));
   return {

@@ -1,4 +1,5 @@
 import { vorschlaege } from "@/features/anmeldung/adressen";
+import { jsonLesen } from "@/lib/anfrage";
 import { clientIp } from "@/lib/ip";
 import { siteUrl } from "@/lib/site";
 import { zuViele } from "@/lib/zaehler";
@@ -11,7 +12,7 @@ const DIENST = "https://api3.geo.admin.ch/rest/services/api/SearchServer";
  */
 export async function POST(req: Request) {
   if (req.headers.get("origin") !== siteUrl()) return new Response(null, { status: 403 });
-  const { q } = ((await req.json().catch(() => null)) ?? {}) as { q?: unknown };
+  const { q } = ((await jsonLesen(req, 2048)) ?? {}) as { q?: unknown };
   if (typeof q !== "string" || q.trim().length < 3 || q.length > 100 || zuViele("adresse", clientIp(req.headers), 400)) return Response.json([]);
   const kanton = /^[A-Z]{2}$/.test(req.headers.get("cf-region-code") ?? "") ? req.headers.get("cf-region-code")! : "";
   const suchen = async (text: string) => {

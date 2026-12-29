@@ -120,7 +120,8 @@ export function PersonFelder({ pfad, person: p, setPerson, fehler, lager, cockpi
   const f = (feld: string) => fehler[id(feld)];
   const setze = (neu: Partial<Eingabe>) => setPerson({ ...p, ...neu });
   const woche = tage(lager.von, lager.bis);
-  const teilweise = p.teilweise ?? (p.anreise !== lager.von || p.abreise !== lager.bis);
+  // Auch nach «Ganze Woche»: Wurde der Lagerzeitraum seither verschoben, passen die gemerkten Tage nicht mehr und müssen sichtbar sein.
+  const teilweise = p.teilweise || p.anreise !== lager.von || p.abreise !== lager.bis;
   const ueblich = ueblicherSkipass(p);
   const skipass = !p.skipass_von && !p.skipass_bis && !p.andereTage ? "kein"
     : p.andereTage || p.skipass_von !== ueblich.skipass_von || p.skipass_bis !== ueblich.skipass_bis ? "andere" : "alle";

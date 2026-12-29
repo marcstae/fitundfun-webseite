@@ -34,7 +34,8 @@ export async function adressenEinfuegen(liste: Empfaenger[]): Promise<Antwort> {
   return { ok: !falsch.length, meldung: falsch.length ? `${text}. Ungültig: ${falsch.join(", ")}` : text };
 }
 
-async function einlegen(id: string, test: string | null, erwartet: string[]): Promise<Antwort> {
+/** `stand`: die Fassung auf dem Bildschirm. Hat jemand den Text seither geändert, lehnt PocketBase ab. */
+async function einlegen(id: string, stand: string, test: string | null, erwartet: string[]): Promise<Antwort> {
   const daten = await rundmailLaden(id);
   if (!daten?.rundmail) return { ok: false, meldung: "Diese E-Mail gibt es nicht mehr." };
   const { rundmail: r, lager } = daten;
@@ -46,19 +47,19 @@ async function einlegen(id: string, test: string | null, erwartet: string[]): Pr
   if (!test && (an.length !== erwartet.length || an.some((e) => !erwartet.includes(e)))) { revalidatePath("/admin", "layout"); return { ok: false, meldung: `Die Empfänger haben sich geändert, es sind jetzt ${an.length}. Bitte nochmals prüfen.` }; }
   if (!an.length) return { ok: false, meldung: "Es ist niemand ausgewählt." };
   const mail = { betreff: (test ? "Test: " : "") + betreffZeile(r.betreff), ...rundmailInhalt(r, lagerAngaben(lager), daten.dokumente, siteUrl()) };
-  const antwort = await pbWebsite(`/api/rundmail/${id}/senden`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand: r.updated, an, mail, test: !!test }) });
+  const antwort = await pbWebsite(`/api/rundmail/${id}/senden`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand, an, mail, test: !!test }) });
   if (antwort.ok) after(postVersenden);
   revalidatePath("/admin", "layout");
   return antwort.ok ? { ok: true, meldung: test ? `Testmail an ${test} unterwegs` : an.length === 1 ? "1 E-Mail unterwegs" : `${an.length} E-Mails unterwegs` }
-    : { ok: false, meldung: antwort.status === 409 ? "Diese E-Mail wurde inzwischen geändert oder verschickt. Bitte die Seite neu laden." : "Das hat nicht geklappt. Bitte die Adresse prüfen." };
+    : { ok: false, meldung: antwort.status === 409 ? "Diese E-Mail wurde inzwischen geändert oder verschickt. Bitte nochmals prüfen." : "Das hat nicht geklappt. Bitte die Adresse prüfen." };
 }
 
-export async function testSenden(id: string, an: string): Promise<Antwort> {
+export async function testSenden(id: string, stand: string, an: string): Promise<Antwort> {
   await requireEditor();
-  return einlegen(id, String(an).trim(), []);
+  return einlegen(id, stand, String(an).trim(), []);
 }
 
-export async function rundmailSenden(id: string, erwartet: string[]): Promise<Antwort> {
+export async function rundmailSenden(id: string, stand: string, erwartet: string[]): Promise<Antwort> {
   await requireEditor();
-  return einlegen(id, null, erwartet);
+  return einlegen(id, stand, null, erwartet);
 }

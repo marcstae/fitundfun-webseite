@@ -20,7 +20,7 @@ export async function erfassen(lagerId: string, schluessel: string, angaben: unk
   if (!/^[0-9a-f-]{36}$/.test(schluessel)) return { ok: false, meldung: "Bitte die Seite neu laden." };
   const e = await anmeldungSpeichern({ lager, roh: angaben, schluessel, quelle: "cockpit", mailAn: "", notiz: String(notiz).slice(0, 2000) });
   if (e.ok) return e;
-  return e.grund === "angaben" ? { ok: false, meldung: ANGABEN, fehler: e.fehler } : { ok: false, meldung: "Diese Anmeldung ist schon gespeichert." };
+  return e.grund === "angaben" ? { ok: false, meldung: ANGABEN, fehler: e.fehler } : { ok: false, meldung: "Diese Anmeldung ist schon gespeichert, deine letzten Änderungen aber nicht. Bitte in der Liste öffnen und dort nachtragen." };
 }
 
 export async function korrigieren(id: string, stand: string, angaben: unknown, notiz: string): Promise<Antwort> {

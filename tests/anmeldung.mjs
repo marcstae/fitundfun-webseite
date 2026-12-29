@@ -66,7 +66,11 @@ try {
   assert.equal((await melden(angaben("a@example.ch"), { schluessel: "x" })).status, 400);
   assert.equal((await melden(angaben("a@example.ch"), { jahr: 2097 })).status, 404);
   // Mit curl: Der Server schliesst danach die Verbindung, fetch würde sie wiederverwenden.
-  assert.equal(execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", "Origin: " + W, "-H", "Cookie: " + cookie, "-H", "Content-Type: application/json", "--data-binary", "@-", W + "/api/anmeldung"], { input: JSON.stringify({ jahr: 2098, x: "x".repeat(250000) }), encoding: "utf8" }), "413");
+  const riesig = (pfad, ...kopf) => execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", "Origin: " + W, "-H", "Content-Type: application/json", "-H", "CF-Connecting-IP: 198.51.100.9", ...kopf.flatMap((k) => ["-H", k]), "--data-binary", "@-", W + pfad], { input: JSON.stringify({ jahr: 2098, q: "x".repeat(250000), pfad: "/" }), encoding: "utf8" });
+  // Auch ohne Längenangabe («chunked»), und ohne Zugang gar nicht erst lesen.
+  const gestueckelt = "Transfer-Encoding: chunked";
+  assert.deepEqual([riesig("/api/anmeldung", "Cookie: " + cookie), riesig("/api/anmeldung", "Cookie: " + cookie, gestueckelt), riesig("/api/anmeldung", gestueckelt)], ["413", "413", "401"]);
+  assert.deepEqual([riesig("/api/statistik", gestueckelt), riesig("/api/revalidate", gestueckelt), riesig("/api/adresse", gestueckelt)], ["413", "401", "200"]);
   const falsch = await melden(angaben("a@example.ch", [person("Petra", { geburtsdatum: "31.2.2000", skipass_bis: "2098-02-20" })]));
   assert.equal(falsch.status, 422);
   assert.deepEqual(Object.keys((await falsch.json()).fehler), ["personen.0.geburtsdatum", "personen.0.skipass_von"]);
@@ -176,9 +180,26 @@ try {
   assert.equal((await aendern({ stand, notiz: "Erste" })).status, 204);
   assert.equal((await aendern({ stand, notiz: "Zweite" })).status, 409, "veralteter Stand");
   assert.equal(sql(`select notiz from anmeldungen where id='${eintrag}'`), "Erste");
+  assert.equal((await melden(angaben("petra@example.ch"), { schluessel })).status, 200, "Eine Notiz der Lagerleitung macht den zweiten Versuch der Familie nicht zum Fehler");
+  // Von Hand erfasst, die Antwort kam nie an, dann eine Notiz ergänzt: Sie darf nicht still verloren gehen.
+  const vonHand = randomUUID(), erfassen = async (notiz) => { const f = new FormData(); f.set("daten", JSON.stringify({ ...angaben("hand@example.ch"), lager, schluessel: vonHand, quelle: "cockpit", notiz, post: [] })); f.set("pdf", new Blob(["%PDF-1.4\n%%Test\n"], { type: "application/pdf" }), "neu.pdf"); return (await fetch(`${P}/api/anmeldung`, { method: "POST", headers: intern, body: f })).status; };
+  assert.deepEqual([await erfassen(""), await erfassen(""), await erfassen("Kommt später")], [200, 200, 409]);
+  schreiben("delete from anmeldungen where json_extract(kontakt,'$.email')='hand@example.ch'");
   const loeschen = await fetch(`${W}/api/cockpit/lager/${lager}`, { method: "DELETE", headers: { ...editor, Origin: W, "X-Cockpit": "1" } });
   assert.ok(loeschen.status >= 400, "Lager mit Anmeldungen nicht löschbar");
   assert.equal(sql(`select count(*) from lager where id='${lager}'`), "1");
+  // Ohne Datum stimmten weder Alter noch Rechnung: ändern geht, leeren nicht, solange es Anmeldungen gibt.
+  const datumSetzen = async (datum_von, datum_bis) => {
+    const jetzt = (await pb("GET", `collections/lager/records/${lager}`)).daten;
+    const r = await fetch(`${W}/api/cockpit/lager/${lager}`, { method: "POST", headers: { ...editor, Origin: W, "X-Cockpit": "1", "Content-Type": "application/json" }, body: JSON.stringify({ datum_von, datum_bis, vorher: JSON.stringify(jetzt), fotoUrl: "", fotoUrlVorher: "" }) });
+    return [r.status, (await r.json()).message];
+  };
+  assert.equal((await pb("PATCH", `collections/lager/records/${lager}`, { status: "archiviert" })).status, 200);
+  assert.deepEqual(await datumSetzen("", ""), [409, "Für dieses Lager gibt es Anmeldungen. Das Datum lässt sich ändern, aber nicht leeren."]);
+  assert.equal((await datumSetzen("2098-02-02", "2098-02-09"))[0], 200);
+  assert.equal((await datumSetzen(VON, BIS))[0], 200);
+  assert.equal((await pb("PATCH", `collections/lager/records/${lager}`, { status: "veroeffentlicht" })).status, 200);
+  await erneuern();
   assert.equal((await fetch(`${W}/api/pdf/anmeldungen/${eintrag}`, { headers: editor })).headers.get("content-type"), "application/pdf");
   assert.equal((await fetch(`${W}/api/pdf/users/${eintrag}`, { headers: editor })).status, 404);
   assert.notEqual((await fetch(`${W}/api/pdf/anmeldungen/${eintrag}`, { redirect: "manual" })).status, 200);
@@ -298,6 +319,18 @@ try {
   const frisch = () => js("JSON.parse(localStorage.getItem('fitundfun-anmeldung-2098'))?.schluessel ?? ''");
   assert.ok(await bis(async () => /^[0-9a-f-]{36}$/.test(await frisch()) && (await frisch()) !== alt));
   assert.equal(anzahl(), vorDemSenden + 1);
+  // «Ganze Woche» gewählt, dann verschiebt die Lagerleitung das Lager: Der gemerkte Entwurf sagt, was fehlt, statt stehen zu bleiben.
+  const verschoben = { ...person("Petra", { geburtsdatum: "17.04.1981", anreise: "2098-01-25", abreise: VON, skipass_von: "2098-01-26", skipass_bis: "2098-01-31" }), teilweise: false };
+  await js(`localStorage.setItem("fitundfun-anmeldung-2098", ${JSON.stringify(JSON.stringify({ schluessel: randomUUID(), ...angaben("formular@example.ch", [verschoben]), schritt: 1, offen: 0 }))})`);
+  await geh("/lager/2098/anmeldung");
+  assert.ok(await bis(async () => (await wert("personen.0.vorname")) === "Petra"));
+  await klick("Weiter");
+  assert.ok(await bis(async () => /An- und Abreise wählen/.test(await text())));
+  assert.ok(await bis(() => js("document.activeElement.id === 'personen.0.anreise'")), "Fokus auf der Anreise");
+  await klick("Ganze Woche");
+  await klick("Weiter");
+  assert.match(await text(), /Ganze Woche, Ski, Skipass 6 Tage/);
+  await js("localStorage.clear()");
   assert.equal(konsole.filter((z) => !/409/.test(JSON.stringify(z))).length, 0);
   konsole.length = 0; // die gewollte Ablehnung
   assert.deepEqual(konsole, []);
@@ -591,6 +624,14 @@ try {
   await klick("Speichern");
   assert.ok(await bis(() => rechnung("total", "petra@example.ch") === String(48050 + 24800 + 1400 + 500 - 10000)));
   assert.equal((await rufe(`/${petra}`, { stand: "alt", total: 1 }, "PUT")).status, 409);
+  // In einem zweiten Fenster ändert jemand die Frist: «Neu berechnen» verwirft nur, was auf dem Bildschirm steht.
+  await geh(`${L}/rechnungen/${petra}`);
+  await b.hydriert("#frist");
+  assert.equal((await rufe(`/${petra}`, { stand: standVon_(petra), frist: "2098-01-18" }, "PUT")).status, 204);
+  await klick("Neu berechnen");
+  assert.ok(await bis(async () => /Diese Rechnung wurde inzwischen geändert/.test(await text())));
+  assert.deepEqual([rechnung("total", "petra@example.ch"), rechnung("frist", "petra@example.ch")], ["64750", "2098-01-18"]);
+  assert.equal((await rufe(`/${petra}`, { stand: standVon_(petra), frist: "2098-01-15" }, "PUT")).status, 204);
   // Von Hand Geändertes bleibt stehen, auch wenn die Preise wechseln: Es steht da, und die Lagerleitung entscheidet.
   await planungSetzen({ tarife: teurer });
   await geh(`${L}/rechnungen`); await sleep(900);
@@ -618,10 +659,18 @@ try {
   // Jemand speichert, während das PDF entsteht: Es zeigt eine alte Fassung und darf nicht hinaus. Geprüft ist die neue auch nicht mehr.
   const reserviert = (await rufe(`/${petra}/nummer`, { stand: standVon_(petra) }, "POST")).daten;
   assert.deepEqual(reserviert, { nummer: "2098-001", stand: standVon_(petra) });
+  const paket = (stand, anmeldung = standE()) => { const f = new FormData(); f.set("daten", JSON.stringify({ stand, anmeldung, mail: { an: "petra@example.ch", betreff: "alt" } })); f.set("pdf", new Blob(["%PDF-1.4"], { type: "application/pdf" }), "alt.pdf"); return f; };
+  const hinaus = async (...stand) => (await fetch(`${P}/api/rechnung/${petra}/senden`, { method: "POST", headers: intern, body: paket(...stand) })).status;
+  // Oder jemand storniert in diesem Moment die Anmeldung: Die Rechnung ist unverändert, darf aber auch nicht hinaus.
+  const vorStorno = standE(), zusageVon = sql(`select bestaetigt from anmeldungen where id='${eintrag}'`);
+  assert.equal((await wieder("storniert")).status, 204);
+  assert.equal(await hinaus(reserviert.stand, vorStorno), 409);
+  assert.equal((await wieder("angemeldet")).status, 204);
+  assert.equal(await hinaus(reserviert.stand, vorStorno), 409, "auch nicht, wenn sie danach wieder gilt, aber ohne Zusage");
+  schreiben(`update anmeldungen set bestaetigt='${zusageVon}' where id='${eintrag}'`);
   assert.equal((await rufe(`/${petra}`, { stand: reserviert.stand, frist: "2098-01-20" }, "PUT")).status, 204);
   assert.equal(rechnung("geprueft", "petra@example.ch"), "");
-  const paket = (stand) => { const f = new FormData(); f.set("daten", JSON.stringify({ stand, mail: { an: "petra@example.ch", betreff: "alt" } })); f.set("pdf", new Blob(["%PDF-1.4"], { type: "application/pdf" }), "alt.pdf"); return f; };
-  for (const stand of [reserviert.stand, standVon_(petra)]) assert.equal((await fetch(`${P}/api/rechnung/${petra}/senden`, { method: "POST", headers: intern, body: paket(stand) })).status, 409);
+  for (const stand of [reserviert.stand, standVon_(petra)]) assert.equal(await hinaus(stand), 409);
   assert.equal(rechnung("status", "petra@example.ch"), "entwurf");
   await geh(`${L}/rechnungen/${petra}`);
   await b.hydriert("#frist");
@@ -825,7 +874,18 @@ try {
   await umbenennen("spaeter2@example.ch");
   await geh(`${L}/emails/${rund}`);
   await b.hydriert("#betreff");
-  await js("(() => { const k = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'An 3 Personen senden'); k.click(); k.click(); })()");
+  // In einem zweiten Fenster ändert jemand den Text: Er geht nicht ungesehen an alle hinaus, sondern erscheint zuerst.
+  schreiben(`update rundmails set betreff='Von jemand anderem', updated='2098-01-01 00:00:00.000Z' where id='${rund}'`);
+  await klick("An 3 Personen senden");
+  assert.ok(await bis(async () => /Diese E-Mail wurde inzwischen geändert/.test(await text())));
+  assert.ok(await bis(async () => (await wert("betreff")) === "Von jemand anderem"));
+  assert.deepEqual([post.mails.length, sql(`select status from rundmails where id='${rund}'`)], [vorTest + 1, "entwurf"]);
+  // Ändern, speichern und ohne Neuladen gleich senden: Der eigene neue Stand gilt.
+  await b.hydriert("#betreff");
+  await setze("betreff", "Einladung <Lager>");
+  await klick("Speichern");
+  assert.ok(await bis(() => js(`!!${knopf("An 3 Personen senden")} && !${knopf("An 3 Personen senden")}.disabled`)));
+  await js(`(() => { const k = ${knopf("An 3 Personen senden")}; k.click(); k.click(); })()`);
   assert.ok(await bis(() => post.mails.length === vorTest + 4));
   await sleep(800);
   assert.deepEqual(post.mails.slice(-3).map((m) => m.to.join()).sort(), ["nina@example.ch", "otto@example.ch", "spaeter2@example.ch"], "je Person eine Mail, Angemeldete nicht dabei");

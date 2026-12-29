@@ -90,7 +90,7 @@ Entferne nach der Auswertung das Verzeichnis des jeweiligen Testlaufs unter `.te
 
 Änderungen laufen über einen Branch und einen Pull Request. Nach erfolgreicher CI übernimmt der Inhaber den Merge.
 
-**Zuletzt vollständig geprüft:** 28. Dezember 2026. Aufgeschoben: nodemailer 10.6.11 (ab 29. Dezember eine Woche alt) und 11.x (neuer Adressparser, eigene Prüfung), Alpine 3.25.
+**Zuletzt vollständig geprüft:** 28. Dezember 2026. Am 29. Dezember nodemailer 10.6.11 nachgezogen. Aufgeschoben: nodemailer 11.x (neuer Adressparser, eigene Prüfung), Alpine 3.25.
 
 Alle vier Wochen kommt jedes Produkt dran, auch die, die Dependabot prüft: Er meldet neue Versionen, liest aber keine Release Notes. Die Version selbst steht nur in der genannten Datei.
 

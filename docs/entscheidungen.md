@@ -586,3 +586,11 @@ Seit dem 29. Dezember 2026. Wer eine Ski- oder Boardgruppe leitet oder in der K�
 **Rechnung über 0 Franken:** Sie lässt sich verschicken wie jede andere und ist damit erledigt. Wer keine verschicken will, wählt «Keine Rechnung».
 
 **Nicht gebaut:** Rollen mit eigenen Preisen, weil der Entscheid ohnehin je Person fällt. Sackgeld, weil es die Lagerleitung bar auszahlt.
+
+### E-53 PocketBase gibt nach aussen nur Dateien heraus
+
+Seit dem 29. Dezember 2026.
+
+**Nur Dateien:** Unter `api.fitund.fun` sind einzig Dateien und die Statusabfrage erreichbar. Browser brauchen dort nichts anderes, denn Website und Cockpit sprechen intern mit PocketBase. Die Sperre erkennt interne Aufrufe am Hostnamen und lässt unbekannte Namen nicht durch. Sie steht im Code und nicht bei Cloudflare, damit ein Test sie prüft.
+
+**Grenzen zählen je Anschluss:** Bei IPv6 wählt jedes Gerät seine Adresse in einem grossen Netz selbst. Gezählt wird darum das Netz (/56).

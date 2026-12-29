@@ -1,6 +1,8 @@
 import { after, type NextRequest } from "next/server";
 import { erfassen } from "@/features/statistik/erfassung";
 import { jsonLesen } from "@/lib/anfrage";
+import { clientIp } from "@/lib/ip";
+import { zuViele } from "@/lib/zaehler";
 
 const leer = (status = 204) => new Response(null, { status });
 
@@ -13,6 +15,8 @@ export async function POST(req: NextRequest) {
   if (typeof pfad !== "string" || !/^\/[^?#\s]{0,299}$/.test(pfad) || /^\/(admin|login|api|e2e)(\/|$)/.test(pfad)) {
     return leer();
   }
+  // Ein Lagerhaus voller Familien teilt sich einen Anschluss, ein Skript füllt sonst die Datenbank.
+  if (zuViele("statistik", clientIp(req.headers), 2000)) return leer();
   after(() => erfassen(req.headers, { typ: "seite", pfad, referrer: typeof referrer === "string" ? referrer : "", alt: alt === true }));
   return leer();
 }

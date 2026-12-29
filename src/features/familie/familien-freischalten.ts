@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { clientIp } from "@/lib/ip";
+import { clientIp, netz } from "@/lib/ip";
 import { after } from "next/server";
 import {
   FAMILY_ACCESS_COOKIE,
@@ -22,7 +22,7 @@ export type UnlockState = { ok?: boolean; fehler?: "falsch" | "blockiert" | "tec
  */
 export async function unlockFamilyAccess(_state: UnlockState, formData: FormData): Promise<UnlockState> {
   const headerStore = await headers();
-  const ip = clientIp(headerStore);
+  const ip = netz(clientIp(headerStore));
   // Auf welcher Seite das Passwort eingegeben wurde (Statistik).
   const pfad = (() => {
     try {

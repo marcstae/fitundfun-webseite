@@ -17,6 +17,21 @@ if [ "${E2E:-}" = 1 ]; then node tests/schutz.mjs http://localhost:3100; fi
 node tests/cockpit.mjs
 node tests/anmeldung.mjs
 
+# Von aussen (api.fitund.fun) gibt PocketBase nur Dateien heraus, intern bleibt alles erreichbar.
+aussen() { curl -s --path-as-is -o /dev/null -w "%{http_code}" -H "Host: $1" "${@:3}" "http://127.0.0.1:8091$2"; }
+bild=$(sqlite3 "$S/pb_data/data.db" "select '/api/files/einstellungen/'||id||'/'||hero_poster from einstellungen where hero_poster != ''")
+for host in api.fitund.fun pb.example.com 127.0.0.1.example.com; do
+  for pfad in /_/ /api/collections/lager/records /api/collections/_superusers/auth-methods /api/realtime /api/settings /api/files/../collections/lager/records /api/files/%2e%2e/collections/lager/records; do
+    [[ "$(aussen $host $pfad -m 5)" =~ ^(404|30[178])$ ]] || { echo "✘ $host$pfad ist von aussen offen" >&2; exit 1; }
+  done
+  [ "$(aussen $host /api/collections/users/auth-with-password -X POST -H 'content-type: application/json' -d '{"identity":"a@example.ch","password":"x"}')" = 404 ]
+  [ "$(aussen $host /api/files/token -X POST)" = 404 ]
+  [ "$(aussen $host /api/health)" = 200 ]
+  [ -z "$bild" ] || [ "$(aussen $host "$bild")" = 200 ]
+done
+for host in pb:8090 127.0.0.1:8090 localhost:9000; do [ "$(aussen $host /api/collections/lager/records)" = 200 ]; done
+echo "✔ Von aussen liefert PocketBase nur Dateien, kein Dashboard, keine Listen, keine Anmeldung"
+
 # Eine verworfene Liste darf nach dem Neustart nicht von der Festplatte zurückkehren.
 stoppe_server next 3100
 for i in {1..30}; do

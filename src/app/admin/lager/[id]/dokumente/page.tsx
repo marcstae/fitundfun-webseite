@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import { EditableDokumentList } from "@/features/dokumente/dokument-editor";
 import { lagerBearbeiten } from "@/features/lager/queries";
+import { BEREICHE } from "../../../bereiche";
 import { lagerTitel } from "../../../titel";
 import { LagerRahmen } from "../rahmen";
 
-export const generateMetadata = lagerTitel("Dokumente");
+export const generateMetadata = lagerTitel(BEREICHE.dokumente.titel);
 
 export default async function DokumentePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, daten = await lagerBearbeiten(id);

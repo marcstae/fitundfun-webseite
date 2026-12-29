@@ -1,4 +1,4 @@
-import type { Person } from "./personen.ts";
+import { ganzeWoche, type Person } from "./personen.ts";
 
 const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
 
@@ -8,7 +8,8 @@ export function besonderes(personen: Person[], lager: { von: string; bis: string
   return [
     [n((p) => p.allergien), "Allergie", "Allergien"],
     [n((p) => p.vegetarisch), "vegetarisch", "vegetarisch"],
-    [n((p) => p.anreise !== lager.von || p.abreise !== lager.bis), "teilweise da", "teilweise da"],
+    [n((p) => !ganzeWoche(p, lager)), "teilweise da", "teilweise da"],
     [n((p) => p.leiter), "möglicher Leiter", "mögliche Leiter"],
+    [n((p) => p.preis), "mit eigenem Preis", "mit eigenem Preis"],
   ].filter(([anzahl]) => anzahl).map(([anzahl, eins, viele]) => mehrzahl(Number(anzahl), String(eins), String(viele)));
 }

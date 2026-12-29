@@ -1,5 +1,5 @@
 import "server-only";
-import { formatDateRangeWithDays, formatZeitraum, zuerichTag } from "@/lib/datum";
+import { formatZeitraum, zuerichTag } from "@/lib/datum";
 import { pbWebsite } from "@/lib/pb";
 import type { LagerRecord } from "@/lib/pb-types";
 import { siteUrl } from "@/lib/site";
@@ -7,7 +7,7 @@ import { telefonAnzeige } from "@/lib/telefon";
 import { absaetze, betreffZeile, GRUSS, knopfTeil, mailInhalt, marken, notiz, personenKarten, zeilen, type Mail, type PersonKarte } from "@/features/post/mail";
 import { anmeldungPdf } from "./anmeldung-pdf";
 import { besonderes } from "./besonderes";
-import { alterAm, anrede, aufzaehlen, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
+import { alterAm, anrede, aufenthaltText, aufzaehlen, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
 
 export const lagerAngaben = (lager: LagerRecord) => ({
   jahr: lager.jahr, titel: "fit&fun Familienlager", zeitraum: formatZeitraum(lager.datum_von, lager.datum_bis),
@@ -28,7 +28,7 @@ const dateiname = (jahr: number, name: string) =>
 const personKarte = (p: Person, lager: Lager): PersonKarte => ({
   name: `${p.vorname} ${p.nachname}`, neben: `${alterAm(p.geburtsdatum, lager.von)} Jahre`,
   spalten: [
-    ["kalender", "Im Lager", p.anreise === lager.von && p.abreise === lager.bis ? "Ganze\u00a0Woche" : formatDateRangeWithDays(p.anreise, p.abreise).replace(/ (?!Sa|So|Mo|Di|Mi|Do|Fr)/g, "\u00a0")],
+    ["kalender", "Im Lager", aufenthaltText(p, lager).replace(/(?<!,) (?!Sa|So|Mo|Di|Mi|Do|Fr)/g, "\u00a0")],
     ["piste", "Auf der Piste", p.sport ? `${SPORT[p.sport]}${p.niveau ? `, ${NIVEAU[p.niveau].toLowerCase()}` : ""}` : "–"],
     ["skipass", "Skipass", skitage(p) ? `${skitage(p)}\u00a0${skitage(p) === 1 ? "Tag" : "Tage"}` : "–"],
   ],
@@ -91,7 +91,7 @@ export async function anmeldungSpeichern({ lager: record, roh, schluessel, quell
   lager: LagerRecord; roh: unknown; schluessel: string; quelle: "formular" | "cockpit"; mailAn: string; notiz?: string;
 }): Promise<Annahme> {
   const lager = lagerAngaben(record);
-  const { angaben, fehler } = pruefen(roh, lager, zuerichTag());
+  const { angaben, fehler } = pruefen(roh, lager, zuerichTag(), quelle === "cockpit");
   if (Object.keys(fehler).length) return { ok: false, grund: "angaben", fehler };
   const pdf = await pdfAus(angaben, lager, new Date());
   const antwort = await pbWebsite("/api/anmeldung", {
@@ -112,7 +112,7 @@ export async function anmeldungAendern({ id, lager: record, roh, stand, eingang,
   id: string; lager: LagerRecord; roh: unknown; stand: string; eingang: string; notiz: string;
 }): Promise<Korrektur> {
   const lager = lagerAngaben(record);
-  const { angaben, fehler } = pruefen(roh, lager, zuerichTag());
+  const { angaben, fehler } = pruefen(roh, lager, zuerichTag(), true);
   if (Object.keys(fehler).length) return { ok: false, grund: "angaben", fehler };
   const pdf = await pdfAus(angaben, lager, new Date(eingang));
   const antwort = await pbWebsite(`/api/anmeldung/${id}`, {

@@ -12,6 +12,7 @@ import { rundmailInhalt } from "@/features/rundmail/rundmail";
 import { formatTag, zuerichTag } from "@/lib/datum";
 import { lagerPfad, schrittPfad } from "@/lib/pfade";
 import { siteUrl } from "@/lib/site";
+import { BEREICHE } from "../../../../bereiche";
 import { lagerTitel } from "../../../../titel";
 
 export const generateMetadata = lagerTitel("E-Mail");
@@ -28,7 +29,7 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
   const offen = eigene.filter((m) => m.status === "wartend" || m.status === "sendet").length;
   return (
     <div className="pb-4">
-      <Link href={lagerPfad(id, "emails")} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-ink"><ArrowLeft className="size-4" /> E-Mails {lager.jahr}</Link>
+      <Link href={lagerPfad(id, "emails")} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-ink"><ArrowLeft className="size-4" /> {BEREICHE.emails.titel}, Lager {lager.jahr}</Link>
       <h1 className="camp-display mt-2 wrap-anywhere text-3xl text-ink sm:text-5xl">{r?.betreff || "Neue E-Mail"}</h1>
       {!lager.datum_von || !lager.datum_bis ? (
         <p className="mt-6 rounded-2xl bg-white p-5">Das Lager {lager.jahr} hat noch kein Datum. <Link href={schrittPfad(id, "datum")} className="font-bold text-accent">Datum eintragen</Link></p>

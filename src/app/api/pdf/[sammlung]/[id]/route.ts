@@ -1,5 +1,5 @@
 import { editorPB } from "@/features/auth/admin-auth";
-import { hindernis, pdfErzeugen, rechnungLaden } from "@/features/rechnung/queries";
+import { pdfErzeugen, rechnungLaden } from "@/features/rechnung/queries";
 
 type Kontext = { params: Promise<{ sammlung: string; id: string }> };
 
@@ -14,8 +14,7 @@ export async function GET(req: Request, { params }: Kontext) {
   const dateien = eintrag ? [eintrag.pdf].flat().filter(Boolean) : [];
   if (sammlung === "rechnungen" && eintrag && !dateien.length) {
     const daten = await rechnungLaden(id);
-    const fehlt = daten ? hindernis(daten.rechnung, daten.planung, daten.anmeldung?.status) : "Diese Rechnung gibt es nicht mehr.";
-    if (!daten || fehlt) return new Response(fehlt, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (!daten || daten.fehlt) return new Response(daten?.fehlt ?? "Diese Rechnung gibt es nicht mehr.", { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     return new Response(new Uint8Array(await pdfErzeugen(daten, daten.rechnung.nummer || "Entwurf")), { headers: kopf("Rechnung-Entwurf.pdf") });
   }
   const fassung = new URL(req.url).searchParams.get("fassung");

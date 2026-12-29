@@ -1,7 +1,7 @@
 import { FARBE, pdfDokument, type Zelle } from "../../lib/pdf/dokument.ts";
-import { formatDateRangeWithDays, formatTagKurz } from "../../lib/datum.ts";
+import { formatTagKurz } from "../../lib/datum.ts";
 import { besonderes } from "./besonderes.ts";
-import { alterAm, NIVEAU, SPORT, tage, type Kontakt, type Person } from "./personen.ts";
+import { alterAm, aufenthaltText, aufPiste, ganzeWoche, istDa, NIVEAU, SPORT, tage, type Kontakt, type Person } from "./personen.ts";
 
 const WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
@@ -54,11 +54,9 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
     // Lange Namen auf zwei Zeilen, damit der Nachname lesbar bleibt.
     `${p.vorname} ${p.nachname}`.length <= 22 ? [{ text: `${p.vorname} ${p.nachname}`, fett: true }] : [{ text: p.vorname, fett: true }, { text: p.nachname, farbe: FARBE.tinte }],
     [formatTagKurz(p.geburtsdatum), `${alterAm(p.geburtsdatum, lager.von)} Jahre`],
-    p.anreise === lager.von && p.abreise === lager.bis
-      ? "Ganze Woche"
-      : [{ text: formatDateRangeWithDays(p.anreise, p.abreise), fett: true, farbe: FARBE.signal }],
+    ganzeWoche(p, lager) ? "Ganze Woche" : aufenthaltText(p, lager).split(/, (?=\d|ohne)/).map((text) => ({ text, fett: true, farbe: FARBE.signal })),
     (x, y, breite, hoehe) => woche.forEach((tag, i) => {
-      const da = tag >= p.anreise && tag <= p.abreise, piste = !!p.skipass_von && tag >= p.skipass_von && tag <= p.skipass_bis;
+      const da = istDa(p, tag), piste = aufPiste(p, tag);
       zeichnen(piste ? "skipass" : da ? "ohne" : "weg", mitte(x, breite, i) - SEITE / 2, y + (hoehe - SEITE) / 2);
     }),
     p.sport ? [SPORT[p.sport], p.niveau ? NIVEAU[p.niveau] : ""] : "–",
@@ -75,7 +73,7 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
   const legende: [Tag, string][] = [["skipass", "im Lager, mit Skipass"], ["ohne", "im Lager, ohne Skipass"], ["weg", "nicht im Lager"]];
   let x = pdf.RAND;
   for (const [art, text] of legende) {
-    if (art === "weg" && personen.every((p) => p.anreise === lager.von && p.abreise === lager.bis)) continue;
+    if (art === "weg" && personen.every((p) => woche.every((tag) => istDa(p, tag)))) continue;
     zeichnen(art, x, pdf.y - 1, 13);
     zeile(text, x + 18, pdf.y, 180, { groesse: 10 });
     x += 42 + doc.font("normal").fontSize(10).widthOfString(text);

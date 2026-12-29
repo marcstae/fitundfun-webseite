@@ -386,7 +386,7 @@ try {
     await geh("/admin");
     const lager = await js("[...document.querySelectorAll('nav[aria-label=Admin-Navigation] a[href^=\"/admin/lager/\"]')].map((a) => a.getAttribute('href'))");
     assert.ok(lager.length, "mindestens ein Lager im Menü");
-    assert.deepEqual(await js("[...document.querySelectorAll('main section > a:first-child')].map((a) => a.getAttribute('href').split('/').slice(0, 4).join('/')).sort()"), [...lager].sort(), "je Lager im Menü eine Karte in der Übersicht");
+    assert.deepEqual(await js("[...document.querySelectorAll('main section > a:first-of-type')].map((a) => a.getAttribute('href').split('/').slice(0, 4).join('/')).sort()"), [...lager].sort(), "je Lager im Menü eine Karte in der Übersicht");
     for (const ort of lager) {
       await hydriert("nav[aria-label=Admin-Navigation] a");
       await js(`document.querySelector('nav[aria-label=Admin-Navigation] a[href="${ort}"]').click()`);
@@ -746,9 +746,7 @@ try {
       pfeil: st.backgroundImage.includes('svg'), position: st.backgroundPosition, passt: ctx.measureText(text).width <= platz, text };
   })`);
   await pruefe("Auswahlfelder: Pfeil mit Abstand zum Rand, Text passt (Desktop und Handy)", async () => {
-    // Ein Lager mit Datum: nur dort lassen sich Anmeldungen erfassen (Niveau, An- und Abreise).
-    const editor = await (async () => { await geh("/admin/lager"); return `${await js("[...document.querySelectorAll('main li')].find((li) => !li.textContent.includes('noch nicht erfasst')).querySelector('a[href^=\"/admin/lager/\"]').getAttribute('href')")}/anmeldungen/neu`; })();
-    const seiten = ["/admin/statistik", editor, "/admin/backups", "/admin/inhaltsseiten/lagerhaus", "/admin/inhaltsseiten/kontakt"];
+    const seiten = ["/admin/statistik", "/admin/backups", "/admin/inhaltsseiten/lagerhaus", "/admin/inhaltsseiten/kontakt"];
     let gesehen = 0;
     for (const breite of ["desktop", "handy"]) {
       await (breite === "handy" ? handy() : desktop());
@@ -760,11 +758,6 @@ try {
           await hydriert("main button");
           await klick("Hinzufügen");
           assert.ok(await bis(() => js("!!document.querySelector('#k-gruppe')")), "Dialog mit Gruppe");
-        }
-        if (seite.endsWith("/neu")) {
-          await hydriert("main label input");
-          await klick("Nur teilweise", "main label");
-          assert.ok(await bis(() => js("!!document.querySelector('main select')")), "An- und Abreise");
         }
         const felder = await auswahlfelder();
         assert.ok(felder.length, `${seite}: kein Auswahlfeld`);
@@ -779,7 +772,7 @@ try {
       }
     }
     await desktop();
-    assert.ok(gesehen >= 10, `nur ${gesehen} Auswahlfelder gefunden`);
+    assert.ok(gesehen >= 2 * seiten.length, `nur ${gesehen} Auswahlfelder gefunden`);
   });
 
   await pruefe("Abmelden → Login, Cockpit wieder gesperrt", async () => {

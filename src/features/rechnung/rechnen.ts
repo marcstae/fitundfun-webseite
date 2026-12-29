@@ -1,5 +1,5 @@
-import { alterAm, naechte, skitage, type Kontakt, type Person } from "../anmeldung/personen.ts";
-import { stufeFuer, stufenText, type Tarife } from "../planung/tarife.ts";
+import { alterAm, ganzeWoche, naechte, skitage, type Kontakt, type Person, type Preisart } from "../anmeldung/personen.ts";
+import { nachtpreis, stufeFuer, stufenText, type Tarife } from "../planung/tarife.ts";
 
 /** Betrag in Rappen und wie er zustande kommt, etwa «6 Tage». null = Preis fehlt noch. */
 export interface Betrag { rappen: number | null; text: string }
@@ -7,14 +7,7 @@ export interface Zeile { name: string; kategorie: string; lager: Betrag; skipass
 export interface Zusatz { text: string; rappen: number }
 export interface Adresse { name: string; strasse: string; plz: string; ort: string }
 
-/** 1'234.50, mit dem Apostroph wie in der Schweiz üblich. */
-export const franken = (rappen: number) =>
-  (rappen < 0 ? "–" : "") + (Math.abs(rappen) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, "’");
-
 const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
-
-/** Ohne eigenen Preis pro Nacht: ein Siebtel der Woche, auf 10 Franken aufgerundet (430 → 70). */
-export const nachtpreis = (woche: number | null) => (woche === null ? null : Math.ceil(woche / 7 / 1000) * 1000);
 
 export const summe = (zeilen: Zeile[], zusatz: Zusatz[]) =>
   zeilen.reduce((s, z) => s + (z.lager.rappen ?? 0) + (z.skipass.rappen ?? 0) + (z.kurtaxe.rappen ?? 0), 0) + zusatz.reduce((s, z) => s + z.rappen, 0);
@@ -25,16 +18,20 @@ export const fehltPreis = (zeilen: Zeile[]) => zeilen.some((z) => z.lager.rappen
 export function vorschlag(personen: Person[], lager: { von: string; bis: string }, tarife: Tarife): { zeilen: Zeile[]; zusatz: Zusatz[] } {
   const zeilen = personen.map((p): Zeile => {
     const alter = alterAm(p.geburtsdatum, lager.von), n = naechte(p), tage = skitage(p);
-    const ganz = p.anreise === lager.von && p.abreise === lager.bis;
+    const ganz = ganzeWoche(p, lager), uebernachtung = n ? mehrzahl(n, "Nacht", "Nächte") : "ohne Übernachtung";
+    // Eine Abmachung der Lagerleitung gilt vor jedem berechneten Preis.
+    const preis = (art: Preisart, gerechnet: number | null) => p.preis?.[art] ?? gerechnet;
     const kost = stufeFuer(tarife.lager, alter), pass = stufeFuer(tarife.skipass, alter, p.ausweis), taxe = stufeFuer(tarife.kurtaxe, alter);
+    // Skipässe gelten nur am Stück. Was einer mit Lücken kostet, weiss der Tarif nicht: offen lassen statt zu tief rechnen.
+    const skipass = tage ? pass?.tage[tage - 1] ?? null : 0;
     const nacht = kost?.nacht ?? nachtpreis(kost?.woche ?? null);
-    const teil = nacht === null ? null : Math.min(n * nacht, kost?.woche ?? Infinity);
+    const teil = !n ? 0 : nacht === null ? null : Math.min(n * nacht, kost?.woche ?? Infinity);
     return {
       name: `${p.vorname} ${p.nachname}`,
       kategorie: kost ? stufenText(kost) : `${alter} Jahre`,
-      lager: { rappen: ganz ? kost?.woche ?? null : teil, text: ganz ? "ganze Woche" : mehrzahl(n, "Nacht", "Nächte") },
-      skipass: tage ? { rappen: pass?.tage[tage - 1] ?? null, text: mehrzahl(tage, "Tag", "Tage") } : { rappen: 0, text: "" },
-      kurtaxe: { rappen: taxe?.nacht == null ? null : taxe.nacht * n, text: mehrzahl(n, "Nacht", "Nächte") },
+      lager: { rappen: preis("lager", ganz ? kost?.woche ?? null : teil), text: ganz ? "ganze Woche" : uebernachtung },
+      skipass: { rappen: preis("skipass", p.pause?.length && skipass ? null : skipass), text: tage ? mehrzahl(tage, "Tag", "Tage") : "" },
+      kurtaxe: { rappen: preis("kurtaxe", !n ? 0 : taxe?.nacht == null ? null : taxe.nacht * n), text: uebernachtung },
     };
   });
   const paesse = personen.filter((p) => skitage(p)).length, depot = tarife.kartendepot ?? 0;

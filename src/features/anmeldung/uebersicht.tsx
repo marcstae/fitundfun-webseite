@@ -20,7 +20,7 @@ export function Uebersicht({ z, offen }: { z: Zusammenzug; offen: number }) {
       : { id: "kueche", icon: Utensils, zahl: z.vegetarisch.length, titel: "vegetarisch", unter: "keine Allergien" },
   ];
   return (
-    <section aria-label="Zahlen fürs Lager" className="mt-8">
+    <section aria-label="Zahlen fürs Lager" className="mt-5">
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {kacheln.map(({ id, icon: Icon, zahl, titel, unter, warnen }) => (
           <button key={id} type="button" aria-expanded={auf === id} aria-controls="zahlen-einzelheiten" onClick={() => setAuf(auf === id ? null : id)}
@@ -58,6 +58,7 @@ function Naechte({ z }: { z: Zusammenzug }) {
           </li>
         ))}
       </ol>
+      {z.tagesgaeste.length ? <p className="mt-4 font-semibold text-ink">Dazu nur tagsüber: {z.tagesgaeste.map((t) => `${t.tag} ${t.anzahl}`).join(", ")}</p> : null}
     </>
   );
 }

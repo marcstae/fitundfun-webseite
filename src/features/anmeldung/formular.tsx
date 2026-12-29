@@ -5,10 +5,9 @@ import Link from "next/link";
 import { Check, ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FamilyUnlock } from "@/features/familie/family-unlock";
-import { formatDateRangeWithDays } from "@/lib/datum";
 import { cn } from "@/lib/utils";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
-import { anrede, pruefen, skitage, SPORT, type Fehler, type Kontakt } from "./personen";
+import { anrede, aufenthaltText, pruefen, skitage, SPORT, type Fehler, type Kontakt } from "./personen";
 
 type Lager = { jahr: number; von: string; bis: string };
 const SCHRITTE = ["Kontakt", "Personen", "Absenden"] as const;
@@ -272,7 +271,7 @@ function Entfernen({ name, weg }: { name: string; weg: () => void }) {
 function Zusammenfassung({ person: p, lager, ganz = false }: { person: Eingabe; lager: Lager; ganz?: boolean }) {
   const n = skitage(p);
   const teile = [
-    p.anreise === lager.von && p.abreise === lager.bis ? "Ganze Woche" : formatDateRangeWithDays(p.anreise, p.abreise),
+    aufenthaltText(p, lager),
     p.sport ? SPORT[p.sport] : "",
     n ? `Skipass ${n} ${n === 1 ? "Tag" : "Tage"}` : "ohne Skipass",
     ...(ganz ? [p.vegetarisch ? "vegetarisch" : "", p.ausweis ? "mit Ausweis" : "", p.leiter ? "möglicher Leiter" : ""] : []),

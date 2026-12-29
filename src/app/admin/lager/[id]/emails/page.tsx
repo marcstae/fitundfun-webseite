@@ -8,10 +8,11 @@ import { GRUPPEN } from "@/features/rundmail/empfaenger";
 import { adressenListe, rundmailsListe } from "@/features/rundmail/queries";
 import { formatTag } from "@/lib/datum";
 import { lagerPfad } from "@/lib/pfade";
+import { BEREICHE } from "../../../bereiche";
 import { lagerTitel } from "../../../titel";
 import { LagerRahmen } from "../rahmen";
 
-export const generateMetadata = lagerTitel("E-Mails");
+export const generateMetadata = lagerTitel(BEREICHE.emails.titel);
 
 export default async function EmailsPage({ params }: { params: Promise<{ id: string }> }) {
   const daten = await planungLaden((await params).id);
@@ -43,7 +44,7 @@ export default async function EmailsPage({ params }: { params: Promise<{ id: str
             );
           })}
         </ul>
-      ) : <p className="mt-6 rounded-[1.5rem] border border-dashed border-ink/15 bg-white p-8 text-center text-muted">Noch keine E-Mails zum Lager {lager.jahr}.</p>}
+      ) : <p className="mt-6 rounded-[1.5rem] border border-dashed border-ink/15 bg-white p-8 text-center text-muted">Noch nichts verschickt. Hier schreibst du allen Familien auf einmal: die Einladung, eine Erinnerung oder die letzten Infos vor der Anreise.</p>}
     </LagerRahmen>
   );
 }

@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Anmeldung } from "../anmeldung/queries.ts";
+import type { Lagerplanung, Tarife } from "../planung/tarife.ts";
+import { rechnungslage, standVon, vorgeschlagen, type Inhalt, type Rechnung } from "./lage.ts";
+import { summe } from "./rechnen.ts";
+
+const alle = { name: "Alle", ab: 0, bis: null };
+const tarife = (woche: number | null): Tarife => ({ lager: [{ ...alle, woche, nacht: null }], skipass: [{ ...alle, ausweis: false, tage: Array(8).fill(10000) }], kurtaxe: [{ ...alle, nacht: 200 }], kartendepot: null });
+const konto = { name: "Lager", strasse: "Weg 1", plz: "8000", ort: "Zürich", iban: "CH9300762011623852957" };
+const planung = (mehr: Partial<Lagerplanung> = {}) => ({ tarife: tarife(50000), konto, zahlbar_bis: "2028-01-15", ...mehr }) as Lagerplanung;
+const lager = { datum_von: "2028-02-05", datum_bis: "2028-02-12" };
+const a = (id: string, mehr: Partial<Anmeldung> = {}, vorname = "Kim") => ({
+  id, status: "angemeldet", bestaetigt: "2027-12-01", ...mehr, kontakt: { vorname, nachname: "Muster", strasse: "Weg 2", plz: "5000", ort: "Aarau", email: `${id}@example.ch`, telefon: "" },
+  personen: [{ vorname, nachname: "Muster", geburtsdatum: "1990-01-01", anreise: "2028-02-05", abreise: "2028-02-12", sport: "", niveau: "", skipass_von: "", skipass_bis: "", ausweis: false, vegetarisch: false, allergien: "", leiter: false }],
+}) as unknown as Anmeldung;
+const r = (anmeldung: Anmeldung, mehr: Partial<Rechnung> = {}, p = planung()): Rechnung => {
+  const inhalt = vorgeschlagen(anmeldung, { lager, planung: p }) as Inhalt;
+  return { id: `r-${anmeldung.id}`, anmeldung: anmeldung.id, lager: "l", nummer: "", status: "entwurf", geprueft: "", gesendet: "", bezahlt: "", pdf: "", created: "", updated: "", ...inhalt, total: summe(inhalt.zeilen, inhalt.zusatz), stand_anmeldung: standVon(inhalt), ...mehr };
+};
+const lage = (anmeldungen: Anmeldung[], rechnungen: Rechnung[], p = planung(), heute = "2028-01-01") => rechnungslage({ lager, planung: p, anmeldungen, rechnungen, heute });
+const ids = (l: ReturnType<typeof lage>) => ({ neu: l.neu.map((x) => x.a.id), veraltet: l.veraltet.map((x) => x.r.id), ueberzaehlig: l.ueberzaehlig.map((x) => x.r.id) });
+
+test("Ein Entwurf entsteht mit der Zusage, genau einmal, und nie ohne Preise", () => {
+  const anmeldungen = [a("zugesagt"), a("wartet", { bestaetigt: "" }), a("weg", { status: "storniert" }), a("hat"), a("keine")];
+  const rechnungen = [r(anmeldungen[3]), r(anmeldungen[4], { status: "storniert", updated: "2027-12-05" })];
+  assert.deepEqual(ids(lage(anmeldungen, rechnungen)), { neu: ["zugesagt"], veraltet: [], ueberzaehlig: [] });
+  assert.equal(lage(anmeldungen, rechnungen, planung({ tarife: null })).neu.length, 0);
+});
+
+test("Abgesagt, storniert und doch dabei: Die neue Zusage ergibt wieder eine Rechnung", () => {
+  const storniert = (x: Anmeldung) => r(x, { status: "storniert", updated: "2027-12-05 10:00:00.000Z" });
+  const vorher = a("x", { bestaetigt: "2027-12-01 08:00:00.000Z" }), wieder = a("x", { bestaetigt: "2027-12-20 08:00:00.000Z" }), wartet = a("x", { bestaetigt: "" });
+  assert.deepEqual([vorher, wartet, wieder].map((x) => lage([x], [storniert(x)]).zuPruefen), [0, 0, 1]);
+  assert.equal(lage([wieder], [storniert(wieder), r(wieder, { status: "bezahlt" })]).neu.length, 0, "schon eine gültige");
+});
+
+test("Unberührte Entwürfe folgen Preisen, Frist und Anmeldung, geänderte nur nach Rückfrage", () => {
+  const x = a("x"), eigen = r(x, { zusatz: [{ text: "Rabatt", rappen: -5000 }] });
+  for (const p of [planung({ tarife: tarife(60000) }), planung({ zahlbar_bis: "2028-01-20" })]) {
+    assert.deepEqual(ids(lage([x], [r(x)], p)).veraltet, ["r-x"]);
+    assert.deepEqual(ids(lage([x], [eigen], p)).veraltet, []);
+    assert.equal(lage([x], [eigen], p).eintraege[0].geaendert, true);
+  }
+  assert.deepEqual(ids(lage([a("x", {}, "Robin")], [r(x)])).veraltet, ["r-x"]);
+  assert.deepEqual(ids(lage([x], [eigen])), { neu: [], veraltet: [], ueberzaehlig: [] });
+  // Die Frist eines Entwurfs ist von Hand verlängert: nicht zurücksetzen.
+  const laenger = lage([x], [r(x, { frist: "2028-02-28" })]);
+  assert.deepEqual([laenger.nachzufuehren, laenger.eintraege[0].geaendert], [0, false]);
+});
+
+test("Ohne Zusage braucht es keinen Entwurf, ausser jemand hat ihn bearbeitet oder er hat schon eine Nummer", () => {
+  const x = a("x", { bestaetigt: "" });
+  assert.deepEqual(ids(lage([x], [r(x)])).ueberzaehlig, ["r-x"]);
+  assert.equal(lage([x], [r(x, { nummer: "2028-001" })]).nachzufuehren, 0);
+  const eigen = lage([x], [r(x, { zusatz: [{ text: "Rabatt", rappen: -5000 }] })]);
+  assert.deepEqual([eigen.nachzufuehren, eigen.eintraege[0].fehlt], [0, "Die Anmeldung ist noch nicht bestätigt."]);
+});
+
+test("Geprüft gilt nur für genau das, was die Lagerleitung gesehen hat", () => {
+  const x = a("x"), ja = { geprueft: "2028-01-01" }, geprueft = (rechnung: Rechnung, p = planung(), heute?: string, wer = x) => lage([wer], [rechnung], p, heute).eintraege[0].geprueft;
+  assert.equal(geprueft(r(x)), false);
+  assert.equal(geprueft(r(x, ja)), true);
+  assert.equal(geprueft(r(x, ja), planung({ tarife: tarife(60000) })), false, "Preise geändert");
+  assert.equal(geprueft(r(x, ja), planung({ zahlbar_bis: "2028-01-20" })), false, "Frist geändert");
+  assert.equal(geprueft(r(x, ja), planung({ konto: null })), false, "Konto fehlt");
+  assert.equal(geprueft(r(x, ja), planung(), "2028-01-16"), false, "Frist vorbei");
+  assert.equal(geprueft(r(x, ja), planung(), undefined, a("x", {}, "Robin")), false, "Anmeldung geändert");
+  assert.equal(geprueft(r(x, ja), planung(), undefined, a("x", { bestaetigt: "" })), false, "Zusage zurückgenommen");
+  assert.equal(geprueft(r(x, { ...ja, status: "gesendet" })), false, "schon verschickt");
+});
+
+test("Verschickt: Eine neue Frist ist kein Grund zur Korrektur, andere Personen oder Preise schon", () => {
+  const x = a("x"), weg = r(x, { status: "gesendet", stand_anmeldung: r(x).stand_anmeldung });
+  assert.equal(lage([x], [weg], planung({ zahlbar_bis: "2028-01-30" })).eintraege[0].geaendert, false);
+  assert.equal(lage([x], [weg], planung({ tarife: tarife(60000) })).eintraege[0].geaendert, true);
+  assert.equal(lage([a("x", {}, "Robin")], [weg]).eintraege[0].geaendert, true);
+  // Rechnungen von vor dieser Regel haben eine andere Kennung: Stimmt der Inhalt, gibt es nichts zu melden.
+  assert.equal(lage([x], [{ ...weg, stand_anmeldung: "f".repeat(40) }]).eintraege[0].geaendert, false);
+});

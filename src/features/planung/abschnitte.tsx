@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { CockpitFehler, speichern } from "@/lib/cockpit";
 import { cn } from "@/lib/utils";
 import type { Vorschlag } from "./queries";
-import { ibanFehler, LEERE_TARIFE, LEERES_KONTO, rappenAus, rappenText, stufenFehler, type Konto, type Lagerplanung, type Tarife } from "./tarife";
+import { anschliessen, ibanFehler, LEERE_TARIFE, LEERES_KONTO, nachtpreis, rappenAus, rappenText, stufenFehler, type Konto, type Lagerplanung, type Stufe, type Tarife } from "./tarife";
 
 interface Props { lagerId: string; planung: Lagerplanung | null; vorschlag: Vorschlag; schliessen: () => void }
 type Felder = Omit<Lagerplanung, "id" | "lager">;
@@ -56,11 +56,13 @@ type Text = Record<string, string>;
 interface Formular { kartendepot: string; lager: Text[]; skipass: (Text & { ausweis: string })[]; kurtaxe: Text[] }
 
 const zahl = (n: number | null) => (n === null ? "" : String(n));
+/** Die Jüngsten zuoberst, eine Stufe mit Ausweis nach der gewöhnlichen im selben Alter. */
+const nachAlter = <T extends Stufe & { ausweis?: boolean }>(stufen: T[]) => [...stufen].sort((a, b) => a.ab - b.ab || Number(!!a.ausweis) - Number(!!b.ausweis));
 const formularAus = (t: Tarife): Formular => ({
   kartendepot: rappenText(t.kartendepot),
-  lager: t.lager.map((s) => ({ name: s.name, ab: zahl(s.ab), bis: zahl(s.bis), woche: rappenText(s.woche), nacht: rappenText(s.nacht) })),
-  skipass: t.skipass.map((s) => ({ name: s.name, ab: zahl(s.ab), bis: zahl(s.bis), ausweis: s.ausweis ? "ja" : "", ...Object.fromEntries(s.tage.map((r, i) => [`t${i + 1}`, rappenText(r)])) })),
-  kurtaxe: t.kurtaxe.map((s) => ({ name: s.name, ab: zahl(s.ab), bis: zahl(s.bis), nacht: rappenText(s.nacht) })),
+  lager: nachAlter(t.lager).map((s) => ({ name: s.name, ab: zahl(s.ab), bis: zahl(s.bis), woche: rappenText(s.woche), nacht: s.nacht === nachtpreis(s.woche) ? "" : rappenText(s.nacht) })),
+  skipass: nachAlter(t.skipass).map((s) => ({ name: s.name, ab: zahl(s.ab), bis: zahl(s.bis), ausweis: s.ausweis ? "ja" : "", ...Object.fromEntries(s.tage.map((r, i) => [`t${i + 1}`, rappenText(r)])) })),
+  kurtaxe: nachAlter(t.kurtaxe).map((s) => ({ name: s.name, ab: zahl(s.ab), bis: zahl(s.bis), nacht: rappenText(s.nacht) })),
 });
 
 function tarifeAus(f: Formular): Tarife | string {
@@ -77,9 +79,9 @@ function tarifeAus(f: Formular): Tarife | string {
     kurtaxe: f.kurtaxe.map((s) => ({ ...stufe(s), nacht: geld(s.nacht, "Kurtaxe") })),
     kartendepot: geld(f.kartendepot, "Kartendepot"),
   };
-  for (const [wo, stufen] of [["Lagerkosten", tarife.lager], ["Skipass", tarife.skipass], ["Kurtaxe", tarife.kurtaxe]] as const) {
-    const f = stufenFehler(stufen);
-    if (f) fehler ||= `${wo}: ${f}`;
+  for (const [wo, zeilen, stufen] of [["Lagerkosten", f.lager, tarife.lager], ["Skipass", f.skipass, tarife.skipass], ["Kurtaxe", f.kurtaxe, tarife.kurtaxe]] as const) {
+    const ohne = zeilen.find((z, i) => !z.ausweis && !z.bis && zeilen.slice(i + 1).some((x) => !x.ausweis)), falsch = ohne ? `Bis zu welchem Alter gilt «${ohne.name || "die neue Stufe"}»?` : stufenFehler(stufen);
+    if (falsch) fehler ||= `${wo}: ${falsch}`;
   }
   return fehler || tarife;
 }
@@ -93,7 +95,8 @@ export function PreiseFormular({ lagerId, planung, vorschlag, schliessen }: Prop
   };
   return (
     <div className="space-y-7" inert={saving}>
-      <Tabelle titel="Lagerkosten"><Stufen zeilen={f.lager} setZeilen={(lager) => setze({ lager })} spalten={[["woche", "Ganze Woche"], ["nacht", "Pro Nacht"]]} /></Tabelle>
+      <Tabelle titel="Lagerkosten"><Stufen zeilen={f.lager} setZeilen={(lager) => setze({ lager })} spalten={[["woche", "Ganze Woche"], ["nacht", "Pro Nacht"]]} vonSelbst={(z) => rappenText(nachtpreis(rappenAus(z.woche ?? "") ?? null))} />
+        <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">«Pro Nacht» gilt nur für Personen, die nicht die ganze Woche bleiben, zusammen nie mehr als die ganze Woche. Grau ist von selbst gerechnet: ein Siebtel der Woche, auf 10 Franken aufgerundet. Trag nur etwas ein, wenn es anders sein soll.</p></Tabelle>
       <Tabelle titel="Skipass">
         <Stufen zeilen={f.skipass} setZeilen={(skipass) => setze({ skipass: skipass as Formular["skipass"] })} ausweis
           spalten={Array.from({ length: 8 }, (_, i) => [`t${i + 1}`, i ? `${i + 1} Tage` : "1 Tag"])} />
@@ -130,26 +133,31 @@ export function KontoFormular({ lagerId, planung, vorschlag, schliessen }: Props
 const Feld = ({ id, label, className, children }: { id: string; label: string; className?: string; children: React.ReactNode }) => <div className={cn("space-y-2", className)}><Label htmlFor={id}>{label}</Label>{children}</div>;
 const Tabelle = ({ titel, children }: { titel: string; children: React.ReactNode }) => <div><h3 className="mb-3 font-display text-xl text-ink">{titel}</h3>{children}</div>;
 
-function Stufen({ zeilen, setZeilen, spalten, ausweis }: { zeilen: Text[]; setZeilen: (zeilen: Text[]) => void; spalten: (readonly [string, string])[] | string[][]; ausweis?: boolean }) {
+/** `vonSelbst`: was in der letzten Spalte gilt, solange dort nichts steht. */
+function Stufen({ zeilen, setZeilen: melde, spalten, ausweis, vonSelbst }: { zeilen: Text[]; setZeilen: (zeilen: Text[]) => void; spalten: (readonly [string, string])[] | string[][]; ausweis?: boolean; vonSelbst?: (zeile: Text) => string }) {
+  const setZeilen = (neu: Text[]) => melde(anschliessen(neu)), letzte = zeilen.findLastIndex((z) => !z.ausweis);
   const setze = (i: number, neu: Text) => setZeilen(zeilen.map((z, n) => (n === i ? { ...z, ...neu } : z)));
-  const zelle = (z: Text, i: number, feld: string, label: string, breite: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <td className="py-1 pr-2"><Input aria-label={`${label}, ${z.name}`} autoComplete="off" value={z[feld] ?? ""} onChange={(e) => setze(i, { [feld]: e.target.value })} className={cn("h-11 px-3", breite)} {...extra} /></td>
+  const eingabe = (z: Text, i: number, feld: string, label: string, breite: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <Input aria-label={`${label}, ${z.name}`} autoComplete="off" value={z[feld] ?? ""} onChange={(e) => setze(i, { [feld]: e.target.value })} className={cn("h-11 px-3", breite)} {...extra} />
   );
   return (
     <div>
       <div className="-mx-5 overflow-x-auto px-5 sm:-mr-7 sm:ml-0 sm:pl-0 sm:pr-7">
         <table className="text-left text-sm">
           <thead><tr className="text-muted">
-            {["Stufe", "Alter von", "bis", ...(ausweis ? ["Mit Ausweis"] : []), ...spalten.map(([, label]) => label), ""].map((t, i) => <th key={i} scope="col" className="whitespace-nowrap pb-1 pr-2 font-semibold">{t}</th>)}
+            {["Stufe", "Alter", ...(ausweis ? ["Mit Ausweis"] : []), ...spalten.map(([, label]) => label), ""].map((t, i) => <th key={i} scope="col" className="whitespace-nowrap pb-1 pr-2 font-semibold">{t}</th>)}
           </tr></thead>
           <tbody>
             {zeilen.map((z, i) => (
               <tr key={i}>
-                {zelle(z, i, "name", "Stufe", "w-36")}
-                {zelle(z, i, "ab", "Alter von", "w-16", { inputMode: "numeric" })}
-                {zelle(z, i, "bis", "Alter bis", "w-16", { inputMode: "numeric", placeholder: "∞" })}
+                <td className="py-1 pr-2">{eingabe(z, i, "name", "Stufe", "w-28 sm:w-36")}</td>
+                <td className="py-1 pr-2"><span className="flex items-center gap-1.5 whitespace-nowrap font-semibold tabular-nums text-ink">
+                  {z.ausweis ? <>{eingabe(z, i, "ab", "Alter von", "w-12 px-2 text-center", { inputMode: "numeric" })} bis {eingabe(z, i, "bis", "Alter bis", "w-12 px-2 text-center", { inputMode: "numeric" })}</>
+                    : i === letzte ? (zeilen.length === 1 || z.ab === "0" ? "alle" : z.ab ? `ab ${z.ab}` : "")
+                    : <><span className="min-w-11 text-right">{z.ab ? `${z.ab} bis` : "bis"}</span>{eingabe(z, i, "bis", "Alter bis", "w-12 px-2 text-center", { inputMode: "numeric" })}</>}
+                </span></td>
                 {ausweis ? <td className="py-1 pr-2 text-center"><input type="checkbox" aria-label={`Nur mit Ausweis, ${z.name}`} checked={z.ausweis === "ja"} onChange={(e) => setze(i, { ausweis: e.target.checked ? "ja" : "" })} className="size-5 accent-[var(--color-accent)]" /></td> : null}
-                {spalten.map(([feld, label]) => <React.Fragment key={feld}>{zelle(z, i, feld, label, ausweis ? "w-[4.25rem] px-2 text-right" : "w-20 text-right", { inputMode: "decimal" })}</React.Fragment>)}
+                {spalten.map(([feld, label], n) => <td key={feld} className="py-1 pr-2">{eingabe(z, i, feld, label, ausweis ? "w-[4.25rem] px-2 text-right" : "w-20 text-right", { inputMode: "decimal", placeholder: n === spalten.length - 1 ? vonSelbst?.(z) : undefined })}</td>)}
                 <td><button type="button" disabled={zeilen.length === 1} onClick={() => setZeilen(zeilen.filter((_, n) => n !== i))} className={ICON_BUTTON} aria-label={`Stufe ${z.name} entfernen`}><Trash2 className="size-4" /></button></td>
               </tr>
             ))}

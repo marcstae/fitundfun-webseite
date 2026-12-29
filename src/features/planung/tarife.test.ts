@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ibanFehler, LEERE_TARIFE, rappenAus, rappenText, stufeFuer, stufenFehler } from "./tarife.ts";
+import { anschliessen, ibanFehler, LEERE_TARIFE, rappenAus, rappenText, stufeFuer, stufenFehler } from "./tarife.ts";
 
 test("Altersstufen: Grenzen, Ausweis und Lücken", () => {
   const { lager } = LEERE_TARIFE;
@@ -10,6 +10,16 @@ test("Altersstufen: Grenzen, Ausweis und Lücken", () => {
   for (const t of [LEERE_TARIFE.lager, LEERE_TARIFE.skipass, LEERE_TARIFE.kurtaxe, skipass]) assert.equal(stufenFehler(t), null);
   assert.match(stufenFehler([{ name: "a", ab: 0, bis: 10 }, { name: "b", ab: 12, bis: null }])!, /11 Jahre fehlt/);
   assert.match(stufenFehler([{ name: "a", ab: 0, bis: 10 }, { name: "b", ab: 10, bis: null }])!, /10 Jahren passen zwei/);
+});
+
+test("Alter: Eingegeben wird nur «bis», der Rest schliesst von selbst an", () => {
+  const kurz = (stufen: Record<string, string>[]) => anschliessen(stufen).map((s) => `${s.ab}-${s.bis}${s.ausweis ? "A" : ""}`).join(" ");
+  assert.equal(kurz([{ ab: "", bis: "3" }, { ab: "99", bis: "20" }, { ab: "", bis: "60" }]), "0-3 4-20 21-", "die letzte ist nach oben offen");
+  // Skipass wie in den bisherigen Lagern: Lernende mit Ausweis gelten neben den Erwachsenen.
+  assert.equal(kurz([{ ab: "0", bis: "5" }, { ab: "6", bis: "16" }, { ab: "17", bis: "64" }, { ab: "17", bis: "24", ausweis: "ja" }, { ab: "65", bis: "" }]), "0-5 6-16 17-64 17-24A 65-");
+  assert.equal(kurz([{ ab: "0", bis: "3" }, { ab: "4", bis: "" }, { ab: "", bis: "" }]), "0-3 4- -", "eine neue Stufe zuunterst: Die vorige braucht jetzt ein Alter");
+  assert.equal(kurz([{ ab: "0", bis: "" }]), "0-");
+  assert.equal(kurz([{ ab: "17", bis: "24", ausweis: "ja" }]), "17-24A");
 });
 
 test("Beträge lesen und schreiben ohne Rundungsfehler", () => {

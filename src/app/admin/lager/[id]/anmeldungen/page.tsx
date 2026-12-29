@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, CheckCircle2, ChevronRight, ClipboardCheck, Plus, TriangleAlert } from "lucide-react";
+import { ArrowRight, ChevronRight, Plus, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { besonderes } from "@/features/anmeldung/besonderes";
 import { ExcelKnopf } from "@/features/anmeldung/excel-knopf";
@@ -13,53 +13,57 @@ import { lageLaden } from "@/features/planung/queries";
 import { lagerPfad, schrittPfad } from "@/lib/pfade";
 import { cn } from "@/lib/utils";
 import { Anmeldesatz } from "../../../anmeldesatz";
+import { BEREICHE } from "../../../bereiche";
+import { Erledigt, Gruppe } from "../../../gruppe";
 import { lagerTitel } from "../../../titel";
 import { LagerRahmen } from "../rahmen";
 
-export const generateMetadata = lagerTitel("Anmeldungen");
+export const generateMetadata = lagerTitel(BEREICHE.anmeldungen.titel);
 
 const ZEIT = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default async function AnmeldungenPage({ params }: { params: Promise<{ id: string }> }) {
-  const daten = await lageLaden((await params).id);
+export default async function AnmeldungenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ansicht?: string }> }) {
+  const daten = await lageLaden((await params).id), zahlen = (await searchParams).ansicht === "zahlen";
   if (!daten) notFound();
-  const { lager, planung, stand } = daten;
+  const { lager, planung, stand } = daten, pfad = lagerPfad(lager.id, "anmeldungen");
   const alle = await anmeldungenListe(lager.id), post = await offenePost("anmeldungen", alle);
-  const aktiv = alle.filter((a) => a.status === "angemeldet"), offen = zuPruefen(alle), doppelt = moeglicheDoppel(alle);
+  const aktiv = alle.filter((a) => a.status === "angemeldet"), offen = zuPruefen(alle), doppelt = moeglicheDoppel(alle), mailFehlt = new Set(post.map((m) => m.bezug));
+  const bestaetigt = aktiv.filter((a) => a.bestaetigt).sort((a, b) => a.kontakt.nachname.localeCompare(b.kontakt.nachname, "de-CH"));
   const zeitraum = { von: lager.datum_von.slice(0, 10), bis: lager.datum_bis.slice(0, 10) };
   const excel = aktiv.length ? await naechsteVersion(lager.id, excelListe(lager, alle).stand) : null;
-  const personen = (l: Anmeldung[]) => l.reduce((s, a) => s + a.personen.length, 0);
-  const reihen = (l: Anmeldung[]) => l.map((a) => <Reihe key={a.id} a={a} zeitraum={zeitraum} doppelt={doppelt.has(a.id)} mailProblem={post.some((m) => m.bezug === a.id)} />);
+  const reihen = (l: Anmeldung[]) => l.map((a) => <Reihe key={a.id} a={a} zeitraum={zeitraum} doppelt={doppelt.has(a.id)} mailProblem={mailFehlt.has(a.id)} />);
+  const ohneMail = bestaetigt.filter((a) => mailFehlt.has(a.id)), fertig = bestaetigt.filter((a) => !mailFehlt.has(a.id)), storniert = alle.filter((a) => a.status === "storniert");
 
   return (
     <LagerRahmen id={lager.id} bereich="anmeldungen">
       <Anmeldesatz stand={stand}><Link href={schrittPfad(lager.id, "anmeldung")} aria-label={`${planung?.anmeldung_ab ? "Ändern" : "Einrichten"}: Anmeldezeitraum`} className="-my-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline">{planung?.anmeldung_ab ? "Ändern" : "Einrichten"}</Link></Anmeldesatz>
-      <div className="flex flex-wrap gap-2">
-        {excel ? <ExcelKnopf lagerId={lager.id} {...excel} /> : null}
-        <Button asChild variant="outline" className="bg-white"><Link href={lagerPfad(lager.id, "anmeldungen", "neu")}><Plus /> Von Hand erfassen</Link></Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Zwei Aufgaben, zwei Ansichten: Anmeldungen abarbeiten oder das Lager planen. */}
+        {aktiv.length && zeitraum.von ? (
+          <nav aria-label="Ansicht" className="flex w-full rounded-full border border-ink/10 bg-white p-1 sm:w-auto">
+            {([["Liste", pfad, !zahlen], ["Zahlen fürs Lager", `${pfad}?ansicht=zahlen`, zahlen]] as const).map(([titel, href, an]) => (
+              <Link key={titel} href={href} aria-current={an ? "page" : undefined} className={cn("inline-flex min-h-10 flex-1 items-center justify-center whitespace-nowrap rounded-full px-5 text-sm font-bold", an ? "bg-ink text-white" : "text-muted hover:text-ink")}>{titel}</Link>
+            ))}
+          </nav>
+        ) : <span />}
+        <div className="flex flex-wrap gap-2">
+          {excel ? <ExcelKnopf lagerId={lager.id} {...excel} /> : null}
+          <Button asChild variant="outline" className="bg-white"><Link href={`${pfad}/neu`}><Plus /> Von Hand erfassen</Link></Button>
+        </div>
       </div>
 
-      {offen.length ? (
-        <section className="mt-5 overflow-hidden rounded-[1.5rem] border-2 border-amber-400 bg-amber-50">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:px-6">
-            <ClipboardCheck className="size-8 shrink-0 text-amber-800" aria-hidden />
-            <h2 className="min-w-0 flex-1 basis-48 font-display text-xl leading-tight text-ink sm:text-2xl">{offen.length === 1 ? "1 Anmeldung wartet" : `${offen.length} Anmeldungen warten`} auf deine Bestätigung</h2>
-            <Button asChild variant="success" className="w-full sm:w-auto"><Link href={lagerPfad(lager.id, "anmeldungen", offen[0].id)}>Jetzt prüfen <ArrowRight /></Link></Button>
-          </div>
-          <ul className="divide-y divide-ink/[0.07] border-t border-amber-300 bg-white">{reihen(offen)}</ul>
-        </section>
-      ) : aktiv.length ? (
-        <p className="mt-6 flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 font-bold text-emerald-900"><CheckCircle2 className="size-5 shrink-0" aria-hidden /> Alle Anmeldungen sind bestätigt</p>
-      ) : null}
-
-      {aktiv.length && zeitraum.von ? <Uebersicht z={zusammenzug(aktiv.flatMap((a) => a.personen), zeitraum, planung?.tarife ?? null)} offen={personen(offen)} /> : null}
-
-      {([["Bestätigt", aktiv.filter((a) => a.bestaetigt)], ["Storniert", alle.filter((a) => a.status === "storniert")]] as const).map(([titel, liste]) => liste.length ? (
-        <section key={titel} className="mt-8">
-          <h2 className="px-1 font-display text-2xl text-ink">{titel} <span className="text-muted">{liste.length}</span></h2>
-          <ul className="mt-3 divide-y divide-ink/[0.07] overflow-hidden rounded-[1.5rem] border border-ink/10 bg-white">{reihen(liste)}</ul>
-        </section>
-      ) : null)}
+      {zahlen && aktiv.length && zeitraum.von ? (
+        <Uebersicht z={zusammenzug(aktiv.flatMap((a) => a.personen), zeitraum, planung?.tarife ?? null)} offen={offen.reduce((s, a) => s + a.personen.length, 0)} />
+      ) : (
+        <>
+          {aktiv.length && !offen.length ? <Erledigt>Nichts zu bestätigen</Erledigt> : null}
+          <Gruppe art="tun" titel="Zu bestätigen" text="Noch ohne Zusage, die älteste zuerst" anzahl={offen.length}
+            aktion={offen.length ? <Button asChild variant="success" className="w-full sm:w-auto"><Link href={`${pfad}/${offen[0].id}`}>Jetzt prüfen <ArrowRight /></Link></Button> : null}>{reihen(offen)}</Gruppe>
+          <Gruppe art="problem" titel="Mail nicht angekommen" text="Bestätigt, aber eine Mail kam nicht an. Antippen und nochmals senden" anzahl={ohneMail.length}>{reihen(ohneMail)}</Gruppe>
+          <Gruppe art="fertig" titel="Bestätigt" text="Zusage verschickt, nach Nachname" anzahl={fertig.length}>{reihen(fertig)}</Gruppe>
+          <Gruppe art="weg" titel="Storniert" text="Zählen nirgends mit" anzahl={storniert.length}>{reihen(storniert)}</Gruppe>
+        </>
+      )}
       {alle.length ? null : <p className="mt-6 rounded-[1.5rem] border border-dashed border-ink/15 bg-white p-8 text-center text-muted">Noch keine Anmeldungen für das Lager {lager.jahr}.</p>}
     </LagerRahmen>
   );

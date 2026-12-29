@@ -17,6 +17,14 @@ test("Zusammenzug zählt Nächte, Skipässe je Stufe, Gruppen und Essen", () => 
   assert.deepEqual(z.leiter, [{ name: "Kurz Muster", sport: "Snowboard" }]);
 });
 
+test("Zusammenzug mit Ausnahmen: Wer nur tagsüber kommt, isst mit, schläft aber nicht", () => {
+  const ohne = { skipass_von: "", skipass_bis: "" };
+  const z = zusammenzug([p({}), p({ anreise: "2028-02-09", abreise: "2028-02-09", ...ohne }), p({ weg: ["2028-02-08"], pause: ["2028-02-08"] }), p({ ohne_nacht: ["2028-02-09"], ...ohne }), p({ anreise: LAGER.bis, abreise: LAGER.bis, ...ohne })], LAGER, null);
+  assert.deepEqual(z.naechte.map((n) => `${n.tag}${n.anzahl}`), ["Sa3", "So3", "Mo2", "Di2", "Mi2", "Do3", "Fr3"]);
+  assert.deepEqual(z.tagesgaeste, [{ tag: "Mi", anzahl: 1 }, { tag: "Sa", anzahl: 1 }]);
+  assert.deepEqual(z.skipaesse.map((s) => [s.anzahl, s.tage, s.zeitraum]), [[1, 6, "So–Fr"], [1, 5, "So, Mo, Mi, Do, Fr"]]);
+});
+
 test("Export: keine Formeln, Anführungszeichen und Umbrüche bleiben heil", () => {
   assert.equal(csvZeile(['=HYPERLINK("x")', "+41 79", "-1", "@a", 'Sagt "Hoi"', "a\nb;c", true, false, -5]), `"'=HYPERLINK(""x"")";"+41 79";"'-1";"'@a";"Sagt ""Hoi""";"a\nb;c";"ja";"";"-5"`);
 });

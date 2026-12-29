@@ -37,7 +37,7 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 | Porkbun-Konto | Registrar von `fitund.fun`: Nameserver, DS-Eintrag, Verlängerung (Auto-Renew an) |
 | Google Search Console | Domain-Property `fitund.fun`, Sitemap, Indexierung |
 | SMTP2GO | Versand aller Mails, eigener SMTP-Benutzer für die Website, Versandprotokoll |
-| Cockpit (`/admin`) | Anmeldungen, Rechnungen, E-Mails, Inhalte, Lagerpasswort, Statistik, Backups. Konten in PocketBase. |
+| Cockpit (`/admin`) | Anmeldungen, Rechnungen, E-Mail an Familien, Inhalte, Lagerpasswort, Statistik, Backups. Konten in PocketBase. |
 
 ## 3. Routinen
 

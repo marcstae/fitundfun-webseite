@@ -1,3 +1,6 @@
+import { formatDateRangeWithDays, formatTagMitWochentag } from "../../lib/datum.ts";
+import { rappenAus } from "../planung/tarife.ts";
+
 /** Eine Anmeldung gilt für eine Familie: einmal Kontakt, dazu beliebig viele Personen. Tage immer als YYYY-MM-DD. */
 export interface Kontakt {
   vorname: string;
@@ -25,7 +28,18 @@ export interface Person {
   vegetarisch: boolean;
   allergien: string;
   leiter: boolean;
+  // Ausnahmen trägt nur die Lagerleitung ein. Fehlen sie, gilt der übliche Fall.
+  /** Tage zwischen An- und Abreise, an denen jemand nicht da ist. */
+  weg?: string[];
+  /** Nächte, die jemand nicht im Haus schläft, obwohl er am Tag davor und danach da ist. Es steht der Tag, an dem sie beginnen. */
+  ohne_nacht?: string[];
+  /** Tage ohne Skipass zwischen dem ersten und dem letzten. */
+  pause?: string[];
+  /** Eigener Preis in Rappen statt des berechneten. */
+  preis?: Partial<Record<Preisart, number>>;
 }
+export const PREISART = { lager: "Lager", skipass: "Skipass", kurtaxe: "Kurtaxe" } as const;
+export type Preisart = keyof typeof PREISART;
 
 export const SPORT = { ski: "Ski", snowboard: "Snowboard" } as const;
 export const NIVEAU = { anfaenger: "Anfänger", mittel: "Mittel", fortgeschritten: "Fortgeschritten" } as const;
@@ -39,8 +53,47 @@ export function tage(von: string, bis: string): string[] {
   return Array.from({ length: Math.round((ende - start) / TAG_MS) + 1 }, (_, i) => new Date(start + i * TAG_MS).toISOString().slice(0, 10));
 }
 
-export const naechte = (p: Pick<Person, "anreise" | "abreise">) => Math.max(0, tage(p.anreise, p.abreise).length - 1);
-export const skitage = (p: Pick<Person, "skipass_von" | "skipass_bis">) => tage(p.skipass_von, p.skipass_bis).length;
+type Aufenthalt = Pick<Person, "anreise" | "abreise" | "weg" | "ohne_nacht">;
+type Skipass = Pick<Person, "skipass_von" | "skipass_bis" | "pause">;
+const folgetag = (tag: string) => new Date(Date.parse(tag) + TAG_MS).toISOString().slice(0, 10);
+
+/** Einzige Stelle, die weiss, wer wann da ist, schläft und fährt: für Ansicht, PDF, Excel, Küche und Rechnung. */
+export const istDa = (p: Aufenthalt, tag: string) => !!p.anreise && p.anreise <= tag && tag <= p.abreise && !p.weg?.includes(tag);
+/** Die Nacht, die an diesem Tag beginnt. */
+export const schlaeft = (p: Aufenthalt, tag: string) => istDa(p, tag) && istDa(p, folgetag(tag)) && !p.ohne_nacht?.includes(tag);
+export const aufPiste = (p: Skipass, tag: string) => !!p.skipass_von && p.skipass_von <= tag && tag <= p.skipass_bis && !p.pause?.includes(tag);
+export const naechte = (p: Aufenthalt) => tage(p.anreise, p.abreise).filter((tag) => schlaeft(p, tag)).length;
+export const skitage = (p: Skipass) => tage(p.skipass_von, p.skipass_bis).filter((tag) => aufPiste(p, tag)).length;
+export const ganzeWoche = (p: Aufenthalt, lager: { von: string; bis: string }) => p.anreise === lager.von && p.abreise === lager.bis && naechte(p) === tage(lager.von, lager.bis).length - 1;
+
+/** «Ganze Woche», «Di 8. – Do 10. Februar», «Sa 5. – Sa 12. Februar, 4 Nächte» oder «Mi 9. Feb, ohne Übernachtung». */
+export function aufenthaltText(p: Aufenthalt, lager: { von: string; bis: string }): string {
+  if (ganzeWoche(p, lager)) return "Ganze Woche";
+  const n = naechte(p), bereich = p.anreise === p.abreise ? formatTagMitWochentag(p.anreise) : formatDateRangeWithDays(p.anreise, p.abreise);
+  return n && n === tage(p.anreise, p.abreise).length - 1 ? bereich : `${bereich}, ${n ? `${n} ${n === 1 ? "Nacht" : "Nächte"}` : "ohne Übernachtung"}`;
+}
+
+/** Ein Aufenthalt als angekreuzte Tage, Nächte und Pistentage, wie ihn die Lagerleitung eintippt. */
+export interface Raster { da: string[]; nacht: string[]; piste: string[] }
+export const rasterAus = (p: Aufenthalt & Skipass, lager: { von: string; bis: string }): Raster => {
+  const woche = tage(lager.von, lager.bis);
+  return { da: woche.filter((t) => istDa(p, t)), nacht: woche.filter((t) => schlaeft(p, t)), piste: woche.filter((t) => aufPiste(p, t)) };
+};
+/** Ohne den Tag gibt es weder die Nächte davor und danach noch die Piste. Kommt er dazu, füllt sich, was er unterbrochen hat. */
+export function rasterUmschalten(r: Raster, art: keyof Raster, tag: string): Raster {
+  const an = r[art].includes(tag), ohne = (l: string[], ...weg: string[]) => l.filter((t) => !weg.includes(t)), mit = (l: string[], ...neu: string[]) => [...new Set([...l, ...neu])].sort();
+  if (art !== "da") return { ...r, [art]: an ? ohne(r[art], tag) : mit(r[art], tag) };
+  const davor = new Date(Date.parse(tag) - TAG_MS).toISOString().slice(0, 10);
+  return an ? { da: ohne(r.da, tag), nacht: ohne(r.nacht, tag, davor), piste: ohne(r.piste, tag) }
+    : { piste: r.piste.some((t) => t < tag) && r.piste.some((t) => t > tag) ? mit(r.piste, tag) : r.piste, da: mit(r.da, tag), nacht: mit(r.nacht, ...(r.da.includes(davor) ? [davor] : []), ...(r.da.includes(folgetag(tag)) ? [tag] : [])) };
+}
+export function ausRaster({ da, nacht, piste }: Raster): Aufenthalt & Skipass {
+  const luecken = (l: string[]) => tage(l[0] ?? "", l.at(-1) ?? "").filter((t) => !l.includes(t));
+  return {
+    anreise: da[0] ?? "", abreise: da.at(-1) ?? "", weg: luecken(da), ohne_nacht: da.filter((t) => da.includes(folgetag(t)) && !nacht.includes(t)),
+    skipass_von: piste[0] ?? "", skipass_bis: piste.at(-1) ?? "", pause: luecken(piste),
+  };
+}
 
 /** Alter an einem Tag. Wer am 29. Februar Geburtstag hat, wird in anderen Jahren am 1. März älter. */
 export function alterAm(geburtsdatum: string, tag: string): number {
@@ -77,8 +130,14 @@ const ausWahl = <T extends string>(wert: unknown, wahl: Record<T, string>): T | 
 /** So streng wie PocketBase: Was hier durchgeht und dort scheitert, sähe für die Familie wie ein Ausfall aus. */
 const EMAIL = /^[\p{L}\d!#$%&'*+/=?^_`{|}~-]+(\.[\p{L}\d!#$%&'*+/=?^_`{|}~-]+)*@([\p{L}\d]([\p{L}\d-]*[\p{L}\d])?\.)+\p{L}([\p{L}\d-]*\p{L})$/u;
 
-/** Eingaben bereinigen und prüfen. Dieselbe Prüfung läuft im Formular und auf dem Server. */
-export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute: string): { angaben: Angaben; fehler: Fehler } {
+/** Höchstens 10'000 Franken: Mehr ist ein Tippfehler. */
+const eigenerPreis = (wert: unknown) => { const r = typeof wert === "string" ? rappenAus(wert) : wert; return typeof r === "number" && Number.isSafeInteger(r) && r >= 0 && r <= 1_000_000 ? r : undefined; };
+
+/**
+ * Eingaben bereinigen und prüfen. Dieselbe Prüfung läuft im Formular und auf dem Server. Ausnahmen und eigene Preise nimmt
+ * sie nur mit `cockpit` an: Über das Formular der Familien fallen sie weg, egal, was jemand mitschickt.
+ */
+export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute: string, cockpit = false): { angaben: Angaben; fehler: Fehler } {
   const fehler: Fehler = {};
   const e = (roh ?? {}) as { kontakt?: Record<string, unknown>; personen?: unknown; bemerkung?: unknown };
   const k = e.kontakt ?? {};
@@ -112,10 +171,25 @@ export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute
     else if (person.geburtsdatum > heute || alterAm(person.geburtsdatum, heute) > 110) melden("geburtsdatum", "Datum prüfen");
     if (sport && !person.niveau) melden("niveau", "Niveau wählen");
     if (!person.anreise || !person.abreise) melden("anreise", "An- und Abreise wählen");
-    else if (person.abreise <= person.anreise) melden("anreise", "Abreise muss nach der Anreise sein");
+    else if (person.abreise < person.anreise || (!cockpit && person.abreise === person.anreise)) melden("anreise", "Abreise muss nach der Anreise sein");
+    if (cockpit) {
+      const liste = (wert: unknown, passt: (tag: string) => boolean) => (Array.isArray(wert) ? [...new Set(wert.map(lagertag))].filter((t) => t && passt(t)).sort() : []);
+      // Nur ablegen, was vom Üblichen abweicht.
+      const ablegen = (feld: "weg" | "ohne_nacht" | "pause", tage: string[]) => { if (tage.length) person[feld] = tage; };
+      ablegen("weg", liste(p.weg, (t) => person.anreise < t && t < person.abreise));
+      ablegen("ohne_nacht", liste(p.ohne_nacht, (t) => schlaeft(person, t)));
+      ablegen("pause", liste(p.pause, (t) => person.skipass_von < t && t < person.skipass_bis));
+      const preis: NonNullable<Person["preis"]> = {};
+      for (const [art, wert] of Object.entries((p.preis ?? {}) as Record<string, unknown>)) {
+        if (!Object.hasOwn(PREISART, art) || wert === "" || wert === null || wert === undefined) continue;
+        const r = eigenerPreis(wert);
+        if (r === undefined) melden(`preis.${art}`, "Betrag prüfen"); else preis[art as Preisart] = r;
+      }
+      if (Object.keys(preis).length) person.preis = preis;
+    }
     if (!!person.skipass_von !== !!person.skipass_bis) melden("skipass_von", "Skipass-Tage wählen");
     else if (person.skipass_von && person.skipass_bis < person.skipass_von) melden("skipass_von", "Letzter Tag liegt vor dem ersten");
-    else if (person.skipass_von && (person.skipass_von < person.anreise || person.skipass_bis > person.abreise)) melden("skipass_von", "Skipass liegt ausserhalb des Aufenthalts");
+    else if (tage(person.skipass_von, person.skipass_bis).some((t) => aufPiste(person, t) && !istDa(person, t))) melden("skipass_von", "Skipass liegt ausserhalb des Aufenthalts");
     return person;
   });
   return { angaben: { kontakt, personen, bemerkung: text(e.bemerkung, 2000) }, fehler };

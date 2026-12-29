@@ -8,12 +8,11 @@ import { DirtySaveBar, useFormular } from "@/components/edit/save-dialog";
 import { ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { rappenAus, rappenText } from "@/features/planung/tarife";
+import { franken, rappenAus, rappenText } from "@/features/planung/tarife";
 import { cn } from "@/lib/utils";
 import { speichern } from "./actions";
-import { Schritte } from "./knoepfe";
-import type { Rechnung } from "./queries";
-import { franken, summe, type Adresse, type Zeile } from "./rechnen";
+import type { Rechnung } from "./lage";
+import { summe, type Adresse, type Zeile } from "./rechnen";
 
 const ARTEN = [["lager", "Lager"], ["skipass", "Skipass"], ["kurtaxe", "Kurtaxe"]] as const;
 type Art = (typeof ARTEN)[number][0];
@@ -30,7 +29,8 @@ const aus = (r: Rechnung): Formular => ({
   zusatz: r.zusatz.map((z) => ({ text: z.text, betrag: rappenText(z.rappen) })),
 });
 
-export function RechnungEditor({ rechnung: r, fehlt }: { rechnung: Rechnung; fehlt: string }) {
+/** `gesperrt`: Der Entwurf wird gerade nachgeführt, Getipptes ginge verloren. `children`: der Entscheid. Er verschwindet, solange etwas ungespeichert ist, sonst gälte er dem alten Stand. */
+export function RechnungEditor({ rechnung: r, gesperrt, children }: { rechnung: Rechnung; gesperrt: boolean; children: React.ReactNode }) {
   const router = useRouter();
   const start = React.useMemo(() => aus(r), [r]);
   const { wert: f, setWert, dirty, alsGespeichert } = useFormular(start);
@@ -61,8 +61,7 @@ export function RechnungEditor({ rechnung: r, fehlt }: { rechnung: Rechnung; feh
     <div className={cn("space-y-2", className)}><Label htmlFor={`an-${id}`}>{label}</Label><Input id={`an-${id}`} autoComplete="off" value={f.an[id]} onChange={(e) => setze({ an: { ...f.an, [id]: e.target.value } })} /></div>
   );
   return (
-    <div className="space-y-5">
-      <Schritte id={r.id} lager={r.lager} status="entwurf" nummer={r.nummer} fehlt={fehlt} gesperrt={dirty} email={r.email} />
+    <div className="space-y-5" inert={saving || gesperrt}>
       <section className={KARTE}>
         <ul className="divide-y divide-ink/[0.07]">
           {r.zeilen.map((z, i) => (
@@ -97,7 +96,7 @@ export function RechnungEditor({ rechnung: r, fehlt }: { rechnung: Rechnung; feh
         {adresse("name", "Rechnung an", "sm:col-span-3")}{adresse("strasse", "Strasse und Nummer", "sm:col-span-3")}{adresse("plz", "PLZ", "sm:col-span-1")}{adresse("ort", "Ort", "sm:col-span-2")}
         <div className="space-y-2 sm:col-span-3"><Label htmlFor="frist">Zahlbar bis</Label><Input id="frist" type="date" value={f.frist} onChange={(e) => setze({ frist: e.target.value })} /></div>
       </section>
-      <DirtySaveBar dirty={dirty} saving={saving} onSave={() => void save()} />
+      {dirty ? <DirtySaveBar dirty saving={saving} onSave={() => void save()} /> : children}
     </div>
   );
 }

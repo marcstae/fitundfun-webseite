@@ -2,21 +2,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { anmeldungenListe, zuPruefen } from "@/features/anmeldung/queries";
-import { planungLaden } from "@/features/planung/queries";
+import { zuPruefen } from "@/features/anmeldung/queries";
+import { rechnungenLaden } from "@/features/rechnung/queries";
 import { rundmailsListe } from "@/features/rundmail/queries";
 import { formatZeitraum } from "@/lib/datum";
+import type { Bereich } from "../../bereiche";
 import { LagerMarke } from "../../marke";
-import { Reiter, type Bereich } from "./reiter";
+import { Reiter } from "./reiter";
 
 /**
  * Rahmen für alles zu einem Lager: gross das Jahr, damit niemand im falschen arbeitet, darunter die Reiter.
  * Kein layout.tsx: Das bliebe beim Wechsel des Reiters stehen und zeigte eine alte Zahl neben einer frischen Liste.
  */
 export async function LagerRahmen({ id, bereich, children }: { id: string; bereich: Bereich; children: React.ReactNode }) {
-  const daten = await planungLaden(id);
+  const daten = await rechnungenLaden(id);
   if (!daten) notFound();
-  const { lager, planung } = daten, anmeldungen = await anmeldungenListe(id), archiv = lager.status === "archiviert";
+  const { lager, planung, anmeldungen, zuPruefen: rechnungen } = daten, archiv = lager.status === "archiviert";
   // Alte Lager aus der Zeit vor der Online-Anmeldung haben weder Anmeldungen noch Rechnungen oder E-Mails.
   const betrieb = !archiv || !!planung || !!anmeldungen.length || !!(await rundmailsListe(id)).length;
   return (
@@ -30,7 +31,7 @@ export async function LagerRahmen({ id, bereich, children }: { id: string; berei
         </div>
         <Button asChild variant="outline" className="bg-white"><Link href={`/lager/${lager.jahr}${lager.status === "entwurf" ? "?vorschau=1" : ""}`} target="_blank"><Eye /> {lager.status === "entwurf" ? "Vorschau" : "Ansehen"}</Link></Button>
       </div>
-      <Reiter lager={id} bereich={bereich} betrieb={betrieb} offen={archiv ? 0 : zuPruefen(anmeldungen).length} />
+      <Reiter lager={id} bereich={bereich} betrieb={betrieb} offen={{ anmeldungen: archiv ? 0 : zuPruefen(anmeldungen).length, rechnungen }} />
       {children}
     </div>
   );

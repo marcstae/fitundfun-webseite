@@ -49,7 +49,7 @@ export const kontoFehlt = (k: Konto | null | undefined) => !k?.name || !k.strass
 export const preisFehlt = (t: Tarife) => t.lager.some((s) => s.woche === null) || t.skipass.some((s) => s.tage.every((r) => r === null)) || t.kurtaxe.some((s) => s.nacht === null);
 
 export type SchrittId = "datum" | "anmeldung" | "preise" | "konto" | "passwort" | "veroeffentlichung" | "fotos";
-export interface Schritt { id: SchrittId; titel: string; /** So heisst er als Aufgabe in der Übersicht. */ aufgabe: string; knopf: string; art: "erledigt" | "offen" | "unnoetig"; text: string }
+export interface Schritt { id: SchrittId; titel: string; knopf: string; art: "erledigt" | "offen" | "unnoetig"; text: string }
 
 /** Was es zum Einrichten eines Lagers braucht, in der Reihenfolge der Lagerleitung. */
 export function schritte({ lager, planung, wartetAuf, angemeldet, vorschlag, lagerpasswort, fotos, dokumente, heute }: Lage & {
@@ -62,22 +62,21 @@ export function schritte({ lager, planung, wartetAuf, angemeldet, vorschlag, lag
   const noetig = status === "entwurf" || (status === "veroeffentlicht" && (!!planung?.anmeldung_ab || angemeldet > 0));
   const art = (fertig: boolean, sonst = noetig): Schritt["art"] => (fertig ? "erledigt" : sonst ? "offen" : "unnoetig");
   const aus = (jahr?: number) => (!noetig ? "Nicht nötig" : jahr ? `Vorschlag vom Lager ${jahr}, bitte prüfen und speichern` : "Noch nicht eingetragen");
-  const eintragen = (jahr?: number) => (jahr ? "prüfen" : "eintragen");
   const p = planung, konto = p?.konto, kontoFertig = !kontoFehlt(konto) && !!p?.zahlbar_bis;
   const knopf = (s: Omit<Schritt, "knopf">, offen = "Eintragen"): Schritt => ({ ...s, knopf: s.art === "erledigt" ? "Ändern" : offen });
   const falsch = zeitraumFehler(lager, p?.anmeldung_ab ?? "", p?.anmeldung_bis ?? "", heute);
   return [
-    knopf({ id: "datum", titel: "Datum und Infos", aufgabe: "Datum eintragen", art: art(!!zeitraum, true), text: zeitraum ? `${zeitraum}${lager.beschreibung ? "" : ", noch ohne Beschreibung"}` : "Noch kein Datum" }),
-    knopf({ id: "anmeldung", titel: "Anmeldezeitraum", aufgabe: "Anmeldezeitraum eintragen", art: falsch ? "offen" : art(!!p?.anmeldung_ab, status === "entwurf"),
+    knopf({ id: "datum", titel: "Datum und Infos", art: art(!!zeitraum, true), text: zeitraum ? `${zeitraum}${lager.beschreibung ? "" : ", noch ohne Beschreibung"}` : "Noch kein Datum" }),
+    knopf({ id: "anmeldung", titel: "Anmeldezeitraum", art: falsch ? "offen" : art(!!p?.anmeldung_ab, status === "entwurf"),
       text: falsch || (p?.anmeldung_ab ? `${formatZeitraum(p.anmeldung_ab, p.anmeldung_bis)}, an ${p.mail_an}` : status === "entwurf" ? "Noch nicht eingetragen" : "Keine Online-Anmeldung") }),
-    knopf({ id: "preise", titel: "Preise", aufgabe: `Preise ${eintragen(vorschlag.preise)}`, art: art(!!p?.tarife && !preisFehlt(p.tarife)),
+    knopf({ id: "preise", titel: "Preise", art: art(!!p?.tarife && !preisFehlt(p.tarife)),
       text: !p?.tarife ? aus(vorschlag.preise) : preisFehlt(p.tarife) ? "Es fehlen noch Preise" : "Lagerkosten, Skipass und Kurtaxe" }, !p?.tarife && vorschlag.preise ? "Prüfen" : undefined),
-    knopf({ id: "konto", titel: "Konto für Rechnungen", aufgabe: `Konto für Rechnungen ${eintragen(vorschlag.konto)}`, art: art(kontoFertig),
+    knopf({ id: "konto", titel: "Konto für Rechnungen", art: art(kontoFertig),
       text: !konto?.name ? aus(vorschlag.konto) : kontoFehlt(konto) ? "Die Angaben sind noch nicht vollständig" : `${konto.name}, ${p!.zahlbar_bis ? `zahlbar bis ${mitJahr(p!.zahlbar_bis, heute)}` : "es fehlt «zahlbar bis»"}` }, !konto?.name && vorschlag.konto ? "Prüfen" : undefined),
     // Es gilt für alle Lager und steht unter «Konto». Hier nur, wenn es fehlt.
-    ...(lagerpasswort ? [] : [knopf({ id: "passwort", titel: "Lagerpasswort", aufgabe: "Lagerpasswort setzen", art: "offen", text: "Ohne Lagerpasswort kommt niemand zu Anmeldung und geschützten Dokumenten" })]),
-    knopf({ id: "veroeffentlichung", titel: "Veröffentlichung", aufgabe: "Veröffentlichen", art: art(status !== "entwurf", !wartetAuf),
+    ...(lagerpasswort ? [] : [knopf({ id: "passwort", titel: "Lagerpasswort", art: "offen", text: "Ohne Lagerpasswort kommt niemand zu Anmeldung und geschützten Dokumenten" })]),
+    knopf({ id: "veroeffentlichung", titel: "Veröffentlichung", art: art(status !== "entwurf", !wartetAuf),
       text: { entwurf: `Entwurf, nur im Cockpit sichtbar${dokumente ? "" : ". Noch ohne Dokumente"}${wartetAuf ? `. Erst nach dem Lager ${wartetAuf} veröffentlichen` : ""}`, veroeffentlicht: "Auf der Website als aktuelles Lager", archiviert: "Im Archiv bei den früheren Lagern" }[status] }),
-    knopf({ id: "fotos", titel: "Fotos und Video", aufgabe: "Fotos und Video eintragen", art: art(!!fotos, false), text: fotos || (lager.datum_bis && lager.datum_bis.slice(0, 10) < heute ? "Noch nicht eingetragen" : "Fotoalbum vor der Anreise, Video nach dem Lager") }),
+    knopf({ id: "fotos", titel: "Fotos und Video", art: art(!!fotos, false), text: fotos || (lager.datum_bis && lager.datum_bis.slice(0, 10) < heute ? "Noch nicht eingetragen" : "Fotoalbum vor der Anreise, Video nach dem Lager") }),
   ];
 }

@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Person } from "../anmeldung/personen.ts";
-import { LEERE_TARIFE, type Tarife } from "../planung/tarife.ts";
-import { fehltPreis, franken, nachtpreis, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
+import { franken, LEERE_TARIFE, nachtpreis, type Tarife } from "../planung/tarife.ts";
+import { fehltPreis, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
 import { rechnungPdf } from "./rechnung-pdf.ts";
 
 const tage = (preise: Record<number, number>) => Array.from({ length: 8 }, (_, i) => (preise[i + 1] === undefined ? null : preise[i + 1] * 100));
@@ -44,6 +44,38 @@ test("Teilwoche: Nächte mal Nachtpreis, höchstens die Wochenpauschale", () => 
   assert.deepEqual(teil("2028-02-11"), { rappen: 48000, text: "6 Nächte" });
   const spaet = { ...T, lager: T.lager.map((s) => ({ ...s, nacht: 10000 })) };
   assert.equal(vorschlag([p("1980-01-01", L, { abreise: "2028-02-11" })], L, spaet).zeilen[0].lager.rappen, 51000, "nie teurer als die Woche");
+});
+
+test("Ausnahmen: nur was jemand wirklich nutzt, kostet etwas", () => {
+  const zeile = (neu: Partial<Person>, tarife = T) => vorschlag([p("1980-01-01", L, neu)], L, tarife).zeilen[0], kurz = (neu: Partial<Person>, tarife = T) => { const z = zeile(neu, tarife); return [z.lager.rappen, z.lager.text, z.skipass.rappen, z.kurtaxe.rappen]; };
+  const ohnePass = { skipass_von: "", skipass_bis: "" }, naechte = (...n: number[]) => n.map((x) => `2028-02-${String(x).padStart(2, "0")}`);
+  assert.deepEqual(kurz({ anreise: "2028-02-09", abreise: "2028-02-09", ...ohnePass }), [0, "ohne Übernachtung", 0, 0], "Tagesbesuch");
+  assert.deepEqual(kurz({ ohne_nacht: naechte(5, 6, 7, 8, 9, 10, 11) }), [0, "ohne Übernachtung", 24800, 0], "schläft auswärts, fährt die ganze Woche");
+  assert.deepEqual(kurz({ weg: naechte(8, 9), ...ohnePass }), [32000, "4 Nächte", 0, 800], "zwischendurch weg");
+  assert.deepEqual(kurz({ ohne_nacht: naechte(8), ...ohnePass }), [48000, "6 Nächte", 0, 1200]);
+  assert.deepEqual(kurz({ weg: naechte(8), ohne_nacht: naechte(5, 6, 9, 10, 11), ...ohnePass }), [0, "ohne Übernachtung", 0, 0], "nur Besuchstage");
+  // Skipass mit Lücke: Der Preis für fünf Tage am Stück wäre zu tief. Gratis bleibt gratis, ein eigener Preis gilt.
+  const alleTage = { ...T, skipass: T.skipass.map((s) => ({ ...s, tage: s.tage.map((x) => x ?? 9900) })) }, luecke = { pause: naechte(8) };
+  assert.equal(zeile(luecke, alleTage).skipass.rappen, null);
+  assert.equal(zeile({ ...luecke, preis: { skipass: 23000 } }, alleTage).skipass.rappen, 23000);
+  assert.equal(vorschlag([p("2024-01-01", L, luecke)], L, alleTage).zeilen[0].skipass.rappen, 0);
+  // Ein Tagesbesuch braucht keinen Preis, auch wenn noch gar keine eingetragen sind.
+  assert.ok(!fehltPreis([zeile({ anreise: "2028-02-09", abreise: "2028-02-09", ...ohnePass }, LEERE_TARIFE)]));
+});
+
+test("Eigener Preis gilt vor dem berechneten, einzeln je Art", () => {
+  const zeile = (preis: Person["preis"], neu: Partial<Person> = {}, tarife = T) => { const z = vorschlag([p("1980-01-01", L, { ...neu, preis })], L, tarife).zeilen[0]; return [z.lager.rappen, z.skipass.rappen, z.kurtaxe.rappen]; };
+  assert.deepEqual(zeile(undefined), [51000, 24800, 1400]);
+  assert.deepEqual(zeile({ lager: 30000 }), [30000, 24800, 1400]);
+  assert.deepEqual(zeile({ lager: 0, skipass: 0, kurtaxe: 0 }), [0, 0, 0], "gratis ist nicht «leer»");
+  assert.deepEqual(zeile({ lager: 3000 }, { anreise: "2028-02-09", abreise: "2028-02-09", skipass_von: "", skipass_bis: "" }), [3000, 0, 0], "Tagesbesuch mit Beitrag ans Essen");
+  assert.deepEqual(zeile({ skipass: 5000 }, { skipass_bis: "2028-02-08" }), [51000, 5000, 1400], "wo der Tarif keinen Preis hat");
+  assert.deepEqual(zeile({ lager: 1, skipass: 2, kurtaxe: 3 }, {}, LEERE_TARIFE), [1, 2, 3], "ganz ohne Tarif");
+});
+
+test("Preis pro Nacht: leer folgt er der Woche, eingetragen gilt er", () => {
+  const mit = (nacht: number | null) => vorschlag([p("1980-01-01", L, { abreise: "2028-02-07", skipass_von: "", skipass_bis: "" })], L, { ...T, lager: T.lager.map((s) => ({ ...s, nacht })) }).zeilen[0].lager.rappen;
+  assert.deepEqual([mit(null), mit(7900), mit(0)], [16000, 15800, 0]);
 });
 
 test("Fehlende Preise bleiben offen statt 0, Gratis bleibt 0", () => {

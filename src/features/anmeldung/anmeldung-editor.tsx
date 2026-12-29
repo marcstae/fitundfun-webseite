@@ -11,17 +11,18 @@ import { lagerPfad } from "@/lib/pfade";
 import { cn } from "@/lib/utils";
 import { erfassen, korrigieren } from "./actions";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
-import { alterAm, datumAusText, type Fehler, type Kontakt } from "./personen";
+import { alterAm, ausRaster, datumAusText, rasterAus, type Fehler, type Kontakt } from "./personen";
 import type { Anmeldung } from "./queries";
 
 interface Formular { kontakt: Kontakt; personen: Eingabe[]; bemerkung: string; notiz: string }
 const LEER: Kontakt = { vorname: "", nachname: "", strasse: "", plz: "", ort: "", email: "", telefon: "" };
 
-/** Dieselben Felder wie im Formular der Familien. Ohne `anmeldung` wird neu erfasst. */
+/** Wie im Formular der Familien, dazu jeder Tag einzeln und eigene Preise. Ohne `anmeldung` wird neu erfasst. */
 export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von: string; bis: string }; anmeldung: Anmeldung | null }) {
   const router = useRouter();
   const start = React.useMemo<Formular>(() => ({
-    kontakt: anmeldung?.kontakt ?? LEER, personen: anmeldung?.personen ?? [neuePerson(lager)], bemerkung: anmeldung?.bemerkung ?? "", notiz: anmeldung?.notiz ?? "",
+    kontakt: anmeldung?.kontakt ?? LEER, // Wurde der Lagerzeitraum seither geändert, fallen Tage ausserhalb weg: Gespeichert wird, was das Raster zeigt.
+    personen: anmeldung?.personen.map((p) => ({ ...p, ...ausRaster(rasterAus(p, lager)) })) ?? [neuePerson(lager)], bemerkung: anmeldung?.bemerkung ?? "", notiz: anmeldung?.notiz ?? "",
   }), [anmeldung, lager]);
   const { wert: f, setWert, dirty, alsGespeichert } = useFormular(start);
   const [schluessel] = React.useState(() => crypto.randomUUID());
@@ -60,7 +61,7 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" inert={saving}>
       <section className={KARTE}>
         <h2 className="mb-5 font-display text-2xl text-ink">Kontakt</h2>
         <KontaktFelder autofill={false} kontakt={f.kontakt} setKontakt={(kontakt) => { setze({ kontakt }); vergessen("kontakt"); }} fehler={fehler} />
@@ -87,7 +88,7 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
                 </div>
                 {offen === i ? (
                   <div className="max-w-xl pb-5 pt-3">
-                    <PersonFelder pfad={`personen.${i}`} person={p} lager={lager} fehler={fehler}
+                    <PersonFelder cockpit pfad={`personen.${i}`} person={p} lager={lager} fehler={fehler}
                       setPerson={(neu) => { setze({ personen: f.personen.map((x, n) => (n === i ? neu : x)) }); vergessen(`personen.${i}.`); }} />
                   </div>
                 ) : null}

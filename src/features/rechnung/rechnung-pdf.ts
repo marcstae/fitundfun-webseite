@@ -2,7 +2,8 @@ import { SwissQRBill } from "swissqrbill/pdf";
 import { formatTag } from "../../lib/datum.ts";
 import { pdfDokument } from "../../lib/pdf/dokument.ts";
 import { KONTAKT_MAIL } from "../post/mail.ts";
-import { franken, summe, type Adresse, type Betrag, type Zeile, type Zusatz } from "./rechnen.ts";
+import { franken } from "../planung/tarife.ts";
+import { summe, type Adresse, type Betrag, type Zeile, type Zusatz } from "./rechnen.ts";
 
 /** Die Schrift im Zahlteil kennt nur westeuropäische Zeichen: Petrović wird dort zu Petrovic. */
 const latein = (s: string) => [...s].map((z) => (z.charCodeAt(0) < 256 ? z : z.normalize("NFD").replace(/[^\x20-\xff]/g, ""))).join("");

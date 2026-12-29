@@ -1,29 +1,24 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { cache } from "react";
 import { editorPB } from "@/features/auth/admin-auth";
 import { lagerAngaben } from "@/features/anmeldung/annehmen";
-import type { Anmeldung, Postzeile } from "@/features/anmeldung/queries";
-import { kontoFehlt } from "@/features/planung/stand";
+import { anmeldungenListe, type Anmeldung, type Postzeile } from "@/features/anmeldung/queries";
+import { planungLaden } from "@/features/planung/queries";
 import type { Lagerplanung } from "@/features/planung/tarife";
 import { formatTag, zuerichTag } from "@/lib/datum";
 import type { LagerRecord } from "@/lib/pb-types";
-import { adresseAus, fehltPreis, type Adresse, type Zeile, type Zusatz } from "./rechnen";
+import { rechnungslage, rechnungsstand, type Rechnung } from "./lage";
 import { rechnungPdf } from "./rechnung-pdf";
 
-export interface Rechnung {
-  id: string; anmeldung: string; lager: string; nummer: string; status: "entwurf" | "gesendet" | "bezahlt" | "storniert";
-  email: string; an: Adresse; zeilen: Zeile[]; zusatz: Zusatz[]; total: number; frist: string; stand_anmeldung: string;
-  gesendet: string; bezahlt: string; pdf: string; created: string; updated: string;
-}
-
-/** Was von einer Anmeldung auf der Rechnung steht, als Kennung. Ändert sich nur bei Angaben, die den Betrag oder die Adresse betreffen. */
-export const kennungAnmeldung = ({ kontakt, personen }: Pick<Anmeldung, "kontakt" | "personen">) =>
-  createHash("sha1").update(JSON.stringify([kontakt.email, Object.values(adresseAus(kontakt)), personen.map((p) => [p.vorname, p.nachname, p.geburtsdatum, p.anreise, p.abreise, p.skipass_von, p.skipass_bis, p.ausweis])])).digest("hex");
-
-export async function rechnungenListe(lagerId: string) {
-  const pb = await editorPB();
-  return pb.collection("rechnungen").getFullList<Rechnung>({ filter: pb.filter("lager = {:id}", { id: lagerId }), sort: "-nummer,-created" });
-}
+/** Alle Rechnungen eines Lagers mit ihrem Stand (lage.ts). */
+export const rechnungenLaden = cache(async (lagerId: string) => {
+  const pb = await editorPB(), daten = await planungLaden(lagerId);
+  if (!daten) return null;
+  const [rechnungen, anmeldungen] = await Promise.all([
+    pb.collection("rechnungen").getFullList<Rechnung>({ filter: pb.filter("lager = {:id}", { id: lagerId }), sort: "-nummer,-created" }), anmeldungenListe(lagerId),
+  ]);
+  return { ...daten, rechnungen, anmeldungen, ...rechnungslage({ ...daten, rechnungen, anmeldungen, heute: zuerichTag() }) };
+});
 
 export async function rechnungLaden(id: string) {
   const pb = await editorPB();
@@ -37,24 +32,14 @@ export async function rechnungLaden(id: string) {
       rechnung.anmeldung ? pb.collection("anmeldungen").getOne<Anmeldung>(rechnung.anmeldung) : null,
       pb.collection("rechnungen").getFullList<Rechnung>({ filter: pb.filter('anmeldung = {:a} && anmeldung != "" && status = "storniert" && gesendet != ""', { a: rechnung.anmeldung }), sort: "-nummer" }),
     ]);
-    return { rechnung, lager, planung: planungen[0] ?? null, post, anmeldung, ersetzt: frueher[0]?.nummer ?? "" };
+    const planung = planungen[0] ?? null;
+    return { rechnung, lager, planung, post, anmeldung, ersetzt: frueher[0]?.nummer ?? "", ...rechnungsstand(rechnung, anmeldung, { lager, planung, heute: zuerichTag() }) };
   } catch (e) {
     if ((e as { status?: number }).status === 404) return null;
     throw e;
   }
 }
 export type Rechnungsdaten = NonNullable<Awaited<ReturnType<typeof rechnungLaden>>>;
-
-/** Was einem Entwurf vor dem Senden noch fehlt, sonst leer. */
-export function hindernis(r: Rechnung, planung: Lagerplanung | null, anmeldungStatus: Anmeldung["status"] | undefined): string {
-  if (anmeldungStatus !== "angemeldet") return "Die Anmeldung ist storniert.";
-  if (!r.zeilen.length) return "Die Rechnung hat keine Positionen.";
-  if (fehltPreis(r.zeilen)) return "Es fehlt noch ein Preis.";
-  if (r.total > 0 && !r.frist) return "Es fehlt das Datum «Zahlbar bis».";
-  if (r.total > 0 && r.frist < zuerichTag()) return "«Zahlbar bis» liegt in der Vergangenheit.";
-  if (r.total > 0 && kontoFehlt(planung?.konto)) return "Es fehlt das Konto unter «Einrichten».";
-  return "";
-}
 
 export function pdfErzeugen({ rechnung: r, lager, planung, anmeldung }: Rechnungsdaten, nummer: string) {
   const tag = anmeldung && zuerichTag(new Date(anmeldung.created));

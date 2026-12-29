@@ -6,10 +6,11 @@ import { Label } from "@/components/ui/label";
 import { formatTagMitWochentag } from "@/lib/datum";
 import { cn } from "@/lib/utils";
 import { StrasseFeld } from "./strasse-feld";
-import { alterAm, datumAusText, NIVEAU, SPORT, tage, type Fehler, type Kontakt, type Person } from "./personen";
+import { alterAm, ausRaster, datumAusText, istDa, NIVEAU, rasterAus, SPORT, tage, type Fehler, type Kontakt, type Person, type Preisart } from "./personen";
+import { EigenePreise, TageRaster } from "./tage-raster";
 
 /** Person im Formular: dazu, ob jemand «Andere Tage» gewählt hat, auch wenn die Tage noch die üblichen sind. */
-export type Eingabe = Person & { teilweise?: boolean; andereTage?: boolean };
+export type Eingabe = Omit<Person, "preis"> & { teilweise?: boolean; andereTage?: boolean; /** Beim Tippen als Text. */ preis?: Partial<Record<Preisart, string | number>> };
 type Lager = { von: string; bis: string };
 
 /** Üblicher Skipass: vom Tag nach der Anreise bis zum Tag vor der Abreise. */
@@ -110,9 +111,10 @@ export function KontaktFelder({ kontakt, setKontakt, fehler, autofill = true }: 
   );
 }
 
-export function PersonFelder({ pfad, person: p, setPerson, fehler, lager }: {
+/** `cockpit`: Die Lagerleitung wählt jeden Tag einzeln und kann eigene Preise abmachen. */
+export function PersonFelder({ pfad, person: p, setPerson, fehler, lager, cockpit = false }: {
   /** «personen.0», davon leiten sich die Kennungen der Felder und Fehler ab. */
-  pfad: string; person: Eingabe; setPerson: (person: Eingabe) => void; fehler: Fehler; lager: Lager;
+  pfad: string; person: Eingabe; setPerson: (person: Eingabe) => void; fehler: Fehler; lager: Lager; cockpit?: boolean;
 }) {
   const id = (feld: string) => `${pfad}.${feld}`;
   const f = (feld: string) => fehler[id(feld)];
@@ -144,9 +146,9 @@ export function PersonFelder({ pfad, person: p, setPerson, fehler, lager }: {
         </Feld>
       </div>
 
-      <Wahl name={id("aufenthalt")} label="Im Lager" wert={teilweise ? "teil" : "ganz"} wahl={[["ganz", "Ganze Woche"], ["teil", "Nur teilweise"]]}
-        onChange={(w) => setze(w === "ganz" ? { teilweise: false, anreise: lager.von, abreise: lager.bis, ...(skipass === "alle" ? ueblicherSkipass({ anreise: lager.von, abreise: lager.bis }) : {}) } : { teilweise: true })} />
-      {teilweise ? (
+      {cockpit ? <TageRaster pfad={pfad} person={p} setze={setze} lager={lager} fehler={fehler} /> : <Wahl name={id("aufenthalt")} label="Im Lager" wert={teilweise ? "teil" : "ganz"} wahl={[["ganz", "Ganze Woche"], ["teil", "Nur teilweise"]]}
+        onChange={(w) => setze(w === "ganz" ? { teilweise: false, anreise: lager.von, abreise: lager.bis, ...(skipass === "alle" ? ueblicherSkipass({ anreise: lager.von, abreise: lager.bis }) : {}) } : { teilweise: true })} />}
+      {teilweise && !cockpit ? (
         <div className="grid grid-cols-2 gap-3">
           <Feld id={id("anreise")} label="Anreise" fehler={f("anreise")}>
             <TagWahl id={id("anreise")} wert={p.anreise} wahl={woche.slice(0, -1)} fehler={f("anreise")} onChange={(anreise) => aufenthalt({ anreise, abreise: p.abreise > anreise ? p.abreise : lager.bis })} />
@@ -158,16 +160,16 @@ export function PersonFelder({ pfad, person: p, setPerson, fehler, lager }: {
       ) : null}
 
       <Wahl name={id("sport")} label="Auf der Piste" wert={p.sport || "keins"} wahl={[["ski", SPORT.ski], ["snowboard", SPORT.snowboard], ["keins", "Weder noch"]]}
-        onChange={(w) => setze(w === "keins" ? { sport: "", niveau: "", skipass_von: "", skipass_bis: "", andereTage: false } : { sport: w, ...(p.sport || p.skipass_von ? {} : ueblich) })} />
+        onChange={(w) => setze(w === "keins" ? { sport: "", niveau: "", skipass_von: "", skipass_bis: "", pause: [], andereTage: false } : { sport: w, ...(p.sport || p.skipass_von ? {} : cockpit ? ausRaster({ ...rasterAus(p, lager), piste: tage(ueblich.skipass_von, ueblich.skipass_bis).filter((t) => istDa(p, t)) }) : ueblich) })} />
       {p.sport ? (
         <Wahl name={id("niveau")} label="Niveau" wert={p.niveau} fehler={f("niveau")} onChange={(niveau) => setze({ niveau })}
           wahl={[["anfaenger", NIVEAU.anfaenger], ["mittel", NIVEAU.mittel], ["fortgeschritten", "Fort\u00adgeschritten"]]} />
       ) : null}
 
-      <Wahl name={id("skipass")} label="Skipass" wert={skipass}
+      {cockpit ? null : <Wahl name={id("skipass")} label="Skipass" wert={skipass}
         wahl={[["alle", anzahl === 1 ? tag(ueblich.skipass_von) : `${tag(ueblich.skipass_von)} bis ${tag(ueblich.skipass_bis)}`], ["andere", "Andere Tage"], ["kein", "Keiner"]]}
-        onChange={(w) => setze(w === "kein" ? { skipass_von: "", skipass_bis: "", andereTage: false } : w === "alle" ? { ...ueblich, andereTage: false } : { ...(p.skipass_von ? {} : ueblich), andereTage: true })} />
-      {skipass === "andere" ? (
+        onChange={(w) => setze(w === "kein" ? { skipass_von: "", skipass_bis: "", andereTage: false } : w === "alle" ? { ...ueblich, andereTage: false } : { ...(p.skipass_von ? {} : ueblich), andereTage: true })} />}
+      {skipass === "andere" && !cockpit ? (
         <div className="grid grid-cols-2 gap-3">
           <Feld id={id("skipass_von")} label="Erster Tag" fehler={f("skipass_von")}>
             <TagWahl id={id("skipass_von")} wert={p.skipass_von} wahl={tage(p.anreise, p.abreise)} fehler={f("skipass_von")} onChange={(t) => setze({ skipass_von: t, andereTage: true })} />
@@ -187,6 +189,7 @@ export function PersonFelder({ pfad, person: p, setPerson, fehler, lager }: {
         <textarea id={id("allergien")} rows={p.allergien.length > 40 ? 3 : 1} maxLength={500} value={p.allergien} placeholder="Keine" onChange={(e) => setze({ allergien: e.target.value })}
           className="block min-h-12 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 text-base text-ink placeholder:text-muted/70 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30" />
       </Feld>
+      {cockpit ? <EigenePreise pfad={pfad} person={p} setze={setze} fehler={fehler} /> : null}
     </div>
   );
 }

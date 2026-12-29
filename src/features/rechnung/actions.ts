@@ -4,46 +4,55 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { lagerAngaben } from "@/features/anmeldung/annehmen";
 import { anrede } from "@/features/anmeldung/personen";
-import { anmeldungenListe, anmeldungLaden } from "@/features/anmeldung/queries";
 import { requireEditor } from "@/features/auth/admin-auth";
-import { planungLaden } from "@/features/planung/queries";
 import { absaetze, betragFeld, GRUSS, mailInhalt } from "@/features/post/mail";
 import { postVersenden } from "@/features/post/versand";
+import { franken } from "@/features/planung/tarife";
 import { formatTag } from "@/lib/datum";
 import { pbWebsite } from "@/lib/pb";
-import { hindernis, kennungAnmeldung, pdfErzeugen, rechnungLaden, rechnungenListe } from "./queries";
-import { adresseAus, franken, rechnungPruefen, summe, vorschlag } from "./rechnen";
+import { standVon, type Inhalt, type Rechnung } from "./lage";
+import { pdfErzeugen, rechnungenLaden, rechnungLaden } from "./queries";
+import { rechnungPruefen, summe } from "./rechnen";
 
 export type Antwort = { ok: boolean; meldung: string };
 const VERALTET = "Diese Rechnung wurde inzwischen geändert. Bitte die Seite neu laden.";
 
 async function ruf(pfad: string, method: string, daten?: object): Promise<Response> {
   // Die Kennung kommt aus dem Browser und landet in einer Adresse mit dem Schlüssel der Website.
-  if (!/^(\/[a-z0-9]{15}(\/(nummer|status))?)?$/.test(pfad)) return new Response(null, { status: 400 });
+  if (!/^(\/[a-z0-9]{15}(\/(nummer|status|geprueft))?)?$/.test(pfad)) return new Response(null, { status: 400 });
   return pbWebsite(`/api/rechnung${pfad}`, { method, headers: { "Content-Type": "application/json" }, body: daten && JSON.stringify(daten) });
 }
 const neuLaden = () => revalidatePath("/admin", "layout");
 
-/** Für jede Anmeldung ohne Rechnung einen Entwurf ausrechnen. Bestehende bleiben, wie sie sind. */
-export async function entwuerfeErstellen(lagerId: string): Promise<Antwort> {
+const entwurf = (i: Inhalt) => ({ ...i, total: summe(i.zeilen, i.zusatz), stand_anmeldung: standVon(i) });
+
+/**
+ * Entwürfe entstehen und folgen von selbst: mit jeder Zusage ein neuer, nach geänderten Preisen oder Angaben ein
+ * frischer Betrag. Was jemand von Hand geändert hat, bleibt stehen. Mehrfach aufgerufen passiert nichts doppelt.
+ */
+export async function entwuerfeNachfuehren(lagerId: string): Promise<Antwort> {
   await requireEditor();
-  const daten = await planungLaden(lagerId);
-  if (!daten?.planung?.tarife) return { ok: false, meldung: "Zuerst die Preise unter «Einrichten» eintragen." };
-  if (!daten.planung.zahlbar_bis) return { ok: false, meldung: "Zuerst unter «Einrichten» beim Konto «Rechnungen zahlbar bis» eintragen." };
-  const { lager, planung } = daten, tarife = daten.planung.tarife;
-  const [anmeldungen, rechnungen] = await Promise.all([anmeldungenListe(lagerId), rechnungenListe(lagerId)]);
-  const schon = new Set(rechnungen.filter((r) => r.status !== "storniert").map((r) => r.anmeldung));
-  const zeitraum = lagerAngaben(lager);
-  const entwuerfe = anmeldungen.filter((a) => a.status === "angemeldet" && !schon.has(a.id)).reverse().map((a) => {
-    const { zeilen, zusatz } = vorschlag(a.personen, zeitraum, tarife);
-    return { anmeldung: a.id, lager: lagerId, email: a.kontakt.email, an: adresseAus(a.kontakt), zeilen, zusatz, total: summe(zeilen, zusatz), frist: planung!.zahlbar_bis, stand_anmeldung: kennungAnmeldung(a) };
-  });
-  if (!entwuerfe.length) return { ok: true, meldung: "Alle Anmeldungen haben schon eine Rechnung." };
-  const antwort = await ruf("", "POST", { entwuerfe });
-  if (!antwort.ok) return { ok: false, meldung: "Die Entwürfe konnten nicht erstellt werden." };
+  const daten = await rechnungenLaden(lagerId);
+  if (!daten) return { ok: false, meldung: "Dieses Lager gibt es nicht mehr." };
+  const { neu, veraltet, ueberzaehlig } = daten;
+  const antworten = [
+    ...(neu.length ? [await ruf("", "POST", { entwuerfe: neu.map(({ a, inhalt }) => ({ anmeldung: a.id, lager: lagerId, ...entwurf(inhalt) })).reverse() })] : []),
+    ...(await Promise.all(veraltet.map(({ r, neu }) => ruf(`/${r.id}`, "PUT", { stand: r.updated, ...entwurf(neu!) })))),
+    ...(await Promise.all(ueberzaehlig.map(({ r }) => ruf(`/${r.id}`, "DELETE")))),
+  ];
   neuLaden();
-  const { neu } = (await antwort.json()) as { neu: number };
-  return { ok: true, meldung: neu === 1 ? "1 Entwurf erstellt" : `${neu} Entwürfe erstellt` };
+  // Hat ein zweites offenes Fenster dasselbe schon erledigt, ist das kein Fehler.
+  return antworten.every((a) => a.ok || a.status === 409 || a.status === 404) ? { ok: true, meldung: "Entwürfe sind auf dem neusten Stand" } : { ok: false, meldung: "Die Entwürfe konnten nicht erstellt werden. Bitte die Seite neu laden." };
+}
+
+/** Nach einem Storno: von selbst entsteht keine zweite Rechnung. */
+export async function neueRechnung(id: string): Promise<Antwort> {
+  await requireEditor();
+  const daten = await rechnungLaden(id);
+  if (!daten?.neu) return { ok: false, meldung: "Preise oder Anmeldung fehlen." };
+  const antwort = await ruf("", "POST", { entwuerfe: [{ anmeldung: daten.rechnung.anmeldung, lager: daten.lager.id, ...entwurf(daten.neu) }] });
+  neuLaden();
+  return antwort.ok ? { ok: true, meldung: "Neuer Entwurf erstellt" } : { ok: false, meldung: "Der Entwurf konnte nicht erstellt werden." };
 }
 
 export async function speichern(id: string, stand: string, roh: unknown): Promise<Antwort> {
@@ -55,35 +64,42 @@ export async function speichern(id: string, stand: string, roh: unknown): Promis
   return antwort.ok ? { ok: true, meldung: "Gespeichert ✓" } : { ok: false, meldung: antwort.status === 409 ? VERALTET : "Speichern fehlgeschlagen." };
 }
 
-/** Nach einer Korrektur der Anmeldung nochmals aus den Tarifen rechnen. Eigene Änderungen gehen dabei verloren. */
+/** Eigene Änderungen verwerfen und wieder rechnen, was Anmeldung und Preise ergeben. */
 export async function neuBerechnen(id: string): Promise<Antwort> {
   await requireEditor();
   const daten = await rechnungLaden(id);
-  const a = daten && (await anmeldungLaden(daten.rechnung.anmeldung));
-  if (!daten?.planung?.tarife || !a) return { ok: false, meldung: "Tarife oder Anmeldung fehlen." };
-  const { zeilen, zusatz } = vorschlag(a.anmeldung.personen, lagerAngaben(daten.lager), daten.planung.tarife);
-  const antwort = await ruf(`/${id}`, "PUT", {
-    stand: daten.rechnung.updated, zeilen, zusatz, total: summe(zeilen, zusatz), an: adresseAus(a.anmeldung.kontakt), email: a.anmeldung.kontakt.email,
-    stand_anmeldung: kennungAnmeldung(a.anmeldung), ...(daten.rechnung.frist ? {} : { frist: daten.planung.zahlbar_bis }),
-  });
+  if (!daten?.neu) return { ok: false, meldung: "Preise oder Anmeldung fehlen." };
+  const antwort = await ruf(`/${id}`, "PUT", { stand: daten.rechnung.updated, ...entwurf(daten.neu) });
   if (antwort.ok) neuLaden();
   return antwort.ok ? { ok: true, meldung: "Neu berechnet" } : { ok: false, meldung: VERALTET };
 }
 
-async function eineSenden(id: string, sammel = false): Promise<Antwort> {
+/** Freigeben, immer einzeln. `stand` und `gesehen` sind Rechnung und Vorschlag auf dem Bildschirm: Geprüft ist nur, was jemand gesehen hat. */
+export async function pruefen(id: string, stand: string, gesehen: string): Promise<Antwort> {
+  await requireEditor();
+  const daten = await rechnungLaden(id);
+  if (daten?.fehlt) return { ok: false, meldung: daten.fehlt };
+  // Das Nachführen ist gescheitert: Freigegeben gälte der alte Betrag als gewollt und bliebe für immer stehen.
+  if (daten?.unberuehrt && daten.geaendert) return { ok: false, meldung: "Der Betrag ist noch nicht auf dem neusten Stand. Bitte zuerst die Entwürfe nachführen." };
+  if (!daten?.neu || standVon(daten.neu) !== gesehen) return { ok: false, meldung: "Anmeldung oder Preise wurden inzwischen geändert. Bitte die Seite neu laden." };
+  const antwort = await ruf(`/${id}/geprueft`, "POST", { stand, stand_anmeldung: gesehen });
+  neuLaden();
+  return antwort.ok ? { ok: true, meldung: "Geprüft ✓" } : { ok: false, meldung: VERALTET };
+}
+
+async function eineSenden(id: string): Promise<Antwort> {
   const daten = await rechnungLaden(id);
   if (!daten) return { ok: false, meldung: "Diese Rechnung gibt es nicht mehr." };
   const { rechnung: r, lager, ersetzt } = daten;
-  const fehlt = r.status === "entwurf" ? hindernis(r, daten.planung, daten.anmeldung?.status) : "Diese Rechnung ist schon verschickt.";
-  if (fehlt) return { ok: false, meldung: fehlt };
-  // Einzeln steht der Hinweis neben dem Knopf. Im Sammelversand sähe ihn niemand.
-  if (sammel && kennungAnmeldung(daten.anmeldung!) !== r.stand_anmeldung) return { ok: false, meldung: "Die Anmeldung wurde seither geändert." };
+  if (r.status !== "entwurf") return { ok: false, meldung: "Diese Rechnung ist schon verschickt." };
+  if (!daten.geprueft) return { ok: false, meldung: daten.fehlt || "Diese Rechnung ist noch nicht geprüft." };
   const reserviert = await ruf(`/${id}/nummer`, "POST", { stand: r.updated });
   if (!reserviert.ok) return { ok: false, meldung: VERALTET };
   const { nummer, stand } = (await reserviert.json()) as { nummer: string; stand: string };
   const pdf = await pdfErzeugen(daten, nummer);
   const mail = {
-    an: r.email, betreff: `Rechnung fürs Lager ${lager.jahr}`, pdf: `Rechnung-${nummer}.pdf`,
+    // Aus der Anmeldung: Ein von Hand angepasster Entwurf hätte sonst noch die alte Adresse.
+    an: daten.anmeldung!.kontakt.email, betreff: `Rechnung fürs Lager ${lager.jahr}`, pdf: `Rechnung-${nummer}.pdf`,
     ...mailInhalt({
       zeitraum: lagerAngaben(lager).zeitraum, titel: `Rechnung fürs Lager ${lager.jahr}`,
       inhalt: absaetze(`Hoi ${anrede(daten.anmeldung!.kontakt, daten.anmeldung!.personen)}`, `Im Anhang ist die Lagerrechnung.${ersetzt ? ` Sie ersetzt die Rechnung ${ersetzt}.` : ""} Stimmt etwas nicht, genügt eine Antwort auf diese Mail.`),
@@ -107,13 +123,15 @@ export async function senden(id: string): Promise<Antwort> {
   return antwort;
 }
 
-/** Alle Entwürfe, denen nichts fehlt. Die übrigen bleiben liegen und werden gezählt. */
+/** Alle zusammen erst, wenn jede einzelne geprüft ist. */
 export async function alleSenden(lagerId: string): Promise<Antwort> {
   await requireEditor();
+  const daten = await rechnungenLaden(lagerId), entwuerfe = daten?.eintraege.filter((e) => e.r.status === "entwurf") ?? [];
+  if (!daten || daten.nachzufuehren || entwuerfe.some((e) => !e.geprueft)) { neuLaden(); return { ok: false, meldung: "Zuerst jede Rechnung prüfen. Es ist nichts hinausgegangen." }; }
   let gesendet = 0;
   const offen: string[] = [];
-  for (const r of (await rechnungenListe(lagerId)).filter((x) => x.status === "entwurf").reverse()) {
-    const antwort = await eineSenden(r.id, true);
+  for (const { r } of entwuerfe.reverse()) {
+    const antwort = await eineSenden(r.id);
     if (antwort.ok) gesendet++;
     else offen.push(`${r.an.name}: ${antwort.meldung}`);
   }
@@ -123,16 +141,10 @@ export async function alleSenden(lagerId: string): Promise<Antwort> {
   return { ok: !offen.length, meldung: offen.length ? `${text}. Nicht verschickt: ${offen.join(" ")}` : text };
 }
 
-export async function statusSetzen(id: string, status: "gesendet" | "bezahlt" | "storniert"): Promise<Antwort> {
+/** `von`: der Stand auf dem Bildschirm. «Keine Rechnung» in einem alten Fenster darf nichts stornieren, was schon verschickt ist. */
+export async function statusSetzen(id: string, status: "gesendet" | "bezahlt" | "storniert", von: Rechnung["status"]): Promise<Antwort> {
   await requireEditor();
-  const antwort = await ruf(`/${id}/status`, "POST", { status });
+  const antwort = await ruf(`/${id}/status`, "POST", { status, von });
   neuLaden();
   return antwort.ok ? { ok: true, meldung: { gesendet: "Wieder offen", bezahlt: "Als bezahlt markiert", storniert: "Storniert" }[status] } : { ok: false, meldung: VERALTET };
-}
-
-export async function entwurfLoeschen(id: string): Promise<Antwort> {
-  await requireEditor();
-  const antwort = await ruf(`/${id}`, "DELETE");
-  neuLaden();
-  return antwort.ok ? { ok: true, meldung: "Entwurf gelöscht" } : { ok: false, meldung: "Dieser Entwurf lässt sich nicht mehr löschen. Bitte die Seite neu laden." };
 }

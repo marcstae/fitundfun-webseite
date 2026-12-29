@@ -464,13 +464,18 @@ Die Bilder stecken in der Mail, weil die Ländersperre aus E-14 Bildabrufe der M
 
 ### E-43 Rechnungen: Das Cockpit schlägt vor, die Lagerleitung gibt frei
 
-Aus Anmeldung und Tarifen entsteht je Familie ein Entwurf. Die Lagerleitung kann jeden Betrag ändern und verschickt einzeln oder alle zusammen. Danach ist die Rechnung unveränderlich, eine Korrektur läuft über Storno und eine neue Rechnung. Die Nummer entsteht erst beim Senden, damit gelöschte Entwürfe keine Lücke hinterlassen. Speichert jemand, während das PDF entsteht, geht nichts hinaus: PDF, Mail und gespeicherte Beträge sind immer dieselbe Fassung. Bricht das Senden nach der Nummer ab, lässt sich der Entwurf nur noch stornieren.
+Mit der Bestätigung einer Anmeldung entsteht von selbst ein Entwurf, seit dem 29. Dezember 2026 auch ohne Knopf. Ändern sich Preise, Frist oder Anmeldung, zieht er nach. Hat die Lagerleitung einen Betrag selbst geändert, bleibt er stehen, und ein Hinweis steht daneben. Erstellt und nachgeführt wird beim Öffnen der Rechnungen, die Übersicht zählt schon vorher mit.
 
-«Alle senden» lässt Entwürfe aus, deren Anmeldung sich seither geändert hat, und nennt sie. Einzeln lassen sie sich weiterhin senden, dort steht der Hinweis daneben.
+**Verschickt wird nur, was einzeln geprüft ist.** Jede Rechnung braucht ein «Geprüft», danach folgt gleich die nächste. Erst wenn keine mehr offen ist, lassen sich alle zusammen senden. Die Freigabe gilt genau für das, was auf dem Bildschirm stand: Ändert sich danach etwas, muss sie nochmals angeschaut werden. Die Sperre sitzt auch in der Datenbank ([`rechnung.pb.js`](../pb/pb_hooks/rechnung.pb.js)). Was gilt, steht an einer Stelle: [`lage.ts`](../src/features/rechnung/lage.ts).
+
+Braucht eine Familie keine Rechnung, kommt der Entwurf mit «Keine Rechnung» zu den stornierten. Von selbst entsteht je Zusage nur eine Rechnung, jede weitere ist ein Entscheid. Sagt eine Familie ab und kommt doch, entsteht mit der neuen Zusage wieder ein Entwurf.
+
+Die Lagerleitung kann jeden Betrag ändern. Nach dem Versand ist die Rechnung unveränderlich, eine Korrektur läuft über Storno und eine neue Rechnung. Die Nummer entsteht erst beim Senden, damit gelöschte Entwürfe keine Lücke hinterlassen. Speichert jemand, während das PDF entsteht, geht nichts hinaus: PDF, Mail und gespeicherte Beträge sind immer dieselbe Fassung. Bricht das Senden nach der Nummer ab, behält der Entwurf sie.
 
 Diese Annahmen sind mit der Lagerleitung noch zu bestätigen:
 - Es zählt das Alter am ersten Lagertag.
-- Eine Teilwoche kostet Nächte mal Nachtpreis, höchstens die Wochenpauschale. Ohne eigenen Nachtpreis gilt ein Siebtel der Woche, auf 10 Franken aufgerundet.
+- Eine Teilwoche kostet Nächte mal Nachtpreis, höchstens die Wochenpauschale. Ohne eigenen Nachtpreis gilt ein Siebtel der Woche, auf 10 Franken aufgerundet. In den bisherigen Lagerbeschrieben steht nie ein Preis pro Nacht, die Formel trifft die einzige bekannte Rechnung. Darum lässt sich der Preis je Altersstufe überschreiben.
+- Wer nur tagsüber da ist, zahlt weder Lagerkosten noch Kurtaxe, ausser es ist ein eigener Preis abgemacht.
 - Fehlt ein Preis, bleibt er offen und die Rechnung lässt sich nicht senden.
 
 Auf der Rechnung stehen zusätzlich der Rechnungssteller mit Kontakt, «Zahlbar bis» und die Grundlage (Datum der Anmeldung und Lagerbeschrieb). Laut Recherche vom 28. Dezember 2026 schreibt das Gesetz ohne Mehrwertsteuerpflicht nichts davon vor. Es zeigt aber, wer fordert und worauf die Forderung beruht. Bewusst fehlen Unterschrift, Mahngebühr und jeder Hinweis auf Mehrwertsteuer. Der Rechnungssteller ist der Inhaber des Kontos, das unter «Einrichten» steht.
@@ -539,7 +544,11 @@ Am 29. Dezember 2026 gewünscht: Die Karte war zu hoch, und beim Öffnen eines H
 
 Seit dem 29. Dezember 2026. Das Cockpit war nach Funktionen gegliedert, die Lagerleitung denkt aber in Lagern. Um die Anmeldung fürs nächste Lager zu öffnen, brauchte es drei Orte, und «Einstellungen» öffnete dabei das laufende Lager.
 
-**Aufbau:** Im Menü stehen die Lager, an denen gearbeitet wird. Jedes hat die Reiter Einrichten, Dokumente, Anmeldungen, Rechnungen und E-Mails, und alles liegt unter `/admin/lager/<id>`. Kein Bereich wählt von sich aus ein Lager. Ein Eintrag öffnet sich nur unter seinem eigenen Lager. Was für alle gilt, etwa das Adressbuch, steht unter «Verwaltung». `/admin/anmeldungen/<id>` bleibt als Kurzlink für die Mails und führt auch nach dem Login ans Ziel.
+**Aufbau:** Im Menü stehen die Lager, an denen gearbeitet wird. Jedes hat die Reiter Einrichten, Dokumente, Anmeldungen, Rechnungen und «E-Mail an Familien», und alles liegt unter `/admin/lager/<id>`. Kein Bereich wählt von sich aus ein Lager. Ein Eintrag öffnet sich nur unter seinem eigenen Lager. Was für alle gilt, etwa das Adressbuch, steht unter «Verwaltung». `/admin/anmeldungen/<id>` bleibt als Kurzlink für die Mails und führt auch nach dem Login ans Ziel.
+
+**Übersicht:** Jedes Lager hat dieselben fünf Zeilen, in derselben Reihenfolge und mit denselben Namen wie die Reiter. Jede sagt, wie es steht und was offen ist, und führt zum Reiter, der gleich heisst. Direkte Sprünge zu einzelnen Aufgaben gab es zuerst. Sie führten bei jedem Lager woandershin, und das verwirrte.
+
+**Listen** bei Anmeldungen und Rechnungen sind nach Stand gruppiert. Zuoberst steht, was zu tun ist, und jeder Eintrag steht genau einmal da. Die Farben bedeuten überall dasselbe ([`gruppe.tsx`](../src/app/admin/gruppe.tsx)). Die Zahlen fürs Lager haben eine eigene Ansicht, weil sie sonst die Liste zerreissen.
 
 **Einrichten ist eine Liste.** Jeder Abschnitt zeigt seinen Stand und klappt an Ort und Stelle auf. Offen ist immer nur einer, damit klar ist, was «Speichern» sichert. Gelb heisst offen, gestrichelt heisst nicht nötig. Preise und Konto vom letzten Lager sind Vorschläge und gelten erst nach dem Speichern. Das Lagerpasswort gilt für alle Lager und steht unter «Konto». In der Liste erscheint es nur, wenn keines gesetzt ist.
 
@@ -550,3 +559,17 @@ Seit dem 29. Dezember 2026. Das Cockpit war nach Funktionen gegliedert, die Lage
 **Nicht gewählt:** Nur ein Verweis von der Lagerseite auf die Einstellungen, weil alles verstreut bliebe. Ein Umschalter für das ganze Cockpit, weil man leicht übersieht, welches Lager gerade gewählt ist ([versteckte Zustände](https://www.nngroup.com/articles/modes/)). Weitere Grundlagen: [Aufgabenlisten von GOV.UK](https://design-system.service.gov.uk/patterns/complete-multiple-tasks/), [klare Menünamen](https://www.nngroup.com/articles/category-names-suck/) und [Aufbau nach Objekten](https://alistapart.com/article/object-oriented-ux/).
 
 **Preis:** Vom Menü zu den Anmeldungen sind es zwei Klicks statt einem, von der Übersicht weiterhin einer. Auf dem Handy lassen sich die Reiter seitlich schieben.
+
+### E-51 Ausnahmen bei einer Anmeldung
+
+Seit dem 29. Dezember 2026. Das Formular der Familien kennt An- und Abreise, mindestens eine Nacht und einen Skipass am Stück. Das genügt fast immer und bleibt darum einfach. Den Rest trägt die Lagerleitung im Cockpit nach.
+
+**Jeder Tag einzeln:** «Tagsüber da», «Schläft im Haus» und «Skipass» lassen sich je Tag antippen. So gehen auch Tagesbesuche, auswärts schlafen, zwischendurch weg und einzelne Pistentage. Gespeichert wird nur, was vom Üblichen abweicht. Wer wann da ist, schläft und fährt, weiss allein [`personen.ts`](../src/features/anmeldung/personen.ts). Ansicht, PDF, Mail, Excel, Küchenzahlen und Rechnung fragen dort.
+
+**Eigener Preis:** Je Person lassen sich Lager, Skipass und Kurtaxe überschreiben. Er gehört zur Anmeldung und nicht zur Rechnung, damit er auch nach einer Korrektur gilt. Leer heisst berechnet, 0 heisst gratis.
+
+**Skipass mit Lücken:** Skipässe gelten nur am Stück. Was jemand zahlt, der dazwischen einen Tag aussetzt, weiss der Tarif nicht. Der Preis bleibt darum offen, und die Lagerleitung trägt ihn ein.
+
+**Nur im Cockpit:** Schickt jemand über das Formular einen Preis oder eine Ausnahme mit, fällt sie weg.
+
+**Preise eintragen:** Die Jüngsten stehen zuoberst. Eingegeben wird nur, bis zu welchem Alter eine Stufe gilt, die nächste schliesst von selbst an. In den bisherigen Lagerbeschrieben schliessen die Stufen lückenlos aneinander an, einzig der Tarif für Lernende und Studierende mit Ausweis gilt daneben und behält eigene Grenzen.

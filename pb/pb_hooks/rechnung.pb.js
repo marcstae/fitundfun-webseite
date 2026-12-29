@@ -24,6 +24,21 @@ routerAdd("PUT", "/api/rechnung/{id}", (e) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
     if (record.getString("status") !== "entwurf" || record.getString("updated") !== daten.stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     for (const feld of ["email", "an", "zeilen", "zusatz", "total", "frist", "stand_anmeldung"]) if (feld in daten) record.set(feld, daten[feld]);
+    record.set("geprueft", ""); // Geprüft ist nur, was jemand so gesehen hat.
+    tx.save(record);
+  });
+  return e.noContent(204);
+});
+
+// Freigabe der Lagerleitung für genau diese Fassung. Ohne sie gibt es weder Nummer noch Versand.
+routerAdd("POST", "/api/rechnung/{id}/geprueft", (e) => {
+  require(`${__hooks}/zugang.js`).nurWebsite(e);
+  const { stand, stand_anmeldung } = e.requestInfo().body;
+  $app.runInTransaction((tx) => {
+    const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
+    if (record.getString("status") !== "entwurf" || record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    record.set("geprueft", new Date());
+    record.set("stand_anmeldung", stand_anmeldung);
     tx.save(record);
   });
   return e.noContent(204);
@@ -46,7 +61,7 @@ routerAdd("POST", "/api/rechnung/{id}/nummer", (e) => {
   let nummer, stand;
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
-    if (record.getString("status") !== "entwurf" || record.getString("updated") !== e.requestInfo().body.stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    if (record.getString("status") !== "entwurf" || !record.getString("geprueft") || record.getString("updated") !== e.requestInfo().body.stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     nummer = record.getString("nummer");
     stand = record.getString("updated");
     if (nummer) return;
@@ -67,7 +82,7 @@ routerAdd("POST", "/api/rechnung/{id}/senden", (e) => {
   const [pdf] = e.findUploadedFiles("pdf");
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
-    if (record.getString("status") !== "entwurf" || record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    if (record.getString("status") !== "entwurf" || !record.getString("geprueft") || record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     record.set("status", "gesendet");
     record.set("gesendet", new Date());
     record.set("pdf", pdf);
@@ -79,12 +94,12 @@ routerAdd("POST", "/api/rechnung/{id}/senden", (e) => {
 
 routerAdd("POST", "/api/rechnung/{id}/status", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
-  const { status } = e.requestInfo().body;
+  const { status, von } = e.requestInfo().body;
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
-    // Ein Entwurf mit Nummer lässt sich nicht löschen, also muss er sich stornieren lassen.
-    const erlaubt = { entwurf: record.getString("nummer") ? ["storniert"] : [], gesendet: ["bezahlt", "storniert"], bezahlt: ["gesendet"] };
-    if (!(erlaubt[record.getString("status")] || []).includes(status)) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    // Ein stornierter Entwurf heisst: Diese Familie braucht keine Rechnung. Gelöscht käme er von selbst wieder.
+    const erlaubt = { entwurf: ["storniert"], gesendet: ["bezahlt", "storniert"], bezahlt: ["gesendet"] };
+    if (record.getString("status") !== von || !(erlaubt[von] || []).includes(status)) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     record.set("status", status);
     record.set("bezahlt", status === "bezahlt" ? new Date() : "");
     tx.save(record);

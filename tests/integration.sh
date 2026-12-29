@@ -51,7 +51,7 @@ db="$S/pb_data/data.db"
 marke="$S/pb_data/backups/.wiederhergestellt"
 touch "$marke"
 # Wartende Post aus einem Backup ging vielleicht längst hinaus: nicht nochmals senden.
-sqlite3 "$db" "insert into post (id,an,betreff,html,text,status,created,updated) values ('backuppost00001','a@example.ch','x','x','x','wartend','2027-01-01 00:00:00.000Z','2027-01-01 00:00:00.000Z')"
+sqlite3 -cmd ".timeout 10000" "$db" "insert into post (id,an,betreff,html,text,status,created,updated) values ('backuppost00001','a@example.ch','x','x','x','wartend','2027-01-01 00:00:00.000Z','2027-01-01 00:00:00.000Z')"
 kennung=$(sqlite3 "$db" "select cookie_version from lagerpasswort")
 sqlite3 "$db" "create trigger schreibfehler before update on lagerpasswort begin select raise(abort,'Test-Schreibfehler'); end;"
 start=( "${PB_BIN:-.pb-local/pocketbase}" migrate up --dir "$S/pb_data" --hooksDir pb/pb_hooks --migrationsDir pb/pb_migrations )

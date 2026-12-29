@@ -4,7 +4,10 @@ stoppe_server() {
   [ -f "$S/$1.pid" ] || return 0
   pid=$(cat "$S/$1.pid")
   [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
-  if lsof -nP -a -p "$pid" -iTCP:"$2" -sTCP:LISTEN >/dev/null; then kill "$pid"; fi
+  lsof -nP -a -p "$pid" -iTCP:"$2" -sTCP:LISTEN >/dev/null || return 0
+  kill "$pid"
+  # Der Port ist zu, bevor PocketBase die Datenbank geschlossen hat. Bis dahin ist sie gesperrt.
+  for i in {1..100}; do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.1; done
 }
 
 starte_next() {

@@ -2,22 +2,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { lagerAngaben } from "@/features/anmeldung/annehmen";
-import { istOffen } from "@/features/anmeldung/personen";
 import { Nachladen, PostStatus } from "@/features/anmeldung/post-status";
 import { requireEditor } from "@/features/auth/admin-auth";
+import { anmeldungOffen } from "@/features/planung/stand";
 import { betreffZeile } from "@/features/post/mail";
 import { rundmailLaden, verschicktesHtml } from "@/features/rundmail/queries";
 import { KopierenKnopf, RundmailEditor, Vorschau } from "@/features/rundmail/rundmail-editor";
 import { rundmailInhalt } from "@/features/rundmail/rundmail";
 import { formatTag, zuerichTag } from "@/lib/datum";
+import { lagerPfad, schrittPfad } from "@/lib/pfade";
 import { siteUrl } from "@/lib/site";
+import { lagerTitel } from "../../../../titel";
 
-export const metadata = { title: "E-Mail" };
+export const generateMetadata = lagerTitel("E-Mail");
 
-export default async function EmailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ lager?: string }> }) {
-  const { id } = await params;
-  const daten = await rundmailLaden(id === "neu" ? null : id, (await searchParams).lager);
-  if (!daten) notFound();
+export default async function EmailPage({ params }: { params: Promise<{ id: string; email: string }> }) {
+  const { id, email: mail } = await params;
+  const daten = await rundmailLaden(mail === "neu" ? null : mail, id);
+  if (daten?.lager.id !== id) notFound();
   const { rundmail: r, lager, planung, dokumente, adressen, angemeldete, post, heute } = daten;
   const { email } = await requireEditor();
   const hin = !r || r.status === "entwurf";
@@ -26,14 +28,14 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
   const offen = eigene.filter((m) => m.status === "wartend" || m.status === "sendet").length;
   return (
     <div className="pb-4">
-      <Link href={`/admin/emails?lager=${lager.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-ink"><ArrowLeft className="size-4" /> E-Mails {lager.jahr}</Link>
+      <Link href={lagerPfad(id, "emails")} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-ink"><ArrowLeft className="size-4" /> E-Mails {lager.jahr}</Link>
       <h1 className="camp-display mt-2 wrap-anywhere text-3xl text-ink sm:text-5xl">{r?.betreff || "Neue E-Mail"}</h1>
       {!lager.datum_von || !lager.datum_bis ? (
-        <p className="mt-6 rounded-2xl bg-white p-5">Das Lager {lager.jahr} hat noch kein Datum. <Link href={`/admin/lager/${lager.id}`} className="font-bold text-accent">Datum eintragen</Link></p>
+        <p className="mt-6 rounded-2xl bg-white p-5">Das Lager {lager.jahr} hat noch kein Datum. <Link href={schrittPfad(id, "datum")} className="font-bold text-accent">Datum eintragen</Link></p>
       ) : hin ? (
         <RundmailEditor key={r?.updated ?? "neu"} rundmail={r} lager={{ id: lager.id, jahr: lager.jahr, zeitraum: lagerAngaben(lager).zeitraum }} dokumente={dokumente} adressen={adressen} angemeldete={angemeldete}
           post={post} ich={planung?.mail_an || email} heute={heute} website={siteUrl()}
-          oeffentlich={lager.status !== "entwurf"} anmeldungOffen={!!planung && lager.status === "veroeffentlicht" && istOffen({ ab: planung.anmeldung_ab, bis: planung.anmeldung_bis }, zuerichTag())} />
+          oeffentlich={lager.status !== "entwurf"} anmeldungOffen={!!planung && anmeldungOffen(lager, { ab: planung.anmeldung_ab, bis: planung.anmeldung_bis }, zuerichTag())} />
       ) : (
         <div className="mt-2">
           <Nachladen aktiv={offen > 0} />

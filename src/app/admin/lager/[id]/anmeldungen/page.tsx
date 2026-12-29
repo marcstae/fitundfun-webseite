@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ArrowRight, CheckCircle2, ChevronRight, ClipboardCheck, Plus, TriangleAlert } from "lucide-react";
-import { Seitenkopf } from "@/components/edit/seitenkopf";
 import { Button } from "@/components/ui/button";
 import { besonderes } from "@/features/anmeldung/besonderes";
 import { ExcelKnopf } from "@/features/anmeldung/excel-knopf";
@@ -8,18 +8,22 @@ import { excelListe, naechsteVersion } from "@/features/anmeldung/export";
 import { werKommt } from "@/features/anmeldung/personen";
 import { anmeldungenListe, moeglicheDoppel, offenePost, zuPruefen, type Anmeldung } from "@/features/anmeldung/queries";
 import { Uebersicht } from "@/features/anmeldung/uebersicht";
-import { fensterText, zusammenzug } from "@/features/anmeldung/zahlen";
-import { planungLaden } from "@/features/planung/queries";
-import { zuerichTag } from "@/lib/datum";
+import { zusammenzug } from "@/features/anmeldung/zahlen";
+import { lageLaden } from "@/features/planung/queries";
+import { lagerPfad, schrittPfad } from "@/lib/pfade";
 import { cn } from "@/lib/utils";
+import { Anmeldesatz } from "../../../anmeldesatz";
+import { lagerTitel } from "../../../titel";
+import { LagerRahmen } from "../rahmen";
 
-export const metadata = { title: "Anmeldungen" };
+export const generateMetadata = lagerTitel("Anmeldungen");
 
 const ZEIT = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default async function AnmeldungenPage({ searchParams }: { searchParams: Promise<{ lager?: string }> }) {
-  const { lager, planung, auswahl } = await planungLaden((await searchParams).lager);
-  if (!lager) return <Seitenkopf titel="Anmeldungen" pfad="/admin/anmeldungen" />;
+export default async function AnmeldungenPage({ params }: { params: Promise<{ id: string }> }) {
+  const daten = await lageLaden((await params).id);
+  if (!daten) notFound();
+  const { lager, planung, stand } = daten;
   const alle = await anmeldungenListe(lager.id), post = await offenePost("anmeldungen", alle);
   const aktiv = alle.filter((a) => a.status === "angemeldet"), offen = zuPruefen(alle), doppelt = moeglicheDoppel(alle);
   const zeitraum = { von: lager.datum_von.slice(0, 10), bis: lager.datum_bis.slice(0, 10) };
@@ -28,21 +32,19 @@ export default async function AnmeldungenPage({ searchParams }: { searchParams: 
   const reihen = (l: Anmeldung[]) => l.map((a) => <Reihe key={a.id} a={a} zeitraum={zeitraum} doppelt={doppelt.has(a.id)} mailProblem={post.some((m) => m.bezug === a.id)} />);
 
   return (
-    <div>
-      <Seitenkopf titel="Anmeldungen" pfad="/admin/anmeldungen" auswahl={auswahl} aktiv={lager.id}>
+    <LagerRahmen id={lager.id} bereich="anmeldungen">
+      <Anmeldesatz stand={stand}><Link href={schrittPfad(lager.id, "anmeldung")} aria-label={`${planung?.anmeldung_ab ? "Ändern" : "Einrichten"}: Anmeldezeitraum`} className="-my-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline">{planung?.anmeldung_ab ? "Ändern" : "Einrichten"}</Link></Anmeldesatz>
+      <div className="flex flex-wrap gap-2">
         {excel ? <ExcelKnopf lagerId={lager.id} {...excel} /> : null}
-        <Button asChild variant="outline" className="bg-white"><Link href={`/admin/anmeldungen/neu?lager=${lager.id}`}><Plus /> Erfassen</Link></Button>
-      </Seitenkopf>
-      <p className="mt-3 text-sm font-semibold text-muted">
-        {fensterText(planung && { ab: planung.anmeldung_ab, bis: planung.anmeldung_bis }, lager.status, zuerichTag())}{planung?.anmeldung_ab ? "" : <> <Link href={`/admin/einstellungen?lager=${lager.id}`} className="text-accent hover:underline">Einrichten</Link></>}
-      </p>
+        <Button asChild variant="outline" className="bg-white"><Link href={lagerPfad(lager.id, "anmeldungen", "neu")}><Plus /> Von Hand erfassen</Link></Button>
+      </div>
 
       {offen.length ? (
-        <section className="mt-6 overflow-hidden rounded-[1.5rem] border-2 border-amber-400 bg-amber-50">
+        <section className="mt-5 overflow-hidden rounded-[1.5rem] border-2 border-amber-400 bg-amber-50">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4 sm:px-6">
             <ClipboardCheck className="size-8 shrink-0 text-amber-800" aria-hidden />
             <h2 className="min-w-0 flex-1 basis-48 font-display text-xl leading-tight text-ink sm:text-2xl">{offen.length === 1 ? "1 Anmeldung wartet" : `${offen.length} Anmeldungen warten`} auf deine Bestätigung</h2>
-            <Button asChild variant="success" className="w-full sm:w-auto"><Link href={`/admin/anmeldungen/${offen[0].id}`}>Jetzt prüfen <ArrowRight /></Link></Button>
+            <Button asChild variant="success" className="w-full sm:w-auto"><Link href={lagerPfad(lager.id, "anmeldungen", offen[0].id)}>Jetzt prüfen <ArrowRight /></Link></Button>
           </div>
           <ul className="divide-y divide-ink/[0.07] border-t border-amber-300 bg-white">{reihen(offen)}</ul>
         </section>
@@ -59,7 +61,7 @@ export default async function AnmeldungenPage({ searchParams }: { searchParams: 
         </section>
       ) : null)}
       {alle.length ? null : <p className="mt-6 rounded-[1.5rem] border border-dashed border-ink/15 bg-white p-8 text-center text-muted">Noch keine Anmeldungen für das Lager {lager.jahr}.</p>}
-    </div>
+    </LagerRahmen>
   );
 }
 
@@ -68,7 +70,7 @@ function Reihe({ a, zeitraum, doppelt, mailProblem }: { a: Anmeldung; zeitraum: 
   const hinweise = [doppelt ? "Vielleicht doppelt" : "", mailProblem ? "Mail nicht angekommen" : ""].filter(Boolean);
   return (
     <li>
-      <Link href={`/admin/anmeldungen/${a.id}`} className="flex items-center gap-4 px-5 py-4 transition hover:bg-accent/5 sm:px-6">
+      <Link href={lagerPfad(a.lager, "anmeldungen", a.id)} className="flex items-center gap-4 px-5 py-4 transition hover:bg-accent/5 sm:px-6">
         <span className="min-w-0 flex-1">
           <span className={cn("block wrap-anywhere font-bold", storniert ? "text-muted line-through" : "text-ink")}>{werKommt(a.kontakt, a.personen)}</span>
           {a.personen.length > 1 ? <span className="block wrap-anywhere text-sm text-muted">{a.personen.length} Personen: {a.personen.map((p) => p.vorname).join(", ")}</span> : null}

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { editorPB } from "@/features/auth/admin-auth";
 import { betreffZeile } from "@/features/post/mail";
 import type { LagerRecord } from "@/lib/pb-types";
@@ -24,10 +25,11 @@ export interface Postzeile { id: string; an: string; betreff: string; status: "w
 
 const ID = /^[a-z0-9]{15}$/;
 
-export async function anmeldungenListe(lagerId: string) {
+/** Je Seitenaufruf einmal: Der Rahmen zählt dieselben, welche die Seite zeigt. */
+export const anmeldungenListe = cache(async (lagerId: string) => {
   const pb = await editorPB();
   return pb.collection("anmeldungen").getFullList<Anmeldung>({ filter: pb.filter("lager = {:id}", { id: lagerId }), sort: "-created" });
-}
+});
 
 /** Was auf die Zusage wartet, das Älteste zuerst: Wer zuerst kam, wird zuerst geprüft. */
 export const zuPruefen = (alle: Anmeldung[]) => alle.filter((a) => a.status === "angemeldet" && !a.bestaetigt).reverse();

@@ -12,7 +12,7 @@ const WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 export function PersonenAnsicht({ personen, lager }: { personen: Person[]; lager: { von: string; bis: string } }) {
   const woche = tage(lager.von, lager.bis);
   return (
-    <ul className="grid gap-3 lg:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {personen.map((p, i) => {
         const n = skitage(p), ganz = p.anreise === lager.von && p.abreise === lager.bis;
         const marken = [p.vegetarisch && "Vegetarisch", p.ausweis && "Mit Ausweis", p.leiter && "Könnte leiten"].filter(Boolean);

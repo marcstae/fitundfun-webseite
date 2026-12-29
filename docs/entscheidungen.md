@@ -53,7 +53,7 @@ Den Nachimport der Galerien und weiteren Archivunterlagen regelt E-36.
   - **Gewählt:**
     - Startseite mit Video, Datum, Titel und zwei Knöpfen
     - Handy-Menü mit Fusszeile unten (Abstand oben siehe E-27)
-    - Admin-Navigation mit festen Gruppen nach Aufgabe: «Lagerbetrieb», «Website» und «Verwaltung» (seit E-42), auf dem Handy zum Aufklappen
+    - Admin-Navigation mit festen Gruppen nach Aufgabe: «Lagerbetrieb», «Website» und «Verwaltung» (seit E-42), auf dem Handy zum Aufklappen. Seit E-50 stehen statt «Lagerbetrieb» die Lager selbst im Menü
 
 ### E-06 Eigene Statistik statt Umami, ohne Cookie-Banner
 - **Datum:** 2026-12-08
@@ -390,7 +390,7 @@ Jedes Bild hat einen eigenen geschützten Datensatz. Die Website prüft bei jede
 
 Beim [Abgleich mit Jimdo](https://github.com/marcstae/fitundfun-webseite/issues/25) passten alle 110 unterschiedlichen Downloads bytegenau zum Bestand. Ein Download von 2026 und ein Foto von 2009 kamen doppelt vor. Für 2007 bis 2010 bleiben 255 einzelne Fotos. Die 51 Bilder ohne Jahresangabe ordnen wir aufgrund der abgebildeten Urkunden und des Uploads im November 2015 dem Lager 2015 zu. Die beiden Picasa-Links von 2011 und 2012 führten auf Fehlerseiten. Aus drei Teilnehmerlisten, zwei Blogbeiträgen samt Kommentaren und einem Rückblick auf die frühere Seite entstanden sechs geschützte Dokumente.
 
-Unter **Inhalte → Lagerarchiv** bearbeitet die Lagerleitung Überschriften, Einleitung und Kartentexte von `/lager`. Die Zeitspanne ergibt sich aus den Lagern. Eine Beschreibung beim einzelnen Jahr hat Vorrang vor dem allgemeinen Kartentext.
+Unter **Website → Lagerarchiv** bearbeitet die Lagerleitung Überschriften, Einleitung und Kartentexte von `/lager`. Die Zeitspanne ergibt sich aus den Lagern. Eine Beschreibung beim einzelnen Jahr hat Vorrang vor dem allgemeinen Kartentext.
 
 ### E-37 Lint-Prüfung parallel ausführen
 
@@ -473,7 +473,7 @@ Diese Annahmen sind mit der Lagerleitung noch zu bestätigen:
 - Eine Teilwoche kostet Nächte mal Nachtpreis, höchstens die Wochenpauschale. Ohne eigenen Nachtpreis gilt ein Siebtel der Woche, auf 10 Franken aufgerundet.
 - Fehlt ein Preis, bleibt er offen und die Rechnung lässt sich nicht senden.
 
-Auf der Rechnung stehen zusätzlich der Rechnungssteller mit Kontakt, «Zahlbar bis» und die Grundlage (Datum der Anmeldung und Lagerbeschrieb). Laut Recherche vom 28. Dezember 2026 schreibt das Gesetz ohne Mehrwertsteuerpflicht nichts davon vor. Es zeigt aber, wer fordert und worauf die Forderung beruht. Bewusst fehlen Unterschrift, Mahngebühr und jeder Hinweis auf Mehrwertsteuer. Der Rechnungssteller ist der Inhaber des Kontos aus den Einstellungen.
+Auf der Rechnung stehen zusätzlich der Rechnungssteller mit Kontakt, «Zahlbar bis» und die Grundlage (Datum der Anmeldung und Lagerbeschrieb). Laut Recherche vom 28. Dezember 2026 schreibt das Gesetz ohne Mehrwertsteuerpflicht nichts davon vor. Es zeigt aber, wer fordert und worauf die Forderung beruht. Bewusst fehlen Unterschrift, Mahngebühr und jeder Hinweis auf Mehrwertsteuer. Der Rechnungssteller ist der Inhaber des Kontos, das unter «Einrichten» steht.
 
 Beträge sind ganze Rappen. Der Einzahlungsschein braucht eine normale IBAN, keine QR-IBAN. «Bezahlt» wird von Hand abgehakt, einen Bankabgleich gibt es nicht.
 
@@ -511,7 +511,7 @@ Es bleibt ein Vorschlag. Adressen im Ausland oder in Neubauten tippt man einfach
 
 ### E-47 Cockpit: Zuerst die Aufgabe, dann die Zahlen
 
-Auf der Seite «Anmeldungen» steht zuoberst, was zu tun ist. Eine Anmeldung öffnet sich zum Lesen und nicht als Formular, unten stehen die drei möglichen Schritte. Die Zahlen fürs Lager waren vorher vier Textkästen. Jetzt sind es vier Zahlen, und ein Tipp öffnet genau ein Thema in der Form, die man dafür braucht: Personen pro Nacht als Balken, Skipässe als Bestellliste, Gruppen nach Niveau als Feld, Allergien mit Namen.
+Unter «Anmeldungen» steht zuoberst, was zu tun ist, seit E-50 nur noch nach dem Satz zum Stand der Anmeldung. Eine Anmeldung öffnet sich zum Lesen und nicht als Formular, unten stehen die drei möglichen Schritte. Die Zahlen fürs Lager waren vorher vier Textkästen. Jetzt sind es vier Zahlen, und ein Tipp öffnet genau ein Thema in der Form, die man dafür braucht: Personen pro Nacht als Balken, Skipässe als Bestellliste, Gruppen nach Niveau als Feld, Allergien mit Namen.
 
 **Farben der Knöpfe im Lagerbetrieb:** Grün sagt zu oder schliesst ab (Bestätigen, Bezahlt). Rot storniert oder löscht. Blau ist alles andere, auch Senden. Gelb markiert, was auf die Lagerleitung wartet.
 
@@ -534,3 +534,19 @@ Am 29. Dezember 2026 gewünscht: Die Karte war zu hoch, und beim Öffnen eines H
 **Fotos:** Anreise, Essen, Bett und Spiele zeigen statt der Illustrationen Fotos von der [Website des Ferienheims Albin](https://www.ferienheim-albin.ch/unser-haus), mit Zustimmung des Hausbesitzers. Beim Lunch steht das eigene Küchenteam. Sein Foto wurde links und oben mit KI erweitert, damit die drei in jedem Ausschnitt mittig stehen. Die Personen selbst sind unverändert, dort liegen die Originalpixel. Ein eigenes Foto aus dem Cockpit geht weiterhin vor. Das Plakat bleibt eine Illustration.
 
 **Laden:** Alle vier Fotos laden im Voraus, mit tiefer Priorität hinter dem Plakat. Bis eines da ist, deckt eine helle Fläche das Bild darunter zu. Die Dateien in `public/lagerhaus` sind fertig verkleinert, als AVIF und für ältere Geräte als WebP. Der Server rechnet nichts mehr um, das kostete nach jedem Deploy beim ersten Aufruf bis zu einer halben Sekunde je Bild. Auf einem simulierten Handy kostet die Seite mit allen Fotos 625 statt 860 KB. Browser behalten die Bilder eine Woche, darum bekommt ein ersetztes Bild einen neuen Namen.
+
+### E-50 Cockpit: Ein Lager, ein Ort
+
+Seit dem 29. Dezember 2026. Das Cockpit war nach Funktionen gegliedert, die Lagerleitung denkt aber in Lagern. Um die Anmeldung fürs nächste Lager zu öffnen, brauchte es drei Orte, und «Einstellungen» öffnete dabei das laufende Lager.
+
+**Aufbau:** Im Menü stehen die Lager, an denen gearbeitet wird. Jedes hat die Reiter Einrichten, Dokumente, Anmeldungen, Rechnungen und E-Mails, und alles liegt unter `/admin/lager/<id>`. Kein Bereich wählt von sich aus ein Lager. Ein Eintrag öffnet sich nur unter seinem eigenen Lager. Was für alle gilt, etwa das Adressbuch, steht unter «Verwaltung». `/admin/anmeldungen/<id>` bleibt als Kurzlink für die Mails und führt auch nach dem Login ans Ziel.
+
+**Einrichten ist eine Liste.** Jeder Abschnitt zeigt seinen Stand und klappt an Ort und Stelle auf. Offen ist immer nur einer, damit klar ist, was «Speichern» sichert. Gelb heisst offen, gestrichelt heisst nicht nötig. Preise und Konto vom letzten Lager sind Vorschläge und gelten erst nach dem Speichern.
+
+**Veröffentlichen** wird erst zur Aufgabe, wenn das laufende Lager vorbei ist, weil dieses dabei ins Archiv kommt. Früher geht es auch, nach einer Warnung.
+
+**Eine Regel:** [`stand.ts`](../src/features/planung/stand.ts) sagt als einzige Stelle, ob die Anmeldung offen ist, was fehlt und wie das heisst. Website, Formular, Übersicht, Einrichten und Rundmails fragen dort. Ein Lager ohne Anmeldezeitraum hat keine Online-Anmeldung und wird auch nicht daran erinnert.
+
+**Nicht gewählt:** Nur ein Verweis von der Lagerseite auf die Einstellungen, weil alles verstreut bliebe. Ein Umschalter für das ganze Cockpit, weil man leicht übersieht, welches Lager gerade gewählt ist ([versteckte Zustände](https://www.nngroup.com/articles/modes/)). Weitere Grundlagen: [Aufgabenlisten von GOV.UK](https://design-system.service.gov.uk/patterns/complete-multiple-tasks/), [klare Menünamen](https://www.nngroup.com/articles/category-names-suck/) und [Aufbau nach Objekten](https://alistapart.com/article/object-oriented-ux/).
+
+**Preis:** Vom Menü zu den Anmeldungen sind es zwei Klicks statt einem, von der Übersicht weiterhin einer. Auf dem Handy lassen sich die Reiter seitlich schieben.

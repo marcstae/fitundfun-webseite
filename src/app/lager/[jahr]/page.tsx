@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { getLagerByJahr } from "@/features/lager/oeffentlich";
 import { richTextToPlainText } from "@/lib/sanitize";
 import { LagerDetail } from "@/features/lager/lager-detail";
-import { anmeldefenster, anmeldungOffen } from "@/features/anmeldung/annehmen";
+import { anmeldefenster } from "@/features/anmeldung/annehmen";
+import { anmeldungOffen } from "@/features/planung/stand";
+import { zuerichTag } from "@/lib/datum";
 import { AnmeldeKnopf } from "@/features/anmeldung/anmelde-knopf";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +45,7 @@ export default async function LagerPage({ params, searchParams }: Props) {
   return (
     <LagerDetail
       lager={lager}
-      aktion={fenster && anmeldungOffen(lager, fenster) ? <AnmeldeKnopf jahr={lager.jahr} bis={fenster.bis} /> : null}
+      aktion={fenster && anmeldungOffen(lager, fenster, zuerichTag()) ? <AnmeldeKnopf jahr={lager.jahr} bis={fenster.bis} /> : null}
       weiter={search.weiter}
       fotos={search.fotos}
     />

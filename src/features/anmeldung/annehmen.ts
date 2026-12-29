@@ -7,7 +7,7 @@ import { telefonAnzeige } from "@/lib/telefon";
 import { absaetze, betreffZeile, GRUSS, knopfTeil, mailInhalt, marken, notiz, personenKarten, zeilen, type Mail, type PersonKarte } from "@/features/post/mail";
 import { anmeldungPdf } from "./anmeldung-pdf";
 import { besonderes } from "./besonderes";
-import { alterAm, anrede, aufzaehlen, istOffen, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
+import { alterAm, anrede, aufzaehlen, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
 
 export const lagerAngaben = (lager: LagerRecord) => ({
   jahr: lager.jahr, titel: "fit&fun Familienlager", zeitraum: formatZeitraum(lager.datum_von, lager.datum_bis),
@@ -21,9 +21,6 @@ export async function anmeldefenster(lager: LagerRecord): Promise<{ ab: string; 
   if (!antwort.ok) throw new Error(`Anmeldefenster nicht lesbar (${antwort.status})`);
   return antwort.json();
 }
-
-export const anmeldungOffen = (lager: LagerRecord, fenster: { ab: string; bis: string }, jetzt = new Date()) =>
-  lager.status === "veroeffentlicht" && !!lager.datum_von && !!lager.datum_bis && istOffen(fenster, zuerichTag(jetzt));
 
 const dateiname = (jahr: number, name: string) =>
   `Anmeldung-${jahr}-${name.normalize("NFD").replace(/[^A-Za-z0-9 -]/g, "").trim().replace(/\s+/g, "-") || "Familie"}.pdf`;

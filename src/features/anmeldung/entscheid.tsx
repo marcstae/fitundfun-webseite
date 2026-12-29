@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { bestaetigen, statusSetzen } from "./actions";
 
 /** Was mit der Anmeldung geschieht. Nach dem Bestätigen folgt gleich die nächste, die noch wartet. */
-export function Entscheid({ id, stand, status, bestaetigt, email, naechste, liste }: {
-  id: string; stand: string; status: "angemeldet" | "storniert"; bestaetigt: boolean; email: string; naechste: string | null; liste: string;
+export function Entscheid({ id, stand, status, bestaetigt, email, weiter: ziel }: {
+  id: string; stand: string; status: "angemeldet" | "storniert"; bestaetigt: boolean; email: string; /** Seite nach dem Entscheid: die nächste, die wartet, sonst die Liste. */ weiter: string;
 }) {
   const { laeuft, los } = useAktion();
   const router = useRouter();
   const wartet = status === "angemeldet" && !bestaetigt;
-  const weiter = () => router.push(naechste ? `/admin/anmeldungen/${naechste}` : liste);
+  const weiter = () => router.push(ziel);
   return (
     <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-ink/10 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_30px_rgba(14,28,48,0.10)] sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border sm:px-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -24,7 +24,7 @@ export function Entscheid({ id, stand, status, bestaetigt, email, naechste, list
         ) : (
           <>
             <Button variant="dangerOutline" className="flex-1 px-3 sm:flex-none sm:px-5" disabled={laeuft} onClick={() => los(() => statusSetzen(id, stand, "storniert"), "Diese Anmeldung stornieren?\n\nSie bleibt gespeichert und lässt sich wieder aktivieren. Die Familie bekommt keine Mail.", wartet ? weiter : undefined)}><Ban /> Stornieren</Button>
-            <Button asChild variant="outline" className="flex-1 bg-white px-3 sm:flex-none sm:px-5"><Link href={`/admin/anmeldungen/${id}?aendern=1`}><Pencil /> Ändern</Link></Button>
+            <Button asChild variant="outline" className="flex-1 bg-white px-3 sm:flex-none sm:px-5"><Link href="?aendern=1"><Pencil /> Ändern</Link></Button>
             {wartet ? <Button variant="success" className="w-full sm:w-auto sm:px-8" disabled={laeuft} onClick={() => los(() => bestaetigen(id, stand), undefined, weiter)}><Check /> Bestätigen</Button> : null}
           </>
         )}

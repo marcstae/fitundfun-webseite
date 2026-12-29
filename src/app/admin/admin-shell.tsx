@@ -6,15 +6,19 @@ import { usePathname, useRouter } from "next/navigation";
 import { ExternalLink, LogOut, Menu } from "lucide-react";
 import { abmelden, sitzungErneuern } from "@/features/auth/actions";
 import { cn } from "@/lib/utils";
-import { NAVIGATION, type Punkt } from "./navigation";
+import { LagerMarke } from "./marke";
+import { navigation, type Menuelager, type Punkt } from "./navigation";
 
 export function AdminShell({
   email,
   erneuern,
+  lager,
   children,
 }: {
   email: string;
   erneuern: boolean;
+  /** Lager, an denen gerade gearbeitet wird. */
+  lager: Menuelager[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -31,7 +35,9 @@ export function AdminShell({
   };
 
   const aktiv = ({ href, exact }: Punkt) => pathname === href || (!exact && pathname.startsWith(`${href}/`));
-  const seite = NAVIGATION.flatMap((gruppe) => gruppe.punkte).find(aktiv);
+  const gruppen = navigation(lager);
+  // Der erste Treffer zählt: «Lager 2028» vor «Alle Lager».
+  const seite = gruppen.flatMap((gruppe) => gruppe.punkte).find(aktiv);
   // Auf dem Handy klappt das Menü nach jeder Wahl wieder zu.
   const [offen, setOffen] = React.useState(false);
 
@@ -76,8 +82,8 @@ export function AdminShell({
           className={cn("flex-col gap-3 px-3 pb-4 lg:flex lg:gap-4 lg:px-4 lg:py-2", offen ? "flex" : "hidden")}
           aria-label="Admin-Navigation"
         >
-          {NAVIGATION.map((gruppe) => (
-            <div key={gruppe.titel} role="group" aria-label={gruppe.titel || undefined} className="grid grid-cols-2 gap-x-1 lg:grid-cols-1">
+          {gruppen.map((gruppe) => (
+            <div key={gruppe.titel} role="group" aria-label={gruppe.titel || undefined} className={cn("grid gap-x-1 lg:grid-cols-1", gruppe.titel !== "Lager" && "grid-cols-2")}>
               {gruppe.titel ? (
                 <p aria-hidden className="col-span-full px-3 pb-1 pt-1 text-xs font-semibold text-white/55">
                   {gruppe.titel}
@@ -88,13 +94,13 @@ export function AdminShell({
                   key={item.href}
                   href={item.href}
                   onClick={() => setOffen(false)}
-                  aria-current={aktiv(item) ? "page" : undefined}
+                  aria-current={item === seite ? "page" : undefined}
                   className={cn(
                     "inline-flex h-11 min-w-0 items-center gap-2 rounded-xl px-2.5 text-sm font-bold transition lg:h-10 lg:gap-2.5 lg:px-3",
-                    aktiv(item) ? "bg-white text-ink" : "text-white/75 hover:bg-white/10 hover:text-white"
+                    item === seite ? "bg-white text-ink" : "text-white/75 hover:bg-white/10 hover:text-white"
                   )}
                 >
-                  <item.icon className="size-4 shrink-0" /> <span className="truncate">{item.label}</span>
+                  <item.icon className="size-4 shrink-0" /> <span className="truncate">{item.label}</span>{item.status ? <LagerMarke status={item.status} className="ml-auto" /> : null}
                 </Link>
               ))}
             </div>

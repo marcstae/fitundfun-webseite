@@ -121,9 +121,6 @@ export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute
   return { angaben: { kontakt, personen, bemerkung: text(e.bemerkung, 2000) }, fehler };
 }
 
-/** Offen vom ersten bis und mit letztem Tag, Schweizer Zeit. Ohne Zeitraum geschlossen. */
-export const istOffen = ({ ab, bis }: { ab: string; bis: string }, heute: string) => !!ab && !!bis && ab <= heute && heute <= bis;
-
 type Name = Pick<Kontakt, "vorname" | "nachname">;
 const gleich = (a: string, b: string) => a.trim().localeCompare(b.trim(), "de", { sensitivity: "base" }) === 0;
 export const aufzaehlen = (teile: string[]) => new Intl.ListFormat("de-CH").format(teile);

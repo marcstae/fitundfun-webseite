@@ -18,7 +18,7 @@ import { formularOffen, VERWERFEN } from "./leave-guard";
 import { formularNachSpeichern, getauscht } from "@/lib/utils";
 
 /** Verständlicher Grund aus einer PocketBase-Validierung, sonst null. */
-function fieldProblem(error: unknown): string | null {
+export function fehlertext(error: unknown): string | null {
   if (!(error instanceof CockpitFehler)) return null;
   const fields = Object.values((error.response?.data || {}) as Record<string, { code?: string }>);
   const codes = fields.map((field) => field?.code || "");
@@ -46,7 +46,7 @@ export function useSaveAction() {
         router.refresh();
         return true;
       } catch (e) {
-        toast.error(fieldProblem(e) || errorMessage);
+        toast.error(fehlertext(e) || errorMessage);
         console.error(e);
         return false;
       } finally {

@@ -23,7 +23,7 @@ Object.assign(globalThis, {
   window: { history, location: { href: "http://x/admin" }, addEventListener: on, removeEventListener: off, confirm: () => antworten.shift() ?? false },
   document: { addEventListener: on, removeEventListener: off },
 });
-const { formularOffen } = await import("./leave-guard.ts");
+const { danachWechseln, formularOffen, verlassenErlaubt } = await import("./leave-guard.ts");
 const tick = () => new Promise((r) => setTimeout(r, 5));
 const aktiv = () => (listeners.get("popstate")?.size ?? 0) > 0;
 
@@ -85,4 +85,44 @@ test("Link-Klick: «bleiben» blockiert, ohne ungespeicherte Änderungen kein Sc
   zu();
   assert.equal(aktiv(), false);
   assert.equal(fire("beforeunload").defaultPrevented, false);
+});
+
+test("Klick auf die schon offene Seite tut nichts, Zuklappen fragt nur bei Eingaben", async () => {
+  assert.equal(verlassenErlaubt(), true, "nichts offen: keine Frage");
+  const zu = formularOffen();
+  const klick = (href: string) => {
+    const e = new Event("click", { cancelable: true });
+    Object.defineProperties(e, { button: { value: 0 }, target: { value: { closest: () => ({ href }) } } });
+    return fire("click", e).defaultPrevented;
+  };
+  // «Ja» liegt bereit: Würde gefragt, ginge der Klick durch.
+  antworten.splice(0, antworten.length, true);
+  assert.equal(klick("http://x/admin"), true, "gleiche Seite: bleiben");
+  assert.equal(antworten.length, 1, "ohne Frage");
+  antworten.length = 0;
+  antworten.push(false);
+  assert.equal(klick("http://x/anders"), true, "andere Seite: gefragt, abgelehnt");
+  assert.equal(antworten.length, 0);
+  assert.equal(fire("beforeunload").defaultPrevented, true, "der Schutz gilt weiter");
+  antworten.push(false, true);
+  assert.deepEqual([verlassenErlaubt(), verlassenErlaubt()], [false, true]);
+  zu();
+  await tick();
+});
+
+test("Wechsel nach dem Speichern: wartet auf den Schritt zurück, aber nur wenn einer kommt", async () => {
+  let gewechselt = 0;
+  const wechseln = () => { gewechselt++; };
+  // Unverändert gespeichert, im Verlauf steht noch ein Eintrag von früher (neu geladen oder zurückgekommen).
+  history.pushState({ leaveGuard: true });
+  danachWechseln(wechseln);
+  assert.equal(gewechselt, 1, "sofort");
+  history.replaceState(null);
+  const zu = formularOffen();
+  danachWechseln(wechseln);
+  assert.equal(gewechselt, 1, "zuerst räumt das Formular auf");
+  zu();
+  await tick();
+  await tick();
+  assert.equal(gewechselt, 2);
 });

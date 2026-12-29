@@ -49,11 +49,12 @@ Hier steht nur, **was** es gibt. Zugangsdaten liegen beim Inhaber im Passwortman
 
 ### Lager veröffentlichen und Zimmerplan ersetzen
 
-1. Unter **Lager & Dokumente** einen Entwurf anlegen, die Reisedaten eintragen und Dokumente hochladen. Neue Dokumente sind auf **Nur mit Lagerpasswort** voreingestellt.
-2. Unter **Konto** das Lagerpasswort prüfen.
-3. Speichern, die Vorschau ansehen und das Lager veröffentlichen. Das bisherige wandert automatisch ins Archiv.
-4. Beim Zimmerplan **Link kopieren** wählen und in die Mail einfügen.
-5. Ändert sich der Plan, denselben Eintrag über den Stift öffnen und die Datei unter **Neue Fassung** ersetzen. Löschen und Neuanlegen macht den verschickten Link ungültig.
+1. In der **Übersicht** oder unter **Alle Lager** ein neues Lager anlegen. Es steht danach als Entwurf im Menü.
+2. Im Lager unter **Einrichten** erledigen, was gelb ist: Datum, Anmeldezeitraum, Preise, Konto. Preise und Konto schlägt das Cockpit vom letzten Lager vor, sie gelten erst nach dem Speichern. Zuoberst steht, was für die Online-Anmeldung noch fehlt. Ohne Anmeldezeitraum gibt es keine.
+3. Unter **Dokumente** hochladen. Neue Dokumente sind auf **Nur mit Lagerpasswort** voreingestellt.
+4. Die Vorschau ansehen und unter **Einrichten** veröffentlichen, sobald das bisherige Lager vorbei ist. Dieses wandert dabei sofort ins Archiv.
+5. Beim Zimmerplan **Link kopieren** wählen und in die Mail einfügen.
+6. Ändert sich der Plan, denselben Eintrag über den Stift öffnen und die Datei unter **Neue Fassung** ersetzen. Löschen und Neuanlegen macht den verschickten Link ungültig.
 
 ### Regelmässige Aufgaben
 

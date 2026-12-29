@@ -1,16 +1,8 @@
 import { stufeFuer, stufenText, type Tarife } from "../planung/tarife.ts";
-import { formatTag } from "../../lib/datum.ts";
-import { alterAm, istOffen, NIVEAU, skitage, SPORT, tage, type Person } from "./personen.ts";
+import { alterAm, NIVEAU, skitage, SPORT, tage, type Person } from "./personen.ts";
 
 const TAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const kurz = (tag: string) => TAG[new Date(tag).getUTCDay()];
-
-/** Stand der Anmeldung in einem Satz, für Liste und Übersicht. */
-export function fensterText(fenster: { ab: string; bis: string } | null, status: string, heute: string): string {
-  if (!fenster?.ab) return "Die Anmeldung ist noch nicht eingerichtet.";
-  if (istOffen(fenster, heute)) return status === "veroeffentlicht" ? `Offen bis ${formatTag(fenster.bis)}` : "Offen, sobald das Lager veröffentlicht ist";
-  return heute < fenster.ab ? `Öffnet am ${formatTag(fenster.ab)}` : `Geschlossen seit ${formatTag(fenster.bis)}`;
-}
 
 const NIVEAUS = Object.keys(NIVEAU) as (keyof typeof NIVEAU)[];
 const voll = (p: Person) => `${p.vorname} ${p.nachname}`;

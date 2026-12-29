@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Lock } from "lucide-react";
 import { AnmeldeFormular } from "@/features/anmeldung/formular";
-import { anmeldefenster, anmeldungOffen, lagerAngaben } from "@/features/anmeldung/annehmen";
+import { anmeldefenster, lagerAngaben } from "@/features/anmeldung/annehmen";
+import { anmeldungOffen } from "@/features/planung/stand";
 import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/features/auth/family-access";
 import { FamilyUnlock } from "@/features/familie/family-unlock";
 import { getLagerByJahr } from "@/features/lager/oeffentlich";
@@ -22,7 +23,7 @@ export default async function AnmeldungPage({ params }: Props) {
   if (!lager || lager.status !== "veroeffentlicht") notFound();
   const zugang = await hasFamilyAccess((await cookies()).get(FAMILY_ACCESS_COOKIE)?.value);
   const fenster = await anmeldefenster(lager).catch(() => null);
-  const offen = !!fenster && anmeldungOffen(lager, fenster);
+  const offen = !!fenster && anmeldungOffen(lager, fenster, zuerichTag());
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 pb-10 pt-4 sm:pt-8">

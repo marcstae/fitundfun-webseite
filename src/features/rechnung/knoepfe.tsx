@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { FilePlus2, FileText, Send } from "lucide-react";
 import { useAktion } from "@/components/edit/aktion";
 import { Button } from "@/components/ui/button";
+import { lagerPfad } from "@/lib/pfade";
 import { alleSenden, entwuerfeErstellen, entwurfLoeschen, neuBerechnen, senden, statusSetzen } from "./actions";
 
 export function EntwuerfeErstellen({ lagerId, anzahl }: { lagerId: string; anzahl: number }) {
@@ -27,7 +28,7 @@ export function BezahltHaken({ id, bezahlt, name }: { id: string; bezahlt: boole
 }
 
 /** Schritte auf der Seite einer Rechnung. `gesperrt`: Zuerst speichern, sonst ginge der alte Stand hinaus. */
-export function Schritte({ id, status, nummer, fehlt, gesperrt = false, email }: { id: string; status: "entwurf" | "gesendet" | "bezahlt" | "storniert"; nummer?: string; fehlt?: string; gesperrt?: boolean; email: string }) {
+export function Schritte({ id, lager, status, nummer, fehlt, gesperrt = false, email }: { id: string; lager: string; status: "entwurf" | "gesendet" | "bezahlt" | "storniert"; nummer?: string; fehlt?: string; gesperrt?: boolean; email: string }) {
   const { laeuft, los } = useAktion();
   const router = useRouter();
   if (status === "storniert") return null;
@@ -37,7 +38,7 @@ export function Schritte({ id, status, nummer, fehlt, gesperrt = false, email }:
       {fehlt || gesperrt ? null : <Button asChild variant="outline" className="bg-white"><a href={`/api/pdf/rechnungen/${id}`} target="_blank"><FileText /> Vorschau</a></Button>}
       <Button variant="outline" className="bg-white" disabled={laeuft || gesperrt} onClick={() => los(() => neuBerechnen(id), "Aus Anmeldung und Tarifen neu berechnen? Deine Änderungen an dieser Rechnung gehen verloren.")}>Neu berechnen</Button>
       {nummer ? <Button variant="dangerOutline" disabled={laeuft} onClick={() => los(() => statusSetzen(id, "storniert"), `Diesen Entwurf stornieren? Die Nummer ${nummer} ist schon vergeben, darum bleibt er in der Liste.`)}>Stornieren</Button>
-        : <Button variant="dangerOutline" disabled={laeuft} onClick={() => los(() => entwurfLoeschen(id), "Diesen Entwurf löschen?", () => router.push("/admin/rechnungen"))}>Löschen</Button>}
+        : <Button variant="dangerOutline" disabled={laeuft} onClick={() => los(() => entwurfLoeschen(id), "Diesen Entwurf löschen?", () => router.push(lagerPfad(lager, "rechnungen")))}>Löschen</Button>}
       {gesperrt || fehlt ? <p className="w-full text-sm font-semibold text-red-800">{gesperrt ? "Zuerst speichern." : fehlt}</p> : null}
     </div>
   );

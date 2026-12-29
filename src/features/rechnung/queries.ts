@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { editorPB } from "@/features/auth/admin-auth";
 import { lagerAngaben } from "@/features/anmeldung/annehmen";
 import type { Anmeldung, Postzeile } from "@/features/anmeldung/queries";
-import { ibanFehler, type Lagerplanung } from "@/features/planung/tarife";
+import { kontoFehlt } from "@/features/planung/stand";
+import type { Lagerplanung } from "@/features/planung/tarife";
 import { formatTag, zuerichTag } from "@/lib/datum";
 import type { LagerRecord } from "@/lib/pb-types";
 import { adresseAus, fehltPreis, type Adresse, type Zeile, type Zusatz } from "./rechnen";
@@ -46,13 +47,12 @@ export type Rechnungsdaten = NonNullable<Awaited<ReturnType<typeof rechnungLaden
 
 /** Was einem Entwurf vor dem Senden noch fehlt, sonst leer. */
 export function hindernis(r: Rechnung, planung: Lagerplanung | null, anmeldungStatus: Anmeldung["status"] | undefined): string {
-  const k = planung?.konto;
   if (anmeldungStatus !== "angemeldet") return "Die Anmeldung ist storniert.";
   if (!r.zeilen.length) return "Die Rechnung hat keine Positionen.";
   if (fehltPreis(r.zeilen)) return "Es fehlt noch ein Preis.";
   if (r.total > 0 && !r.frist) return "Es fehlt das Datum «Zahlbar bis».";
   if (r.total > 0 && r.frist < zuerichTag()) return "«Zahlbar bis» liegt in der Vergangenheit.";
-  if (r.total > 0 && (!k?.name || !k.strasse || !k.plz || !k.ort || !k.iban || ibanFehler(k.iban))) return "Es fehlt das Konto unter «Einstellungen».";
+  if (r.total > 0 && kontoFehlt(planung?.konto)) return "Es fehlt das Konto unter «Einrichten».";
   return "";
 }
 

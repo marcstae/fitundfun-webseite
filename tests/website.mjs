@@ -76,7 +76,7 @@ try {
     await pruefe(`${seite}: Handy 375 px ohne seitliches Scrollen`, async () => {
       await handy();
       await geh(seite);
-      assert.ok(await js("document.documentElement.scrollWidth <= window.innerWidth"));
+      assert.ok(await js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
       await desktop();
     });
   }
@@ -89,7 +89,7 @@ try {
       await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 680, deviceScaleFactor: 1, mobile: true });
       await geh("/lager/2010");
       assert.equal(await js("document.querySelector('h1').textContent"), "Lager 2010");
-      assert.ok(await js("document.documentElement.scrollWidth <= window.innerWidth"));
+      assert.ok(await js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
       await desktop();
     });
   }
@@ -328,7 +328,7 @@ try {
 
   // ---------------- Cockpit ----------------
   await pruefe("Cockpit ohne Anmeldung → Login", async () => {
-    for (const p of ["/admin", "/admin/statistik", "/admin/inhaltsseiten/kontakt", "/admin/backups"]) {
+    for (const p of ["/admin", "/admin/lager", "/admin/lager/abcdefghijklmno/anmeldungen", "/admin/adressen", "/admin/anmeldungen/abcdefghijklmno", "/admin/statistik", "/admin/inhaltsseiten/kontakt", "/admin/backups"]) {
       assert.equal(await status(p), "umleitung", p);
     }
   });
@@ -357,10 +357,19 @@ try {
   });
 
   const cockpit = [
-    ["Übersicht", "/admin"], ["Anmeldungen", "/admin/anmeldungen"], ["Rechnungen", "/admin/rechnungen"], ["E-Mails", "/admin/emails"], ["Einstellungen", "/admin/einstellungen"], ["Lager & Dokumente", "/admin/lager"], ["Statistik", "/admin/statistik"], ["Startseite", "/admin/website"],
+    ["Übersicht", "/admin"], ["Alle Lager", "/admin/lager"], ["Adressbuch", "/admin/adressen"], ["Statistik", "/admin/statistik"], ["Startseite", "/admin/website"],
     ["Lagerarchiv", "/admin/inhaltsseiten/archiv"], ["Kontakt", "/admin/inhaltsseiten/kontakt"], ["Nützliche Links", "/admin/inhaltsseiten/links"],
     ["Lagerhaus", "/admin/inhaltsseiten/lagerhaus"], ["Konto", "/admin/konto"], ["Backups", "/admin/backups"],
   ];
+  const aktiveMenuepunkte = () => js("[...document.querySelectorAll('nav[aria-label=Admin-Navigation] a[aria-current=page]')].map((a) => a.getAttribute('href'))");
+  const seiteInOrdnung = async (wo) => {
+    assert.equal(await js("document.querySelectorAll('h1').length"), 1, wo);
+    ohneKonsolenfehler(wo);
+    await handy();
+    await sleep(300);
+    assert.ok(await js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), `Handy ${wo}`);
+    await desktop();
+  };
   for (const [label, ziel] of cockpit) {
     await pruefe(`Cockpit «${label}»: per Klick, aktiv, eine h1, keine Konsolenfehler, Handy ohne seitliches Scrollen`, async () => {
       await hydriert("nav[aria-label=Admin-Navigation] a");
@@ -368,15 +377,46 @@ try {
       await klick(label, "nav[aria-label=Admin-Navigation] a");
       assert.ok(await bis(async () => (await pfad()) === ziel), `Pfad ${await pfad()}`);
       await sleep(800);
-      assert.equal(await js("document.querySelector('nav[aria-label=Admin-Navigation] a[aria-current=page]')?.textContent.trim()"), label);
-      assert.equal(await js("document.querySelectorAll('h1').length"), 1);
-      ohneKonsolenfehler(ziel);
-      await handy();
-      await sleep(300);
-      assert.ok(await js("document.documentElement.scrollWidth <= window.innerWidth"), "Handy");
-      await desktop();
+      assert.deepEqual(await aktiveMenuepunkte(), [ziel]);
+      await seiteInOrdnung(ziel);
     });
   }
+
+  await pruefe("Cockpit: jedes Lager im Menü mit allen Reitern, aktiv, eine h1, keine Konsolenfehler, Handy ohne seitliches Scrollen", async () => {
+    await geh("/admin");
+    const lager = await js("[...document.querySelectorAll('nav[aria-label=Admin-Navigation] a[href^=\"/admin/lager/\"]')].map((a) => a.getAttribute('href'))");
+    assert.ok(lager.length, "mindestens ein Lager im Menü");
+    assert.deepEqual(await js("[...document.querySelectorAll('main section > a:first-child')].map((a) => a.getAttribute('href').split('/').slice(0, 4).join('/')).sort()"), [...lager].sort(), "je Lager im Menü eine Karte in der Übersicht");
+    for (const ort of lager) {
+      await hydriert("nav[aria-label=Admin-Navigation] a");
+      await js(`document.querySelector('nav[aria-label=Admin-Navigation] a[href="${ort}"]').click()`);
+      for (const teil of ["", "/dokumente", "/anmeldungen", "/rechnungen", "/emails"]) {
+        konsole.length = 0;
+        if (teil) await js(`document.querySelector('nav[aria-label="Bereiche des Lagers"] a[href="${ort + teil}"]').click()`);
+        assert.ok(await bis(async () => (await pfad()) === ort + teil && (await js("document.querySelector('nav[aria-label=\"Bereiche des Lagers\"] a[aria-current=page]')?.getAttribute('href')")) === ort + teil), `${ort + teil}: ${await pfad()}`);
+        await sleep(300);
+        assert.deepEqual(await aktiveMenuepunkte(), [ort], teil);
+        assert.match(await js("document.querySelector('h1').textContent"), /^Lager \d{4}$/);
+        await seiteInOrdnung(ort + teil);
+      }
+    }
+    // Der gewählte Reiter ist auch am schmalen Handy zu sehen.
+    for (const breite of [320, 390, 430]) {
+      await b.groesse(breite, 700);
+      await geh(lager[0] + "/emails");
+      await hydriert('nav[aria-label="Bereiche des Lagers"] a');
+      assert.ok(await js("(() => { const r = document.querySelector('nav[aria-label=\"Bereiche des Lagers\"] a[aria-current=page]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()"), `${breite} px`);
+    }
+    await desktop();
+  });
+
+  await pruefe("Unbekanntes Lager: 404 im Cockpit, das Menü bleibt", async () => {
+    await geh("/admin/lager/abcdefghijklmno");
+    assert.match(await text(), /Nicht gefunden/);
+    assert.ok(await js("!!document.querySelector('nav[aria-label=Admin-Navigation]')"));
+    assert.equal(await js("fetch('/admin/lager/abcdefghijklmno/anmeldungen/neu').then((r) => r.status)"), 404);
+    await geh("/admin");
+  });
 
   await pruefe("Kurzes Desktopfenster: Fokus erreicht den letzten Navigationsknopf", async () => {
     await b.groesse(1024, 600);
@@ -532,9 +572,9 @@ try {
   if (process.env.TEST_DATEN === "synthetisch") {
     await pruefe("Archivfotos bis 2022: mehrere hinzufügen, auf kleinem Handy blättern und einzeln löschen", async () => {
       await geh("/admin/lager");
-      const bearbeiten = (jahr) => js(`document.querySelector('li:has(a[href="/lager/${jahr}"]) a[href^="/admin/lager/"]').getAttribute('href')`);
-      const link = await bearbeiten(2022);
-      await geh(await bearbeiten(2023));
+      const bearbeiten = (jahr) => js(`document.querySelector('main li:has(a[href="/lager/${jahr}"]) a[href^="/admin/lager/"]').getAttribute('href')`);
+      const link = await bearbeiten(2022) + "?schritt=fotos";
+      await geh(await bearbeiten(2023) + "?schritt=fotos");
       await hydriert("#lager-fotos");
       assert.equal(await js("!!document.querySelector('#archivfotos')"), false, "2023 nur Immich");
       await geh(link);
@@ -576,27 +616,43 @@ try {
     });
   }
 
+  const abschnittSpeichern = async () => {
+    await klick("Speichern", "main button");
+    assert.ok(await bis(() => js("![...document.querySelectorAll('main button')].some((b) => /^Speicher/.test(b.textContent.trim()))")), "zugeklappt");
+  };
   await pruefe("Lager-Titel in der Vorschau prüfen und zurücksetzen", async () => {
     await geh("/admin/lager");
-    const editor = await js(`(document.querySelector('main li:has(a[href$="?vorschau=1"])') ?? document.querySelector('main'))
+    const lager = await js(`(document.querySelector('main li:has(a[href$="?vorschau=1"])') ?? document.querySelector('main li'))
       .querySelector('a[href^="/admin/lager/"]')?.getAttribute('href')`);
-    assert.ok(editor, "Lager im Cockpit");
+    assert.ok(lager, "Lager im Cockpit");
+    await geh(lager + "?schritt=fotos");
+    await hydriert("#lager-fotos");
+    assert.equal(await js("!!document.querySelector('#archivfotos')"), false, "kein Archiv-Upload bei neuen Lagern");
+    const editor = lager + "?schritt=datum";
     await geh(editor);
     await hydriert("#lager-titel");
-    assert.equal(await js("!!document.querySelector('#archivfotos')"), false, "kein Archiv-Upload bei neuen Lagern");
     const vorschau = () => js(`document.querySelector('a[target="_blank"][href^="/lager/"]').getAttribute("href")`);
     const gespeichert = await vorschau();
-    await js(`(() => {
-      const s = document.querySelector("#lager-status");
-      s.value = s.value === "entwurf" ? "veroeffentlicht" : "entwurf";
-      s.dispatchEvent(new Event("change", { bubbles: true }));
-    })()`);
-    assert.equal(await vorschau(), gespeichert, "Vorschau verwendet gespeicherten Status");
-    await geh(editor);
-    await hydriert("#lager-titel");
+    await ersetzen("#lager-jahr", "2099");
+    assert.equal(await vorschau(), gespeichert, "Vorschau verwendet den gespeicherten Stand");
+    // Ungespeichert auf einen anderen Reiter: eine Rückfrage, «Abbrechen» behält Seite und Eingabe.
+    dialogAntwort = false;
+    const fragen = dialoge.length;
+    await klick("Dokumente", 'nav[aria-label="Bereiche des Lagers"] a');
+    await sleep(400);
+    dialogAntwort = true;
+    assert.equal(dialoge.length, fragen + 1, "eine Rückfrage");
+    assert.deepEqual(await js("[location.pathname, document.querySelector('#lager-jahr').value]"), [lager, "2099"]);
+    await klick("Abbrechen", "main button");
+    assert.ok(await bis(() => js("!document.querySelector('#lager-jahr')")), "Abbrechen klappt zu");
+    await klick("Datum und Infos: Ändern", "main button");
+    assert.equal(await js("document.querySelector('#lager-jahr').value === '2099'"), false, "verworfen");
     const alt = await js("document.querySelector('#lager-titel').value");
     await ersetzen("#lager-titel", `${alt} E2E`);
-    await speichern();
+    await abschnittSpeichern();
+    // Zuklappen und neuer Stand gehören zusammen: Sofort wieder geöffnet, steht der neue Titel da.
+    await klick("Datum und Infos: Ändern", "main button");
+    assert.equal(await js("document.querySelector('#lager-titel').value"), `${alt} E2E`, "gleich nach dem Speichern");
     await geh(gespeichert);
     assert.ok(await bis(() => js("document.title.includes(' E2E') && document.querySelector('main').innerText.includes(' E2E')")), "Titel auf der Seite und im Browser-Tab");
     if (gespeichert.includes("?vorschau=1")) {
@@ -607,7 +663,7 @@ try {
     assert.ok(await bis(async () => { await geh(editor); return (await js("document.querySelector('#lager-titel')?.value")) === `${alt} E2E`; }, 15000), "gespeichert");
     await hydriert("#lager-titel");
     await ersetzen("#lager-titel", alt);
-    await speichern();
+    await abschnittSpeichern();
     assert.ok(await bis(async () => { await geh(editor); return (await js("document.querySelector('#lager-titel')?.value")) === alt; }, 15000), "zurück");
   });
 
@@ -690,7 +746,8 @@ try {
       pfeil: st.backgroundImage.includes('svg'), position: st.backgroundPosition, passt: ctx.measureText(text).width <= platz, text };
   })`);
   await pruefe("Auswahlfelder: Pfeil mit Abstand zum Rand, Text passt (Desktop und Handy)", async () => {
-    const editor = await (async () => { await geh("/admin/lager"); return js("document.querySelector('main a[href^=\"/admin/lager/\"]')?.getAttribute('href')"); })();
+    // Ein Lager mit Datum: nur dort lassen sich Anmeldungen erfassen (Niveau, An- und Abreise).
+    const editor = await (async () => { await geh("/admin/lager"); return `${await js("[...document.querySelectorAll('main li')].find((li) => !li.textContent.includes('noch nicht erfasst')).querySelector('a[href^=\"/admin/lager/\"]').getAttribute('href')")}/anmeldungen/neu`; })();
     const seiten = ["/admin/statistik", editor, "/admin/backups", "/admin/inhaltsseiten/lagerhaus", "/admin/inhaltsseiten/kontakt"];
     let gesehen = 0;
     for (const breite of ["desktop", "handy"]) {
@@ -704,7 +761,14 @@ try {
           await klick("Hinzufügen");
           assert.ok(await bis(() => js("!!document.querySelector('#k-gruppe')")), "Dialog mit Gruppe");
         }
-        for (const f of await auswahlfelder()) {
+        if (seite.endsWith("/neu")) {
+          await hydriert("main label input");
+          await klick("Nur teilweise", "main label");
+          assert.ok(await bis(() => js("!!document.querySelector('main select')")), "An- und Abreise");
+        }
+        const felder = await auswahlfelder();
+        assert.ok(felder.length, `${seite}: kein Auswahlfeld`);
+        for (const f of felder) {
           gesehen++;
           assert.equal(f.appearance, "none", `${seite} ${f.id}: nativer Pfeil`);
           // Chrome meldet «right 16px center» als «calc(100% - 16px) 50%».

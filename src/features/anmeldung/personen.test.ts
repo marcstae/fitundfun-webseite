@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { anrede, werKommt, zusage, alterAm, datumAusText, istOffen, naechte, pruefen, skitage, tage } from "./personen.ts";
+import { anrede, werKommt, zusage, alterAm, datumAusText, naechte, pruefen, skitage, tage } from "./personen.ts";
 
 const LAGER = { von: "2028-02-05", bis: "2028-02-12" };
 const HEUTE = "2027-11-03";
@@ -60,12 +60,6 @@ test("E-Mail und Telefon: keine zweite Adresse einschleusen", () => {
   for (const email of ["", "petra", "a@b", "a@b.ch,c@d.ch", "a@b.ch\nBcc: c@d.ch", "<a@b.ch>", ...FALSCH]) assert.ok(pruefe({}, { email }).fehler["kontakt.email"], email);
   for (const email of RICHTIG) assert.equal(pruefe({}, { email }).fehler["kontakt.email"], undefined, email);
   for (const telefon of ["", "123", "Handy"]) assert.ok(pruefe({}, { telefon }).fehler["kontakt.telefon"], telefon);
-});
-
-test("Anmeldefenster schliesst beide Tage ein und ist ohne Angaben zu", () => {
-  const f = { ab: "2027-11-01", bis: "2027-12-19" };
-  assert.deepEqual(["2027-10-31", "2027-11-01", "2027-12-19", "2027-12-20"].map((t) => istOffen(f, t)), [false, true, true, false]);
-  assert.equal(istOffen({ ab: "", bis: "" }, "2027-11-01"), false);
 });
 
 test("Anrede und Zusage für alle Namensformen der bisherigen Lager (Namen erfunden)", () => {

@@ -6,29 +6,32 @@ import { KontaktAnsicht, PersonenAnsicht } from "@/features/anmeldung/ansicht";
 import { Entscheid } from "@/features/anmeldung/entscheid";
 import { werKommt } from "@/features/anmeldung/personen";
 import { PostStatus } from "@/features/anmeldung/post-status";
-import { anmeldungenListe, anmeldungLaden, lagerLaden, moeglicheDoppel, zuPruefen } from "@/features/anmeldung/queries";
+import { anmeldungenListe, anmeldungLaden, moeglicheDoppel, zuPruefen } from "@/features/anmeldung/queries";
+import { planungLaden } from "@/features/planung/queries";
+import { lagerPfad, schrittPfad } from "@/lib/pfade";
+import { lagerTitel } from "../../../../titel";
 
-export const metadata = { title: "Anmeldung" };
+export const generateMetadata = lagerTitel("Anmeldung");
 
 const ZEIT = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", dateStyle: "long", timeStyle: "short" });
 const KARTE = "rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-6";
 
-export default async function AnmeldungPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ lager?: string; aendern?: string }> }) {
-  const { id } = await params, suche = await searchParams;
-  const neu = id === "neu";
-  const daten = neu ? null : await anmeldungLaden(id);
-  const lager = neu ? await lagerLaden(suche.lager ?? "") : daten?.lager;
-  if (!lager || (!neu && !daten)) notFound();
-  const a = daten?.anmeldung, liste = `/admin/anmeldungen?lager=${lager.id}`;
+export default async function AnmeldungPage({ params, searchParams }: { params: Promise<{ id: string; anmeldung: string }>; searchParams: Promise<{ aendern?: string }> }) {
+  const { id, anmeldung } = await params, suche = await searchParams;
+  const daten = anmeldung === "neu" ? null : await anmeldungLaden(anmeldung);
+  const lager = anmeldung === "neu" ? (await planungLaden(id))?.lager : daten?.lager;
+  // Eine Anmeldung gibt es nur unter ihrem eigenen Lager.
+  if (lager?.id !== id) notFound();
+  const a = daten?.anmeldung, liste = lagerPfad(id, "anmeldungen"), seite = (eintrag: string) => lagerPfad(id, "anmeldungen", eintrag);
   const zeitraum = { von: lager.datum_von.slice(0, 10), bis: lager.datum_bis.slice(0, 10) };
   const zurueck = (href: string, text: string) => <Link href={href} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-muted hover:text-ink"><ArrowLeft className="size-4" /> {text}</Link>;
 
   if (!zeitraum.von || !zeitraum.bis) return (
-    <div>{zurueck(liste, `Anmeldungen ${lager.jahr}`)}<p className="mt-6 rounded-2xl bg-white p-5">Das Lager {lager.jahr} hat noch kein Datum. <Link href={`/admin/lager/${lager.id}`} className="font-bold text-accent">Datum eintragen</Link></p></div>
+    <div>{zurueck(liste, `Anmeldungen ${lager.jahr}`)}<p className="mt-6 rounded-2xl bg-white p-5">Das Lager {lager.jahr} hat noch kein Datum. <Link href={schrittPfad(id, "datum")} className="font-bold text-accent">Datum eintragen</Link></p></div>
   );
   if (!a || suche.aendern) return (
     <div className="pb-4">
-      {a ? zurueck(`/admin/anmeldungen/${a.id}`, "Zurück ohne Ändern") : zurueck(liste, `Anmeldungen ${lager.jahr}`)}
+      {a ? zurueck(seite(a.id), "Zurück ohne Ändern") : zurueck(liste, `Anmeldungen ${lager.jahr}`)}
       <h1 className="camp-display mt-2 wrap-anywhere text-3xl text-ink sm:text-5xl">{a ? `${werKommt(a.kontakt, a.personen)} ändern` : "Anmeldung erfassen"}</h1>
       <div className="mt-6 max-w-4xl"><AnmeldungEditor key={a?.updated ?? "neu"} lager={{ id: lager.id, ...zeitraum }} anmeldung={a ?? null} /></div>
     </div>
@@ -46,7 +49,7 @@ export default async function AnmeldungPage({ params, searchParams }: { params: 
           <nav aria-label="Zu prüfende Anmeldungen" className="flex items-center gap-3 text-sm font-bold text-muted">
             <span className="flex gap-1" aria-hidden>{offen.slice(0, 12).map((x) => <span key={x.id} className={`h-2 w-4 rounded-full sm:w-5 ${x.id === a.id ? "bg-amber-500" : "bg-ink/15"}`} />)}</span>
             <span className="whitespace-nowrap">{platz + 1} von {offen.length}</span>
-            {naechste ? <Link href={`/admin/anmeldungen/${naechste}`} className="text-accent hover:underline">Überspringen</Link> : null}
+            {naechste ? <Link href={seite(naechste)} className="text-accent hover:underline">Überspringen</Link> : null}
           </nav>
         ) : null}
       </div>
@@ -57,9 +60,9 @@ export default async function AnmeldungPage({ params, searchParams }: { params: 
       </p>
       {doppelt.length ? (
         <p className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold text-red-900"><TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
-          <span>Vielleicht doppelt: {doppelt.map((x) => <Link key={x.id} href={`/admin/anmeldungen/${x.id}`} className="mr-2 underline">{werKommt(x.kontakt, x.personen)}, {ZEIT.format(new Date(x.created))}</Link>)}</span></p>
+          <span>Vielleicht doppelt: {doppelt.map((x) => <Link key={x.id} href={seite(x.id)} className="mr-2 underline">{werKommt(x.kontakt, x.personen)}, {ZEIT.format(new Date(x.created))}</Link>)}</span></p>
       ) : null}
-      <div className="mt-6 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-3">
           <PersonenAnsicht personen={a.personen} lager={zeitraum} />
           {([["Bemerkung der Familie", a.bemerkung], ["Notiz der Lagerleitung", a.notiz]] as const).map(([titel, text]) => text ? <section key={titel} className={KARTE}><h2 className="font-display text-xl text-ink">{titel}</h2><p className="mt-2 whitespace-pre-line wrap-anywhere text-ink">{text}</p></section> : null)}
@@ -77,7 +80,7 @@ export default async function AnmeldungPage({ params, searchParams }: { params: 
           {daten.post.length ? <section className={KARTE}><h2 className="mb-3 font-display text-xl text-ink">E-Mails</h2><PostStatus post={daten.post} /></section> : null}
         </aside>
       </div>
-      <Entscheid id={a.id} stand={a.updated} status={a.status} bestaetigt={!!a.bestaetigt} email={a.kontakt.email} naechste={naechste} liste={liste} />
+      <Entscheid id={a.id} stand={a.updated} status={a.status} bestaetigt={!!a.bestaetigt} email={a.kontakt.email} weiter={naechste ? seite(naechste) : liste} />
     </div>
   );
 }

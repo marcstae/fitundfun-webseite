@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { FAMILY_ACCESS_COOKIE, hasFamilyAccess } from "@/features/auth/family-access";
-import { anmeldefenster, anmeldungOffen, anmeldungSpeichern } from "@/features/anmeldung/annehmen";
+import { anmeldefenster, anmeldungSpeichern } from "@/features/anmeldung/annehmen";
 import { getLagerByJahr } from "@/features/lager/oeffentlich";
+import { anmeldungOffen } from "@/features/planung/stand";
 import { postVersenden } from "@/features/post/versand";
+import { zuerichTag } from "@/lib/datum";
 import { clientIp } from "@/lib/ip";
 import { pbRequest } from "@/lib/pb";
 import { siteUrl } from "@/lib/site";
@@ -30,7 +32,7 @@ export async function POST(req: Request) {
     if (!lager) return antwort(404, {});
     const fenster = await anmeldefenster(lager);
     // Wer kurz vor Mitternacht angefangen hat, soll noch absenden können.
-    if (!anmeldungOffen(lager, fenster) && !anmeldungOffen(lager, fenster, new Date(Date.now() - 2 * 3_600_000))) return antwort(410, {});
+    if (!anmeldungOffen(lager, fenster, zuerichTag()) && !anmeldungOffen(lager, fenster, zuerichTag(new Date(Date.now() - 2 * 3_600_000)))) return antwort(410, {});
     const ergebnis = await anmeldungSpeichern({ lager, roh: daten.angaben, schluessel: daten.schluessel, quelle: "formular", mailAn: fenster.mail_an });
     if (!ergebnis.ok) return ergebnis.grund === "angaben" ? antwort(422, { fehler: ergebnis.fehler }) : antwort(409, {});
     after(postVersenden);

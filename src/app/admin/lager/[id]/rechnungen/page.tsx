@@ -1,24 +1,29 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ChevronRight, TriangleAlert } from "lucide-react";
-import { Seitenkopf } from "@/components/edit/seitenkopf";
 import { anmeldungenListe, offenePost } from "@/features/anmeldung/queries";
 import { planungLaden } from "@/features/planung/queries";
 import { hindernis, kennungAnmeldung, rechnungenListe, type Rechnung } from "@/features/rechnung/queries";
 import { AlleSenden, BezahltHaken, EntwuerfeErstellen } from "@/features/rechnung/knoepfe";
 import { franken } from "@/features/rechnung/rechnen";
 import { formatTag, zuerichTag } from "@/lib/datum";
+import { lagerPfad, schrittPfad } from "@/lib/pfade";
 import { cn } from "@/lib/utils";
+import { lagerTitel } from "../../../titel";
+import { LagerRahmen } from "../rahmen";
 
-export const metadata = { title: "Rechnungen" };
+export const generateMetadata = lagerTitel("Rechnungen");
 
-export default async function RechnungenPage({ searchParams }: { searchParams: Promise<{ lager?: string }> }) {
-  const { lager, planung, auswahl } = await planungLaden((await searchParams).lager);
-  if (!lager) return <Seitenkopf titel="Rechnungen" pfad="/admin/rechnungen" />;
+export default async function RechnungenPage({ params }: { params: Promise<{ id: string }> }) {
+  const daten = await planungLaden((await params).id);
+  if (!daten) notFound();
+  const { lager, planung } = daten;
   const [rechnungen, anmeldungen] = await Promise.all([rechnungenListe(lager.id), anmeldungenListe(lager.id)]);
   const post = await offenePost("rechnungen", rechnungen);
   const gueltig = rechnungen.filter((r) => r.status !== "storniert");
   const ohne = anmeldungen.filter((a) => a.status === "angemeldet" && !gueltig.some((r) => r.anmeldung === a.id)).length;
   const heute = zuerichTag();
+  const fehltNoch = !planung?.tarife ? ["preise", "Zuerst braucht es Preise."] : !planung.zahlbar_bis ? ["konto", "Zuerst braucht es ein Datum «zahlbar bis»."] : null;
   const zeilen = rechnungen.map((r) => {
     const a = anmeldungen.find((x) => x.id === r.anmeldung);
     const fehlt = r.status === "entwurf" ? hindernis(r, planung, a?.status) : "";
@@ -36,13 +41,13 @@ export default async function RechnungenPage({ searchParams }: { searchParams: P
   const bereit = zeilen.filter((z) => z.bereit).length;
 
   return (
-    <div>
-      <Seitenkopf titel="Rechnungen" pfad="/admin/rechnungen" auswahl={auswahl} aktiv={lager.id}>
-        {ohne && planung?.tarife ? <EntwuerfeErstellen lagerId={lager.id} anzahl={ohne} /> : null}
+    <LagerRahmen id={lager.id} bereich="rechnungen">
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {ohne && !fehltNoch ? <EntwuerfeErstellen lagerId={lager.id} anzahl={ohne} /> : null}
         {bereit ? <AlleSenden lagerId={lager.id} anzahl={bereit} /> : null}
-      </Seitenkopf>
-      {!planung?.tarife ? (
-        <p className="mt-3 text-sm font-semibold text-muted">Zuerst braucht es Tarife. <Link href={`/admin/einstellungen?lager=${lager.id}`} className="text-accent hover:underline">Eintragen</Link></p>
+      </div>
+      {fehltNoch && ohne ? (
+        <p className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3.5 font-bold text-amber-950">{fehltNoch[1]} <Link href={schrittPfad(lager.id, fehltNoch[0])} className="text-accent hover:underline">Eintragen</Link></p>
       ) : null}
       {gruppen.map((g) => (
         <section key={g.titel} className="mt-7">
@@ -60,7 +65,7 @@ export default async function RechnungenPage({ searchParams }: { searchParams: P
           {ohne ? `${ohne === 1 ? "1 Anmeldung" : `${ohne} Anmeldungen`} ohne Rechnung.` : `Noch keine Anmeldungen für das Lager ${lager.jahr}.`}
         </p>
       )}
-    </div>
+    </LagerRahmen>
   );
 }
 
@@ -69,7 +74,7 @@ function Reihe({ r, hinweise }: { r: Rechnung; hinweise: string[] }) {
   return (
     <li className="flex items-center">
       {r.status === "gesendet" || r.status === "bezahlt" ? <BezahltHaken id={r.id} bezahlt={r.status === "bezahlt"} name={r.an.name} /> : null}
-      <Link href={`/admin/rechnungen/${r.id}`} className="flex min-w-0 flex-1 items-center gap-4 px-5 py-4 transition hover:bg-accent/5">
+      <Link href={lagerPfad(r.lager, "rechnungen", r.id)} className="flex min-w-0 flex-1 items-center gap-4 px-5 py-4 transition hover:bg-accent/5">
         <span className="min-w-0 flex-1">
           <span className={cn("block wrap-anywhere font-bold", storniert ? "text-muted line-through" : "text-ink")}>{r.an.name}</span>
           <span className="block text-sm text-muted">{[r.nummer, r.status === "gesendet" && r.total > 0 ? `zahlbar bis ${formatTag(r.frist)}` : r.bezahlt ? `bezahlt am ${formatTag(r.bezahlt)}` : ""].filter(Boolean).join(", ") || `${r.zeilen.length} ${r.zeilen.length === 1 ? "Person" : "Personen"}`}</span>

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { danachWechseln } from "@/components/edit/leave-guard";
 import { DirtySaveBar, useFormular } from "@/components/edit/save-dialog";
 import { Label } from "@/components/ui/label";
+import { lagerPfad } from "@/lib/pfade";
 import { cn } from "@/lib/utils";
 import { erfassen, korrigieren } from "./actions";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
@@ -50,7 +51,7 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
       alsGespeichert(f);
       toast.success("Gespeichert ✓");
       // Zurück zur Ansicht: Dort sieht man das Ergebnis und kann bestätigen.
-      danachWechseln(() => { router.replace(`/admin/anmeldungen/${e.id}`); router.refresh(); });
+      danachWechseln(() => { router.replace(lagerPfad(lager.id, "anmeldungen", e.id)); router.refresh(); });
     } catch {
       toast.error("Speichern fehlgeschlagen. Deine Eingaben sind noch da, bitte nochmals versuchen.");
     } finally {

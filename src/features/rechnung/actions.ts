@@ -27,14 +27,16 @@ const neuLaden = () => revalidatePath("/admin", "layout");
 /** Für jede Anmeldung ohne Rechnung einen Entwurf ausrechnen. Bestehende bleiben, wie sie sind. */
 export async function entwuerfeErstellen(lagerId: string): Promise<Antwort> {
   await requireEditor();
-  const { lager, planung } = await planungLaden(lagerId);
-  if (!lager || lager.id !== lagerId || !planung?.tarife) return { ok: false, meldung: "Zuerst die Tarife unter «Einstellungen» eintragen." };
+  const daten = await planungLaden(lagerId);
+  if (!daten?.planung?.tarife) return { ok: false, meldung: "Zuerst die Preise unter «Einrichten» eintragen." };
+  if (!daten.planung.zahlbar_bis) return { ok: false, meldung: "Zuerst unter «Einrichten» beim Konto «Rechnungen zahlbar bis» eintragen." };
+  const { lager, planung } = daten, tarife = daten.planung.tarife;
   const [anmeldungen, rechnungen] = await Promise.all([anmeldungenListe(lagerId), rechnungenListe(lagerId)]);
   const schon = new Set(rechnungen.filter((r) => r.status !== "storniert").map((r) => r.anmeldung));
-  const zeitraum = lagerAngaben(lager), tarife = planung.tarife;
+  const zeitraum = lagerAngaben(lager);
   const entwuerfe = anmeldungen.filter((a) => a.status === "angemeldet" && !schon.has(a.id)).reverse().map((a) => {
     const { zeilen, zusatz } = vorschlag(a.personen, zeitraum, tarife);
-    return { anmeldung: a.id, lager: lagerId, email: a.kontakt.email, an: adresseAus(a.kontakt), zeilen, zusatz, total: summe(zeilen, zusatz), frist: planung.zahlbar_bis, stand_anmeldung: kennungAnmeldung(a) };
+    return { anmeldung: a.id, lager: lagerId, email: a.kontakt.email, an: adresseAus(a.kontakt), zeilen, zusatz, total: summe(zeilen, zusatz), frist: planung!.zahlbar_bis, stand_anmeldung: kennungAnmeldung(a) };
   });
   if (!entwuerfe.length) return { ok: true, meldung: "Alle Anmeldungen haben schon eine Rechnung." };
   const antwort = await ruf("", "POST", { entwuerfe });

@@ -1,26 +1,26 @@
-import type { LagerRecord } from "@/lib/pb-types";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Eye } from "lucide-react";
+import { naechstesJahr } from "@/features/lager/auswahl";
 import { lagerListe } from "@/features/lager/queries";
 import { formatDateRange } from "@/lib/datum";
 import { NeuesLagerButton } from "@/features/lager/neues-lager-wizard";
+import { lagerPfad } from "@/lib/pfade";
+import { LagerMarke } from "../marke";
+
+export const metadata = { title: "Alle Lager" };
 
 export default async function AdminLagerPage() {
   const lager = await lagerListe();
-  const jahre = new Set(lager.map((eintrag) => eintrag.jahr));
-  let nextJahr = new Date().getFullYear() + 1;
-  while (jahre.has(nextJahr) && nextJahr < 2100) nextJahr++;
   return (
     <div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Verwaltung</p>
-          <h1 className="camp-display mt-2 text-4xl text-ink sm:text-5xl">Lager</h1>
+          <h1 className="camp-display text-4xl text-ink sm:text-5xl">Alle Lager</h1>
           <p className="mt-3 max-w-2xl text-sm font-semibold leading-relaxed text-muted">
-            Entwürfe vorbereiten, Lager veröffentlichen und abgeschlossene Jahre archivieren.
+            Das nächste Lager vorbereiten oder ein früheres ansehen.
           </p>
         </div>
-        <NeuesLagerButton nextJahr={nextJahr} />
+        <NeuesLagerButton nextJahr={naechstesJahr(lager)} />
       </div>
 
       {lager.length === 0 ? (
@@ -36,7 +36,7 @@ export default async function AdminLagerPage() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="camp-display text-2xl text-ink">{eintrag.titel || `Lager ${eintrag.jahr}`}</span>
-                    <StatusBadge status={eintrag.status} />
+                    <LagerMarke status={eintrag.status} />
                   </div>
                   <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-muted">
                     <CalendarDays className="size-4" />
@@ -54,10 +54,10 @@ export default async function AdminLagerPage() {
                     <Eye className="size-4" /> Vorschau
                   </Link>
                   <Link
-                    href={`/admin/lager/${eintrag.id}`}
+                    href={lagerPfad(eintrag.id)}
                     className="inline-flex h-10 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-bold text-white hover:bg-accent"
                   >
-                    Bearbeiten <ArrowRight className="size-4" />
+                    Öffnen <ArrowRight className="size-4" />
                   </Link>
                 </div>
               </li>
@@ -67,16 +67,4 @@ export default async function AdminLagerPage() {
       )}
     </div>
   );
-}
-
-function StatusBadge({ status }: { status: LagerRecord["status"] }) {
-  const label =
-    status === "entwurf" ? "Entwurf" : status === "archiviert" ? "Archiviert" : "Veröffentlicht";
-  const style =
-    status === "entwurf"
-      ? "bg-amber-100 text-amber-900"
-      : status === "archiviert"
-        ? "bg-ink/8 text-ink/70"
-        : "bg-emerald-100 text-emerald-800";
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${style}`}>{label}</span>;
 }

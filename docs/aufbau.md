@@ -30,7 +30,7 @@ docs            Aufbau, Betrieb, Entwicklung, Entscheidungen
 1. **Am Handy.** Das [Formular](../src/features/anmeldung/formular.tsx) behält Eingaben bis zum Absenden auf dem Gerät. Adressvorschläge holt der [Webdienst](../src/app/api/adresse/route.ts) bei swisstopo.
 2. **Beim Absenden.** Die [Prüfung](../src/features/anmeldung/personen.ts) aus dem Formular läuft auf dem Server nochmals. Er erzeugt das PDF und übergibt alles PocketBase. Der [Hook](../pb/pb_hooks/anmeldung.pb.js) speichert Anmeldung, PDF und Mails zusammen oder gar nicht. Eine Kennung je Formular macht aus einem Doppelklick eine einzige Anmeldung.
 3. **Im Ausgangskorb.** Der [Versand](../src/features/post/versand.ts) versucht es bei Störungen bis zu fünfmal erneut. Ist offen, ob eine Mail ankam, steht sie im Cockpit auf «unklar», und die Lagerleitung entscheidet.
-4. **Im Cockpit.** Die Lagerleitung bestätigt jede Anmeldung einzeln. Der Entwurf der [Rechnung](../src/features/rechnung/rechnen.ts) entsteht aus Anmeldung und Tarifen. Nach dem Senden ist sie [unveränderlich](../pb/pb_hooks/rechnung.pb.js), eine Korrektur läuft über Storno und neue Rechnung.
+4. **Im Cockpit.** Alles zu einem Lager liegt unter diesem Lager, und eine [einzige Regel](../src/features/planung/stand.ts) sagt, ob die Anmeldung offen ist oder was noch fehlt. Die Lagerleitung bestätigt jede Anmeldung einzeln. Der Entwurf der [Rechnung](../src/features/rechnung/rechnen.ts) entsteht aus Anmeldung und Tarifen. Nach dem Senden ist sie [unveränderlich](../pb/pb_hooks/rechnung.pb.js), eine Korrektur läuft über Storno und neue Rechnung.
 
 ## Wo welche Daten liegen und wie lange
 

@@ -19,6 +19,7 @@ export interface Lagerplanung {
   tarife: Tarife | null;
   konto: Konto | null;
   zahlbar_bis: string;
+  updated: string;
 }
 
 /** Altersstufen ohne Preise für den ersten Start. Danach übernimmt jedes neue Lager die Werte des letzten. */

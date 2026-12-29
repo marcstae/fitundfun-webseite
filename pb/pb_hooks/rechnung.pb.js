@@ -79,16 +79,18 @@ routerAdd("POST", "/api/rechnung/{id}/nummer", (e) => {
   return e.json(200, { nummer, stand });
 });
 
-// `stand` und `anmeldung` sind die Fassungen, aus denen PDF und Mail entstanden. Hat seither jemand die Rechnung oder die
-// Anmeldung geändert, etwa storniert, geht nichts hinaus.
+// `stand`, `anmeldung`, `planung` und `zeitraum` sind die Fassungen, aus denen PDF und Mail entstanden. Hat seither jemand etwas
+// davon geändert, etwa storniert oder das Konto gewechselt, geht nichts hinaus.
 routerAdd("POST", "/api/rechnung/{id}/senden", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
-  const { stand, anmeldung, mail } = JSON.parse(e.requestInfo().body.daten);
+  const { stand, anmeldung, planung, zeitraum, mail } = JSON.parse(e.requestInfo().body.daten);
   const [pdf] = e.findUploadedFiles("pdf");
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
-    if (record.getString("status") !== "entwurf" || !record.getString("geprueft") || record.getString("updated") !== stand ||
-      tx.findRecordById("anmeldungen", record.getString("anmeldung")).getString("updated") !== anmeldung) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    const gleich = (eintrag, fassung) => eintrag?.getString("updated") === fassung, lager = tx.findRecordById("lager", record.getString("lager"));
+    if (record.getString("status") !== "entwurf" || !record.getString("geprueft") || !gleich(record, stand) ||
+      !gleich(tx.findRecordById("anmeldungen", record.getString("anmeldung")), anmeldung) || lager.getString("datum_von") + lager.getString("datum_bis") !== zeitraum ||
+      !gleich(tx.findRecordsByFilter("lagerplanung", "lager = {:id}", "", 1, 0, { id: lager.id })[0], planung)) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     record.set("status", "gesendet");
     record.set("gesendet", new Date());
     record.set("pdf", pdf);

@@ -110,7 +110,7 @@ async function eineSenden(id: string, gesehen: string): Promise<Antwort> {
     }),
   };
   const form = new FormData();
-  form.set("daten", JSON.stringify({ stand, anmeldung: daten.anmeldung!.updated, mail }));
+  form.set("daten", JSON.stringify({ stand, anmeldung: daten.anmeldung!.updated, planung: daten.planung!.updated, zeitraum: lager.datum_von + lager.datum_bis, mail }));
   form.set("pdf", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), mail.pdf);
   const antwort = await pbWebsite(`/api/rechnung/${id}/senden`, { method: "POST", body: form });
   return antwort.ok ? { ok: true, meldung: `Rechnung ${nummer} wird verschickt` } : { ok: false, meldung: antwort.status === 409 ? VERALTET : "Senden fehlgeschlagen. Es ist nichts hinausgegangen." };

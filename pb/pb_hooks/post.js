@@ -28,8 +28,8 @@ function reservieren() {
   return mail;
 }
 
-/** Ergebnis eines Versands. Mit `warten` (Minuten) kommt die Mail nochmals an die Reihe. */
-function ergebnis(id, { status, fehler, warten }) {
+/** Ergebnis eines Versands. Mit `warten` (Minuten) kommt die Mail nochmals an die Reihe. `an`: wohin sie wirklich ging. */
+function ergebnis(id, { status, fehler, warten, an }) {
   $app.runInTransaction((tx) => {
     const mail = tx.findRecordById("post", id);
     if (mail.getString("status") !== "sendet") return;
@@ -38,6 +38,8 @@ function ergebnis(id, { status, fehler, warten }) {
     mail.set("status", status);
     mail.set("fehler", String(fehler || "").slice(0, 500));
     if (status === "gesendet") mail.set("gesendet", new Date());
+    // Während des Versands berichtigt: Ein weiterer Versuch geht an die neue Adresse, Verschicktes zeigt die alte.
+    if (an && ["gesendet", "unklar"].includes(status)) mail.set("an", an);
     if (status === "wartend") mail.set("naechster", new Date(Date.now() + warten * 60000));
     tx.save(mail);
   });
@@ -68,7 +70,7 @@ function zuruecknehmen(tx, art, bezug) {
 /** E-Mail-Adresse berichtigt: Was noch nicht hinausging, geht an die neue. */
 function umadressieren(tx, art, bezug, alt, neu) {
   if (alt === neu) return;
-  for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && (status = "wartend" || status = "fehler")', "", 0, 0, { art, bezug })) {
+  for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && (status = "wartend" || status = "fehler" || status = "sendet")', "", 0, 0, { art, bezug })) {
     for (const feld of ["an", "antwort_an"]) if (mail.getString(feld) === alt) mail.set(feld, neu);
     tx.save(mail);
   }

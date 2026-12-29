@@ -23,8 +23,11 @@ export const kartendepot = (paesse: number, depot: number | null): Zusatz[] => (
 export function depotAnpassen(zusatz: { text: string; betrag: string }[], vorher: number, nachher: number, depot: number | null) {
   const zeile = (paesse: number) => kartendepot(paesse, depot).map((z) => ({ text: z.text, betrag: rappenText(z.rappen) }));
   if (vorher === nachher) return zusatz;
-  const [alt] = zeile(vorher), stelle = alt ? zusatz.findIndex((z) => z.text === alt.text && z.betrag === alt.betrag) : 0;
-  return stelle < 0 ? zusatz : [...zusatz.slice(0, stelle), ...zeile(nachher), ...zusatz.slice(stelle + (alt ? 1 : 0))];
+  const [alt] = zeile(vorher), [neu] = zeile(nachher);
+  // Vorher keine Zeile erwartet, aber eine umbenannte über denselben Betrag blieb stehen: nicht nochmals verrechnen.
+  if (!alt && zusatz.some((z) => /depot/i.test(z.text) && z.betrag === neu?.betrag)) return zusatz;
+  const stelle = alt ? zusatz.findIndex((z) => z.text === alt.text && z.betrag === alt.betrag) : 0;
+  return stelle < 0 ? zusatz : [...zusatz.slice(0, stelle), ...(neu ? [neu] : []), ...zusatz.slice(stelle + (alt ? 1 : 0))];
 }
 
 /** Vorschlag aus Anmeldung und Tarifen. Es zählt das Alter am ersten Lagertag. Die Lagerleitung prüft und ändert. */

@@ -192,11 +192,20 @@ try {
   assert.equal((await aendern({ stand: standS(), kontakt: { ...kontaktS, email: "richtig-spaeter@example.ch" } }, zuSpaet)).status, 204);
   assert.deepEqual([mailsS("an"), mailsS("antwort_an").at(-1), mailsS("datei")], [["richtig-spaeter@example.ch", "leitung@example.ch"], "richtig-spaeter@example.ch", [originalS, originalS]]);
   assert.ok(await pdfZu(mailsS("id")[0]) > 5000, "nicht die neue Fassung, hier ein paar Bytes");
+  // Oder gerade während des Versands: Scheitert er vorübergehend, geht der nächste Versuch an die neue Adresse. Ging sie hinaus, bleibt stehen, wohin.
+  const nachVersand = async (status) => {
+    schreiben(`update post set status='sendet', an='spaeter@example.ch', naechster='2099-01-01 00:00:00.000Z' where id='${mailsS("id")[0]}'`);
+    assert.equal((await aendern({ stand: standS(), kontakt: kontaktS }, zuSpaet)).status, 204);
+    assert.equal((await aendern({ stand: standS(), kontakt: { ...kontaktS, email: "richtig-spaeter@example.ch" } }, zuSpaet)).status, 204);
+    assert.equal((await pb("PUT", `post/${mailsS("id")[0]}`, { status, warten: 9999999, an: "spaeter@example.ch" }, intern)).status, 204);
+    return sql(`select status||' '||an from post where id='${mailsS("id")[0]}'`);
+  };
+  assert.deepEqual([await nachVersand("wartend"), await nachVersand("unklar")], ["wartend richtig-spaeter@example.ch", "unklar spaeter@example.ch"]);
   schreiben(`update post set datei='' where id='${mailsS("id")[0]}'`);
   assert.ok(await pdfZu(mailsS("id")[0]) < 100, "Mails von vor dieser Regel: neueste Fassung");
   schreiben(`update post set status='gesendet' where bezug='${zuSpaet}'`);
   assert.equal((await aendern({ stand: standS(), kontakt: kontaktS }, zuSpaet)).status, 204);
-  assert.equal(mailsS("an")[0], "richtig-spaeter@example.ch", "Verschicktes zeigt weiterhin, wohin es ging");
+  assert.equal(mailsS("an")[0], "spaeter@example.ch", "Verschicktes zeigt weiterhin, wohin es ging");
   schreiben(`update post set an='spaeter@example.ch' where id='${mailsS("id")[0]}'`);
   const loeschen = await fetch(`${W}/api/cockpit/lager/${lager}`, { method: "DELETE", headers: { ...editor, Origin: W, "X-Cockpit": "1" } });
   assert.ok(loeschen.status >= 400, "Lager mit Anmeldungen nicht löschbar");
@@ -683,9 +692,19 @@ try {
   // Jemand speichert, während das PDF entsteht: Es zeigt eine alte Fassung und darf nicht hinaus. Geprüft ist die neue auch nicht mehr.
   const reserviert = (await rufe(`/${petra}/nummer`, { stand: standVon_(petra) }, "POST")).daten;
   assert.deepEqual(reserviert, { nummer: "2098-001", stand: standVon_(petra) });
-  const paket = (stand, anmeldung = standE()) => { const f = new FormData(); f.set("daten", JSON.stringify({ stand, anmeldung, mail: { an: "petra@example.ch", betreff: "alt" } })); f.set("pdf", new Blob(["%PDF-1.4"], { type: "application/pdf" }), "alt.pdf"); return f; };
+  const fassungJetzt = () => ({ planung: planungJetzt("updated"), zeitraum: sql(`select datum_von||datum_bis from lager where id='${lager}'`) });
+  let fassungen = fassungJetzt();
+  const paket = (stand, anmeldung = standE()) => { const f = new FormData(); f.set("daten", JSON.stringify({ stand, anmeldung, ...fassungen, mail: { an: "petra@example.ch", betreff: "alt" } })); f.set("pdf", new Blob(["%PDF-1.4"], { type: "application/pdf" }), "alt.pdf"); return f; };
   const hinaus = async (...stand) => (await fetch(`${P}/api/rechnung/${petra}/senden`, { method: "POST", headers: intern, body: paket(...stand) })).status;
   // Oder jemand storniert in diesem Moment die Anmeldung: Die Rechnung ist unverändert, darf aber auch nicht hinaus.
+  const vorWechsel = fassungen;
+  await planungSetzen({ konto: { ...kontoJetzt, iban: "CH5604835012345678009" } });
+  assert.equal(await hinaus(reserviert.stand), 409, "Konto gewechselt, während das PDF entstand");
+  await planungSetzen({ konto: kontoJetzt });
+  fassungen = { ...fassungJetzt(), zeitraum: "alt" };
+  assert.equal(await hinaus(reserviert.stand), 409, "Lager geändert");
+  fassungen = fassungJetzt();
+  assert.notEqual(fassungen.planung, vorWechsel.planung);
   const vorStorno = standE(), zusageVon = sql(`select bestaetigt from anmeldungen where id='${eintrag}'`);
   assert.equal((await wieder("storniert")).status, 204);
   assert.equal(await hinaus(reserviert.stand, vorStorno), 409);

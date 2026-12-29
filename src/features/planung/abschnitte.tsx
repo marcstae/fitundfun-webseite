@@ -12,7 +12,7 @@ import type { Vorschlag } from "./queries";
 import { anschliessen, ibanFehler, LEERE_TARIFE, LEERES_KONTO, nachtpreis, rappenAus, rappenText, stufenFehler, type Konto, type Lagerplanung, type Stufe, type Tarife } from "./tarife";
 
 interface Props { lagerId: string; planung: Lagerplanung | null; vorschlag: Vorschlag; schliessen: () => void }
-type Felder = Omit<Lagerplanung, "id" | "lager">;
+type Felder = Omit<Lagerplanung, "id" | "lager" | "updated">;
 const LEER: Felder = { anmeldung_ab: "", anmeldung_bis: "", mail_an: "", tarife: null, konto: null, zahlbar_bis: "" };
 
 /**

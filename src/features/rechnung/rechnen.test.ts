@@ -123,6 +123,8 @@ test("Kartendepot folgt «Gratis», von Hand Geändertes bleibt stehen", () => {
   assert.deepEqual(depotAnpassen([rabatt], 0, 1, 500), [auto(1), rabatt], "doch nicht gratis");
   for (const eigene of [{ text: "Depot Skipass Alex", betrag: "5" }, { text: "Kartendepot, 1 × 5.00", betrag: "10" }]) assert.deepEqual(depotAnpassen([eigene], 1, 0, 500), [eigene]);
   assert.deepEqual(depotAnpassen([], 1, 0, 500), [], "von Hand gelöscht");
+  assert.deepEqual(depotAnpassen([{ text: "Depot Skipass Alex", betrag: "5" }], 0, 1, 500), [{ text: "Depot Skipass Alex", betrag: "5" }], "umbenannt, gratis und doch nicht: nicht doppelt");
+  assert.deepEqual(depotAnpassen([bezahlt], 0, 1, 500), [auto(1), bezahlt], "eine Gutschrift ersetzt das Depot nicht");
   assert.deepEqual(depotAnpassen([bezahlt], 1, 1, 500), [bezahlt], "wer keinen Skipass hat, ändert nichts");
   assert.deepEqual(depotAnpassen([rabatt], 2, 1, null), [rabatt], "ohne Depot im Tarif");
 });

@@ -80,7 +80,7 @@ export function postVersenden(): Promise<void> {
       const mail = (await antwort.json()) as Offen;
       const ergebnis = await senden(mail);
       if (ergebnis.status !== "gesendet") console.error(`fitundfun: Mail ${mail.id} ${ergebnis.status}: ${ergebnis.fehler}`);
-      await pbWebsite(`/api/post/${mail.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ergebnis) });
+      await pbWebsite(`/api/post/${mail.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...ergebnis, an: mail.an }) });
     }
   })().catch((e) => console.error("fitundfun: Versand unterbrochen", e)).finally(() => { laeuft = null; });
   return laeuft;

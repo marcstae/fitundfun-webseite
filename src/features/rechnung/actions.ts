@@ -76,7 +76,7 @@ async function eineSenden(id: string): Promise<Antwort> {
   if (fehlt) return { ok: false, meldung: fehlt };
   const reserviert = await ruf(`/${id}/nummer`, "POST", { stand: r.updated });
   if (!reserviert.ok) return { ok: false, meldung: VERALTET };
-  const { nummer } = (await reserviert.json()) as { nummer: string };
+  const { nummer, stand } = (await reserviert.json()) as { nummer: string; stand: string };
   const pdf = await pdfErzeugen(daten, nummer);
   const mail = {
     an: r.email, betreff: `Rechnung fürs Lager ${lager.jahr}`, pdf: `Rechnung-${nummer}.pdf`,
@@ -89,7 +89,7 @@ vorschau: `CHF ${franken(r.total)}${r.total > 0 ? `, zahlbar bis ${formatTag(r.f
     }),
   };
   const form = new FormData();
-  form.set("daten", JSON.stringify({ nummer, mail }));
+  form.set("daten", JSON.stringify({ stand, mail }));
   form.set("pdf", new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), mail.pdf);
   const antwort = await pbWebsite(`/api/rechnung/${id}/senden`, { method: "POST", body: form });
   return antwort.ok ? { ok: true, meldung: `Rechnung ${nummer} wird verschickt` } : { ok: false, meldung: antwort.status === 409 ? VERALTET : "Senden fehlgeschlagen. Es ist nichts hinausgegangen." };

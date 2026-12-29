@@ -316,6 +316,15 @@ try {
   assert.ok(await bis(() => js(`location.pathname.endsWith('${reihe[2]}')`)));
   assert.equal((await pb("POST", `anmeldung/${reihe[1]}/bestaetigen`, { mail: {} }, intern)).status, 409, "Storniertes bekommt keine Zusage");
   assert.equal((await pb("POST", `anmeldung/${reihe[1]}/status`, { status: "angemeldet", stand: "alt" }, intern)).status, 409);
+  // Zugesagt, der Mailserver ist weg, dann storniert: «Du bist dabei» darf nicht nachträglich ankommen. Was
+  // vielleicht schon ankam, bleibt sichtbar, lässt sich aber nicht nochmals senden.
+  const zusagen = () => sql(`select status from post where bezug='${eintrag}' order by status`).split("\n"), standE = () => sql(`select updated from anmeldungen where id='${eintrag}'`);
+  schreiben(`update post set status='unklar' where bezug='${eintrag}'; update post set status='wartend', naechster='2099-01-01 00:00:00.000Z' where bezug='${eintrag}' and betreff like 'Best%'`);
+  assert.equal((await pb("POST", `anmeldung/${eintrag}/status`, { status: "storniert", stand: standE() }, intern)).status, 204);
+  assert.ok(zusagen().length && zusagen().every((s) => s === "unklar"), zusagen().join());
+  assert.equal((await pb("POST", `post/${sql(`select id from post where bezug='${eintrag}' limit 1`)}/nochmals`, { an: "petra@example.ch" }, intern)).status, 409);
+  schreiben(`update post set status='gesendet' where bezug='${eintrag}'`);
+  assert.equal((await pb("POST", `anmeldung/${eintrag}/status`, { status: "angemeldet", stand: standE() }, intern)).status, 204);
   await geh(`/admin/anmeldungen/${reihe[1]}`);
   await b.hydriert("main button");
   await klick("Wieder anmelden");
@@ -364,6 +373,18 @@ try {
   await geh(`/admin/rechnungen/${petra}`);
   await b.hydriert("#frist");
   for (const breite of [320, 390, 1280]) { await groesse(breite, 800); await sleep(150); assert.ok(await js("document.documentElement.scrollWidth <= innerWidth"), `Rechnung bei ${breite} px`); }
+  // Jemand speichert, während das PDF entsteht: Es zeigt eine alte Fassung und darf nicht hinaus.
+  const standJetzt = () => sql(`select updated from rechnungen where id='${petra}'`);
+  const reserviert = (await rufe(`/${petra}/nummer`, { stand: standJetzt() }, "POST")).daten;
+  assert.deepEqual(reserviert, { nummer: "2098-001", stand: standJetzt() });
+  assert.equal((await rufe(`/${petra}`, { stand: reserviert.stand, frist: "2098-01-20" }, "PUT")).status, 204);
+  const paket = new FormData();
+  paket.set("daten", JSON.stringify({ stand: reserviert.stand, mail: { an: "petra@example.ch", betreff: "alt" } }));
+  paket.set("pdf", new Blob(["%PDF-1.4"], { type: "application/pdf" }), "alt.pdf");
+  assert.equal((await fetch(`${P}/api/rechnung/${petra}/senden`, { method: "POST", headers: intern, body: paket })).status, 409);
+  assert.equal(rechnung("status", "petra@example.ch"), "entwurf");
+  await geh(`/admin/rechnungen/${petra}`);
+  await b.hydriert("#frist");
   const vorMail = post.mails.length;
   await klick("Senden");
   assert.ok(await bis(() => post.mails.length === vorMail + 1));
@@ -396,7 +417,10 @@ try {
   const bezahlte = sql(`select id from rechnungen where lager='${lager}' and status='bezahlt'`);
   assert.equal((await rufe(`/${bezahlte}/status`, { status: "storniert" })).status, 409, "Bezahltes nicht stornieren");
   assert.equal((await rufe(`/${bezahlte}/status`, { status: "gesendet" })).status, 204);
+  const petraPost = sql(`select id from post where bezug='${petra}'`), postStand = (s) => schreiben(`update post set status='${s}', naechster='2099-01-01 00:00:00.000Z' where id='${petraPost}'`);
+  postStand("wartend");
   assert.equal((await rufe(`/${petra}/status`, { status: "storniert" })).status, 204);
+  assert.equal(sql(`select count(*) from post where bezug='${petra}'`), "0", "Storniert, bevor der Mailserver wieder da war: Die Mail geht nicht mehr hinaus");
   await geh(`/admin/rechnungen?lager=${lager}`);
   await b.hydriert("main button");
   await klick("1 Entwurf erstellen");
@@ -449,6 +473,15 @@ try {
   await klick("An 2 Personen senden");
   assert.ok(await bis(async () => /es sind jetzt 3/.test(await text())));
   assert.equal(post.mails.length, vorTest + 1);
+  await geh(`/admin/emails/${rund}`);
+  await b.hydriert("#betreff");
+  // Eine Adresse wird berichtigt: gleich viele, aber nicht dieselben.
+  const spaet = sql("select id from adressen where email='spaeter2@example.ch'"), umbenennen = (email) => pb("PATCH", `collections/adressen/records/${spaet}`, { email });
+  await umbenennen("berichtigt@example.ch");
+  await klick("An 3 Personen senden");
+  assert.ok(await bis(async () => /haben sich geändert, es sind jetzt 3/.test(await text())));
+  assert.equal(post.mails.length, vorTest + 1);
+  await umbenennen("spaeter2@example.ch");
   await geh(`/admin/emails/${rund}`);
   await b.hydriert("#betreff");
   await js("(() => { const k = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'An 3 Personen senden'); k.click(); k.click(); })()");

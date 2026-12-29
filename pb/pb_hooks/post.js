@@ -50,6 +50,11 @@ function einlegen(tx, mail, art, bezug) {
   tx.save(record);
 }
 
+/** Storniert: Was noch nicht hinausging, bleibt da. Was gerade verschickt wird, lässt sich nicht mehr aufhalten. */
+function zuruecknehmen(tx, art, bezug) {
+  for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && (status = "wartend" || status = "fehler")', "", 0, 0, { art, bezug })) tx.delete(mail);
+}
+
 /** Alles Wartende stoppen: Nach dem Einspielen alter Daten ginge es sonst ein zweites Mal hinaus. */
 function anhalten(status, fehler) {
   try {
@@ -61,4 +66,4 @@ function anhalten(status, fehler) {
     .bind({ status, fehler }).execute();
 }
 
-module.exports = { reservieren, ergebnis, einlegen, anhalten };
+module.exports = { reservieren, ergebnis, einlegen, zuruecknehmen, anhalten };

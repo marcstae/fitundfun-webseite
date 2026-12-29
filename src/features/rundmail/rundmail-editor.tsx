@@ -79,7 +79,7 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
     <div className="mt-6">
       {rundmail ? (
         <div className="mb-5 flex flex-wrap items-center gap-2">
-          <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, gewaehlt.length)); }}><Send /> An {anzahl} senden</Button>
+          <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, gewaehlt.map((e) => e.email))); }}><Send /> An {anzahl} senden</Button>
           <Button variant="outline" className="bg-white" disabled={gesperrt} onClick={() => { const an = window.prompt("Testmail an:", ich); if (an) los(() => testSenden(rundmail.id, an)); }}>Testmail</Button>
           <Button variant="dangerOutline" disabled={laeuft} onClick={() => { if (window.confirm("Diesen Entwurf löschen?")) los(async () => { await cockpit(`rundmails/${rundmail.id}`, "DELETE"); router.push(`/admin/emails?lager=${lager.id}`); return { ok: true, meldung: "Entwurf gelöscht" }; }); }}>Löschen</Button>
         </div>

@@ -76,6 +76,7 @@ routerAdd("POST", "/api/anmeldung/{id}/status", (e) => {
     record.set("status", status);
     record.set("bestaetigt", "");
     tx.save(record);
+    if (status === "storniert") require(`${__hooks}/post.js`).zuruecknehmen(tx, "anmeldungen", record.id);
   });
   return e.noContent(204);
 });

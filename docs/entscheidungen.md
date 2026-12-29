@@ -452,7 +452,7 @@ Bisher füllten die Familien ein Dokument aus, und die Lagerleitung tippte es ab
 
 **Schreiben nur über den Webserver.** PocketBase ist öffentlich erreichbar. Anmeldungen, Rechnungen und Mails lassen sich deshalb weder mit dem Familienkonto noch ohne Konto lesen oder anlegen. Tarife und Konto liegen in `lagerplanung`, weil `lager` öffentlich lesbar ist.
 
-**Eingegangen ist noch nicht zugesagt.** Nach dem Absenden bekommt die Familie eine Mail, dass die Anmeldung eingegangen ist. Definitiv dabei ist sie erst, wenn die Lagerleitung im Cockpit bestätigt. Dann folgt die zweite Mail. Bestätigen geht nur auf der Seite der einzelnen Anmeldung, danach folgt gleich die nächste. Ein Knopf für alle zusammen wurde verworfen, weil niemand die Anmeldungen dann anschaut. Wer storniert und wieder angemeldet wird, braucht eine neue Zusage. Rechnungen setzen keine Bestätigung voraus.
+**Eingegangen ist noch nicht zugesagt.** Nach dem Absenden bekommt die Familie eine Mail, dass die Anmeldung eingegangen ist. Definitiv dabei ist sie erst, wenn die Lagerleitung im Cockpit bestätigt. Dann folgt die zweite Mail. Bestätigen geht nur auf der Seite der einzelnen Anmeldung, danach folgt gleich die nächste. Ein Knopf für alle zusammen wurde verworfen, weil niemand die Anmeldungen dann anschaut. Wer storniert und wieder angemeldet wird, braucht eine neue Zusage. Beim Stornieren verschwinden alle Mails zum Eintrag, die noch nicht hinausgingen, ebenso bei Rechnungen. Rechnungen setzen keine Bestätigung voraus.
 
 **Das PDF ist die Unterlage der Lagerleitung.** Format wie bei den bisherigen Dokumenten: Anmeldung quer, Rechnung hoch. Es hat eine Zeile je Person und zeigt die Lagerwoche als Kästchen: Ausgefüllt heisst anwesend, mit Kreuz mit Skipass, ein Strich heisst nicht da. Ein leeres Kästchen läse sich wie «nicht da». Alles bleibt auch schwarz-weiss gedruckt lesbar. Das Original bleibt bei Korrekturen erhalten. Dokumente enthalten Angaben und keine Anleitungen.
 
@@ -464,7 +464,7 @@ Die Bilder stecken in der Mail, weil die Ländersperre aus E-14 Bildabrufe der M
 
 ### E-43 Rechnungen: Das Cockpit schlägt vor, die Lagerleitung gibt frei
 
-Aus Anmeldung und Tarifen entsteht je Familie ein Entwurf. Die Lagerleitung kann jeden Betrag ändern und verschickt einzeln oder alle zusammen. Danach ist die Rechnung unveränderlich, eine Korrektur läuft über Storno und eine neue Rechnung. Die Nummer entsteht erst beim Senden, damit gelöschte Entwürfe keine Lücke hinterlassen.
+Aus Anmeldung und Tarifen entsteht je Familie ein Entwurf. Die Lagerleitung kann jeden Betrag ändern und verschickt einzeln oder alle zusammen. Danach ist die Rechnung unveränderlich, eine Korrektur läuft über Storno und eine neue Rechnung. Die Nummer entsteht erst beim Senden, damit gelöschte Entwürfe keine Lücke hinterlassen. Speichert jemand, während das PDF entsteht, geht nichts hinaus: PDF, Mail und gespeicherte Beträge sind immer dieselbe Fassung.
 
 Diese Annahmen sind mit der Lagerleitung noch zu bestätigen:
 - Es zählt das Alter am ersten Lagertag.

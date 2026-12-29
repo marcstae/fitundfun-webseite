@@ -21,6 +21,7 @@ routerAdd("POST", "/api/post/{id}/nochmals", (e) => {
   $app.runInTransaction((tx) => {
     const mail = tx.findRecordById("post", e.request.pathValue("id"));
     if (!["fehler", "unklar"].includes(mail.getString("status"))) throw new ApiError(409, "Diese Mail ist schon unterwegs oder verschickt.");
+    if (tx.findRecordById(mail.getString("bezug_art"), mail.getString("bezug")).getString("status") === "storniert") throw new ApiError(409, "Der Eintrag zu dieser Mail ist storniert.");
     mail.set("an", e.requestInfo().body.an);
     mail.set("status", "wartend");
     mail.set("versuche", 0);

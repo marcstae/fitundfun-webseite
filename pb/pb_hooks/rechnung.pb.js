@@ -43,28 +43,31 @@ routerAdd("DELETE", "/api/rechnung/{id}", (e) => {
 // Nummer vor dem PDF vergeben, weil sie darauf steht. Bricht das Senden danach ab, behält der Entwurf seine Nummer.
 routerAdd("POST", "/api/rechnung/{id}/nummer", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
-  let nummer;
+  let nummer, stand;
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
     if (record.getString("status") !== "entwurf" || record.getString("updated") !== e.requestInfo().body.stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     nummer = record.getString("nummer");
+    stand = record.getString("updated");
     if (nummer) return;
     const jahr = tx.findRecordById("lager", record.getString("lager")).getInt("jahr");
     const [letzte] = tx.findRecordsByFilter("rechnungen", "nummer ~ {:p}", "-nummer", 1, 0, { p: `${jahr}-%` });
     nummer = `${jahr}-${String(Number(letzte?.getString("nummer").split("-")[1] || 0) + 1).padStart(3, "0")}`;
     record.set("nummer", nummer);
     tx.save(record);
+    stand = record.getString("updated");
   });
-  return e.json(200, { nummer });
+  return e.json(200, { nummer, stand });
 });
 
+// `stand` ist die Fassung, aus der PDF und Mail entstanden. Hat seither jemand gespeichert, geht nichts hinaus.
 routerAdd("POST", "/api/rechnung/{id}/senden", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
-  const { nummer, mail } = JSON.parse(e.requestInfo().body.daten);
+  const { stand, mail } = JSON.parse(e.requestInfo().body.daten);
   const [pdf] = e.findUploadedFiles("pdf");
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
-    if (record.getString("status") !== "entwurf" || record.getString("nummer") !== nummer) throw new ApiError(409, "Diese Rechnung ist schon verschickt.");
+    if (record.getString("status") !== "entwurf" || record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     record.set("status", "gesendet");
     record.set("gesendet", new Date());
     record.set("pdf", pdf);
@@ -84,6 +87,7 @@ routerAdd("POST", "/api/rechnung/{id}/status", (e) => {
     record.set("status", status);
     record.set("bezahlt", status === "bezahlt" ? new Date() : "");
     tx.save(record);
+    if (status === "storniert") require(`${__hooks}/post.js`).zuruecknehmen(tx, "rechnungen", record.id);
   });
   return e.noContent(204);
 });

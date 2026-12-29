@@ -810,6 +810,12 @@ try {
   assert.ok(await bis(() => freiJetzt() === vorGratis));
   await geh(`${L}/rechnungen/${frei}`);
   await b.hydriert("#frist");
+  // Die Depotzeile umbenannt, dann gratis und doch nicht: Sie steht einmal da, nicht zweimal.
+  await feldSetzen("Weiterer Betrag, Beschreibung", "Kartenpfand");
+  await klick("Petra Muster kommt gratis");
+  await klick("Doch nicht gratis");
+  assert.deepEqual(await js("[...document.querySelectorAll('[aria-label=\"Weiterer Betrag, Beschreibung\"]')].map((e) => e.value)"), ["Kartenpfand"]);
+  await feldSetzen("Weiterer Betrag, Beschreibung", "Kartendepot, 1 × 5.00");
   await klick("Petra Muster kommt gratis");
   await feldSetzen("Grund, Petra Muster", "Ski-Leiter, halbe Woche");
   await klick("Speichern");

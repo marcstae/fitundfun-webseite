@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Person } from "../anmeldung/personen.ts";
 import { franken, LEERE_TARIFE, nachtpreis, type Tarife } from "../planung/tarife.ts";
-import { depotAnpassen, fehltPreis, kartendepot, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
+import { depotAendern, fehltPreis, kartendepot, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
 import { rechnungPdf } from "./rechnung-pdf.ts";
 
 const tage = (preise: Record<number, number>) => Array.from({ length: 8 }, (_, i) => (preise[i + 1] === undefined ? null : preise[i + 1] * 100));
@@ -116,17 +116,19 @@ test("Gratis mit Grund: Er übersteht das Speichern, ein leerer zählt nicht", (
   assert.deepEqual([kartendepot(3, 500), kartendepot(0, 500), kartendepot(2, null)], [[{ text: "Kartendepot, 3 × 5.00", rappen: 1500 }], [], []]);
 });
 
-test("Kartendepot folgt «Gratis», von Hand Geändertes bleibt stehen", () => {
-  const auto = (n: number) => ({ text: `Kartendepot, ${n} × 5.00`, betrag: String(n * 5) }), rabatt = { text: "Rabatt", betrag: "-20" }, bezahlt = { text: "Kartendepot bereits bezahlt", betrag: "-5" };
-  assert.deepEqual(depotAnpassen([rabatt, auto(3), bezahlt], 3, 2, 500), [rabatt, auto(2), bezahlt], "am selben Platz, eine Gutschrift bleibt");
-  assert.deepEqual(depotAnpassen([auto(1)], 1, 0, 500), []);
-  assert.deepEqual(depotAnpassen([rabatt], 0, 1, 500), [auto(1), rabatt], "doch nicht gratis");
-  for (const eigene of [{ text: "Depot Skipass Alex", betrag: "5" }, { text: "Kartendepot, 1 × 5.00", betrag: "10" }]) assert.deepEqual(depotAnpassen([eigene], 1, 0, 500), [eigene]);
-  assert.deepEqual(depotAnpassen([], 1, 0, 500), [], "von Hand gelöscht");
-  assert.deepEqual(depotAnpassen([{ text: "Depot Skipass Alex", betrag: "5" }], 0, 1, 500), [{ text: "Depot Skipass Alex", betrag: "5" }], "umbenannt, gratis und doch nicht: nicht doppelt");
-  assert.deepEqual(depotAnpassen([bezahlt], 0, 1, 500), [auto(1), bezahlt], "eine Gutschrift ersetzt das Depot nicht");
-  assert.deepEqual(depotAnpassen([bezahlt], 1, 1, 500), [bezahlt], "wer keinen Skipass hat, ändert nichts");
-  assert.deepEqual(depotAnpassen([rabatt], 2, 1, null), [rabatt], "ohne Depot im Tarif");
+test("Kartendepot bei «Gratis»: Weg fällt nur die Zeile, die von selbst entstand, und nur sie kommt zurück", () => {
+  const auto = (n: number) => ({ text: `Kartendepot, ${n} × 5.00`, betrag: String(n * 5) }), rabatt = { text: "Rabatt", betrag: "-20" }, bezahlt = { text: "Kartendepot bereits bezahlt", betrag: "-5" }, schluessel = { text: "Schlüsseldepot Zimmer", betrag: "5" };
+  assert.deepEqual(depotAendern([rabatt, auto(3), bezahlt], -1, 500), [rabatt, auto(2), bezahlt], "am selben Platz, eine Gutschrift bleibt");
+  assert.deepEqual(depotAendern([rabatt, auto(2), bezahlt], 1, 500), [rabatt, auto(3), bezahlt]);
+  for (const andere of [[], [schluessel], [bezahlt], [rabatt]]) {
+    assert.deepEqual(depotAendern([auto(1), ...andere], -1, 500), andere);
+    assert.deepEqual(depotAendern(andere, 1, 500), [auto(1), ...andere], "zurück, egal, was sonst noch dasteht");
+  }
+  // Umbenannt, geändert oder gelöscht: nichts wegzunehmen. Der Editor merkt sich das und holt danach auch nichts zurück.
+  for (const eigene of [[{ text: "Kartenpfand Alex", betrag: "5" }], [{ ...auto(1), betrag: "10" }], [schluessel], []]) assert.equal(depotAendern(eigene, -1, 500), null);
+  assert.deepEqual([depotAendern([rabatt], -1, null), depotAendern([rabatt], 1, null)], [null, [rabatt]], "ohne Depot im Tarif");
+  const zeile = { name: "Kim", kategorie: "", lager: { rappen: 0, text: "" }, skipass: { rappen: 0, text: "" }, kurtaxe: { rappen: 0, text: "" } }, nach = (mehr: object) => rechnungPruefen({ an: {}, zeilen: [{ ...zeile, ...mehr }], zusatz: [], frist: "" })!.zeilen[0];
+  assert.deepEqual([nach({ gratis: "Küchenteam", ohne_depot: true }), nach({ ohne_depot: true })], [{ ...zeile, gratis: "Küchenteam", ohne_depot: true }, zeile], "übersteht das Speichern, aber nur mit «Gratis»");
 });
 
 test("Ein zu grosser Zusatzbetrag wird abgelehnt und nicht zu 0", () => {

@@ -3,7 +3,7 @@ import { nachtpreis, rappenText, stufeFuer, stufenText, type Tarife } from "../p
 
 /** Betrag in Rappen und wie er zustande kommt, etwa «6 Tage». null = Preis fehlt noch. */
 export interface Betrag { rappen: number | null; text: string }
-export interface Zeile { name: string; kategorie: string; lager: Betrag; skipass: Betrag; kurtaxe: Betrag; /** Grund, warum jemand nichts bezahlt, etwa «Ski-Leiter». */ gratis?: string }
+export interface Zeile { name: string; kategorie: string; lager: Betrag; skipass: Betrag; kurtaxe: Betrag; /** Grund, warum jemand nichts bezahlt, etwa «Ski-Leiter». */ gratis?: string; /** Mit «Gratis» fiel auch das Kartendepot dieser Person weg. */ ohne_depot?: boolean }
 export interface Zusatz { text: string; rappen: number }
 export interface Adresse { name: string; strasse: string; plz: string; ort: string }
 
@@ -17,17 +17,18 @@ export const fehltPreis = (zeilen: Zeile[]) => zeilen.some((z) => z.lager.rappen
 /** Einmal je Skipass, den jemand bezahlt. */
 export const kartendepot = (paesse: number, depot: number | null): Zusatz[] => (paesse && depot ? [{ text: `Kartendepot, ${paesse} × ${(depot / 100).toFixed(2)}`, rappen: paesse * depot }] : []);
 /**
- * Zusatzzeilen, wenn statt `vorher` nur noch `nachher` Skipässe bezahlt werden. Ersetzt nur die Zeile, die von selbst entstand:
- * Was jemand umbenannt, geändert oder ergänzt hat, bleibt stehen.
+ * Ein Depot weniger (`um` -1) oder mehr (1) in der Zeile, die von selbst entstand. null: Es gibt sie nicht, weil jemand sie
+ * umbenannt, geändert oder gelöscht hat. Dann gibt es nichts wegzunehmen und später auch nichts zurückzuholen.
  */
-export function depotAnpassen(zusatz: { text: string; betrag: string }[], vorher: number, nachher: number, depot: number | null) {
+export function depotAendern(zusatz: { text: string; betrag: string }[], um: 1 | -1, depot: number | null) {
   const zeile = (paesse: number) => kartendepot(paesse, depot).map((z) => ({ text: z.text, betrag: rappenText(z.rappen) }));
-  if (vorher === nachher) return zusatz;
-  const [alt] = zeile(vorher), [neu] = zeile(nachher);
-  // Vorher keine Zeile erwartet, aber eine umbenannte über denselben Betrag blieb stehen: nicht nochmals verrechnen.
-  if (!alt && zusatz.some((z) => /depot/i.test(z.text) && z.betrag === neu?.betrag)) return zusatz;
-  const stelle = alt ? zusatz.findIndex((z) => z.text === alt.text && z.betrag === alt.betrag) : 0;
-  return stelle < 0 ? zusatz : [...zusatz.slice(0, stelle), ...(neu ? [neu] : []), ...zusatz.slice(stelle + (alt ? 1 : 0))];
+  const paesse = (z: { text: string; betrag: string }) => {
+    const n = Number(z.text.match(/^Kartendepot, (\d+) × /)?.[1] ?? 0), [auto] = zeile(n);
+    return auto?.text === z.text && auto.betrag === z.betrag ? n : 0;
+  };
+  const stelle = zusatz.findIndex(paesse);
+  if (stelle < 0) return um < 0 ? null : [...zeile(1), ...zusatz];
+  return [...zusatz.slice(0, stelle), ...zeile(paesse(zusatz[stelle]) + um), ...zusatz.slice(stelle + 1)];
 }
 
 /** Vorschlag aus Anmeldung und Tarifen. Es zählt das Alter am ersten Lagertag. Die Lagerleitung prüft und ändert. */
@@ -67,7 +68,7 @@ export function rechnungPruefen(roh: unknown): { an: Adresse; zeilen: Zeile[]; z
   const betrag = (b: unknown): Betrag => { const x = (b ?? {}) as Record<string, unknown>; return { rappen: rappen(x.rappen), text: text(x.text, 40) }; };
   return {
     an: { name: text(a.name, 80), strasse: text(a.strasse, 80), plz: text(a.plz, 10), ort: text(a.ort, 60) },
-    zeilen: r.zeilen.map((z) => { const x = (z ?? {}) as Record<string, unknown>, gratis = text(x.gratis, 40); return { name: text(x.name, 170), kategorie: text(x.kategorie, 60), lager: betrag(x.lager), skipass: betrag(x.skipass), kurtaxe: betrag(x.kurtaxe), ...(gratis ? { gratis } : {}) }; }),
+    zeilen: r.zeilen.map((z) => { const x = (z ?? {}) as Record<string, unknown>, gratis = text(x.gratis, 40); return { name: text(x.name, 170), kategorie: text(x.kategorie, 60), lager: betrag(x.lager), skipass: betrag(x.skipass), kurtaxe: betrag(x.kurtaxe), ...(gratis ? { gratis } : {}), ...(gratis && x.ohne_depot === true ? { ohne_depot: true } : {}) }; }),
     zusatz: r.zusatz.map((z) => { const x = (z ?? {}) as Record<string, unknown>; return { text: text(x.text, 60), rappen: rappen(x.rappen) ?? 0 }; }).filter((z) => z.text || z.rappen),
     frist: typeof r.frist === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.frist) ? r.frist : "",
   };

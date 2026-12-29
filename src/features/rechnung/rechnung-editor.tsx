@@ -13,12 +13,12 @@ import { franken, rappenAus, rappenText } from "@/features/planung/tarife";
 import { cn } from "@/lib/utils";
 import { speichern } from "./actions";
 import type { Rechnung } from "./lage";
-import { depotAnpassen, summe, type Adresse, type Zeile, type Zusatz } from "./rechnen";
+import { depotAendern, summe, type Adresse, type Zeile, type Zusatz } from "./rechnen";
 
 const ARTEN = [["lager", "Lager"], ["skipass", "Skipass"], ["kurtaxe", "Kurtaxe"]] as const;
 type Art = (typeof ARTEN)[number][0];
 /** Beträge stehen als Text in den Eingaben, damit Halbfertiges beim Tippen stehen bleibt. */
-interface Formular { an: Adresse; frist: string; betraege: Record<Art, string>[]; /** Grund je Person, null = bezahlt normal. */ gratis: (string | null)[]; zusatz: { text: string; betrag: string }[] }
+interface Formular { an: Adresse; frist: string; betraege: Record<Art, string>[]; /** Grund je Person, null = bezahlt normal. */ gratis: (string | null)[]; /** Wessen Kartendepot dabei wegfiel. */ ohneDepot: boolean[]; zusatz: { text: string; betrag: string }[] }
 
 /** Wie `rappenAus`, aber auch negativ: Anzahlung oder Rabatt. */
 const mitVorzeichen = (text: string) => {
@@ -27,7 +27,7 @@ const mitVorzeichen = (text: string) => {
 };
 const betraegeAus = (z: Zeile): Record<Art, string> => ({ lager: rappenText(z.lager.rappen), skipass: rappenText(z.skipass.rappen), kurtaxe: rappenText(z.kurtaxe.rappen) });
 const zusatzAus = (z: Zusatz) => ({ text: z.text, betrag: rappenText(z.rappen) });
-const aus = (r: Rechnung): Formular => ({ an: r.an, frist: r.frist, betraege: r.zeilen.map(betraegeAus), gratis: r.zeilen.map((z) => z.gratis ?? null), zusatz: r.zusatz.map(zusatzAus) });
+const aus = (r: Rechnung): Formular => ({ an: r.an, frist: r.frist, betraege: r.zeilen.map(betraegeAus), gratis: r.zeilen.map((z) => z.gratis ?? null), ohneDepot: r.zeilen.map((z) => !!z.ohne_depot), zusatz: r.zusatz.map(zusatzAus) });
 
 /** `gesperrt`: Der Entwurf wird gerade nachgeführt, Getipptes ginge verloren. `children`: der Entscheid. Er verschwindet, solange etwas ungespeichert ist, sonst gälte er dem alten Stand. */
 export function RechnungEditor({ rechnung: r, gesperrt, berechnet, depot, leiter, children }: {
@@ -39,18 +39,19 @@ export function RechnungEditor({ rechnung: r, gesperrt, berechnet, depot, leiter
   const { wert: f, setWert, dirty, alsGespeichert } = useFormular(start);
   const [saving, setSaving] = React.useState(false);
   const setze = (neu: Partial<Formular>) => setWert((alt) => ({ ...alt, ...neu }));
-  const zeilen: Zeile[] = r.zeilen.map((z, i) => ({ ...z, ...Object.fromEntries(ARTEN.map(([art]) => [art, { ...z[art], rappen: rappenAus(f.betraege[i][art]) ?? null }])), gratis: f.gratis[i]?.trim() || undefined }));
+  const zeilen: Zeile[] = r.zeilen.map((z, i) => ({ ...z, ...Object.fromEntries(ARTEN.map(([art]) => [art, { ...z[art], rappen: rappenAus(f.betraege[i][art]) ?? null }])), gratis: f.gratis[i]?.trim() || undefined, ohne_depot: f.ohneDepot[i] || undefined }));
   const zusatz = f.zusatz.map((z) => ({ text: z.text, rappen: mitVorzeichen(z.betrag) ?? 0 }));
 
   /** Gratis heisst alles auf 0, auch das Kartendepot dieser Person. Einzelne Beträge lassen sich danach wieder eintragen. */
   const setGratis = (i: number, grund: string | null) => {
     const vorher = f.gratis[i], gratis = f.gratis.map((g, n) => (n === i ? grund : g)), z = r.zeilen[i];
     if ((vorher === null) === (grund === null)) return setze({ gratis });
-    const paesse = (g: Formular["gratis"]) => r.zeilen.filter((x, n) => x.skipass.text && g[n] === null).length;
     const normal = berechnet[i]?.name === z.name ? berechnet[i] : berechnet.find((b) => b.name === z.name) ?? z;
+    // Nur wer einen Skipass hat, hat ein Depot, und zurück kommt nur, was wirklich wegfiel.
+    const zusatz = grund === null ? (f.ohneDepot[i] ? depotAendern(f.zusatz, 1, depot) : null) : z.skipass.text ? depotAendern(f.zusatz, -1, depot) : null;
     setze({
-      gratis, betraege: f.betraege.map((b, n) => (n !== i ? b : grund === null ? betraegeAus(normal) : { lager: "0", skipass: "0", kurtaxe: "0" })),
-      zusatz: depotAnpassen(f.zusatz, paesse(f.gratis), paesse(gratis), depot),
+      gratis, ohneDepot: f.ohneDepot.map((o, n) => (n === i ? grund !== null && !!zusatz : o)), betraege: f.betraege.map((b, n) => (n !== i ? b : grund === null ? betraegeAus(normal) : { lager: "0", skipass: "0", kurtaxe: "0" })),
+      zusatz: zusatz ?? f.zusatz,
     });
   };
 

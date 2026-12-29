@@ -21,8 +21,6 @@ export function pickNeustesFotoalbum(
     jahre.get(album.lager) || 0;
   const fotoalbum = fotoalben
     .filter((album) => jahrVon(album) > 0)
-    .sort(
-      (a, b) => jahrVon(b) - jahrVon(a) || b.updated.localeCompare(a.updated)
-    )[0];
+    .sort((a, b) => jahrVon(b) - jahrVon(a))[0]; // je Jahr ein Lager, je Lager ein Album
   return fotoalbum ? { fotoalbum, jahr: jahrVon(fotoalbum) } : null;
 }

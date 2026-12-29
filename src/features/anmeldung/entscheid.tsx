@@ -25,7 +25,7 @@ export function Entscheid({ id, stand, status, bestaetigt, email, naechste, list
           <>
             <Button variant="dangerOutline" className="flex-1 px-3 sm:flex-none sm:px-5" disabled={laeuft} onClick={() => los(() => statusSetzen(id, stand, "storniert"), "Diese Anmeldung stornieren?\n\nSie bleibt gespeichert und lässt sich wieder aktivieren. Die Familie bekommt keine Mail.", wartet ? weiter : undefined)}><Ban /> Stornieren</Button>
             <Button asChild variant="outline" className="flex-1 bg-white px-3 sm:flex-none sm:px-5"><Link href={`/admin/anmeldungen/${id}?aendern=1`}><Pencil /> Ändern</Link></Button>
-            {wartet ? <Button variant="success" className="w-full sm:w-auto sm:px-8" disabled={laeuft} onClick={() => los(() => bestaetigen(id), undefined, weiter)}><Check /> Bestätigen</Button> : null}
+            {wartet ? <Button variant="success" className="w-full sm:w-auto sm:px-8" disabled={laeuft} onClick={() => los(() => bestaetigen(id, stand), undefined, weiter)}><Check /> Bestätigen</Button> : null}
           </>
         )}
       </div>

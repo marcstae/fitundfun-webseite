@@ -42,15 +42,24 @@ export async function nochmalsSenden(id: string, an: string): Promise<{ ok: bool
   return { ok: antwort.ok };
 }
 
+/** Unklar, ob eine Mail ankam: Die Familie hat sie, also ist nichts mehr zu tun. */
+export async function alsAngekommen(id: string): Promise<{ ok: boolean }> {
+  await requireEditor();
+  if (!/^[a-z0-9]{15}$/.test(id)) return { ok: false };
+  const antwort = await pbWebsite(`/api/post/${id}/angekommen`, { method: "POST" });
+  revalidatePath("/admin", "layout");
+  return { ok: antwort.ok };
+}
+
 /** Definitiv zusagen. Immer einzeln: Die Lagerleitung soll jede Anmeldung angeschaut haben. */
-export async function bestaetigen(id: string): Promise<{ ok: boolean; meldung: string }> {
+export async function bestaetigen(id: string, stand: string): Promise<{ ok: boolean; meldung: string }> {
   await requireEditor();
   const daten = await anmeldungLaden(id);
   if (!daten) return { ok: false, meldung: "Diese Anmeldung gibt es nicht mehr." };
-  const neu = await anmeldungBestaetigen(daten.lager, daten.anmeldung);
+  const neu = await anmeldungBestaetigen(daten.lager, stand, daten.anmeldung);
   if (neu) after(postVersenden);
   revalidatePath("/admin", "layout");
-  return neu ? { ok: true, meldung: "Bestätigt, die Zusage ist unterwegs" } : { ok: false, meldung: "Diese Anmeldung ist schon bestätigt oder storniert." };
+  return neu ? { ok: true, meldung: "Bestätigt, die Zusage ist unterwegs" } : { ok: false, meldung: "Diese Anmeldung wurde inzwischen geändert. Bitte nochmals prüfen." };
 }
 
 export async function statusSetzen(id: string, stand: string, status: "angemeldet" | "storniert"): Promise<{ ok: boolean; meldung: string }> {

@@ -1,5 +1,6 @@
 import "server-only";
 import { editorPB } from "@/features/auth/admin-auth";
+import { betreffZeile } from "@/features/post/mail";
 import type { LagerRecord } from "@/lib/pb-types";
 import type { Kontakt, Person } from "./personen";
 
@@ -37,11 +38,16 @@ export function moeglicheDoppel(alle: Anmeldung[]): Set<string> {
   return new Set(aktiv.filter((a) => aktiv.some((b) => b.id !== a.id && adresse(b) === adresse(a))).map((a) => a.id));
 }
 
-/** Mails zu Einträgen einer Art, die nicht angekommen sind. Damit zeigt die Liste, wo etwas zu tun ist. */
-export async function offenePost(art: "anmeldungen" | "rechnungen" | "rundmails") {
+/** Mails zu diesen Einträgen, die nicht angekommen sind: was noch zu tun ist. Storniertes und Bezahltes ist erledigt, Testmails einer Rundmail zählen nicht. */
+export async function offenePost(art: "anmeldungen" | "rechnungen" | "rundmails", eintraege: { id: string; status: string; betreff?: string }[]) {
   const pb = await editorPB();
-  return pb.collection("post").getFullList<Postzeile>({
+  const offen = new Map(eintraege.filter((e) => !["storniert", "bezahlt"].includes(e.status)).map((e) => [e.id, e]));
+  const post = await pb.collection("post").getFullList<Postzeile>({
     filter: pb.filter('bezug_art = {:art} && (status = "fehler" || status = "unklar")', { art }), fields: "id,an,betreff,status,fehler,gesendet,created,bezug",
+  });
+  return post.filter((m) => {
+    const e = offen.get(m.bezug);
+    return !!e && (e.betreff === undefined || m.betreff === betreffZeile(e.betreff));
   });
 }
 

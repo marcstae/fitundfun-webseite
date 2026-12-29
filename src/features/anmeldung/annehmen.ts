@@ -126,8 +126,8 @@ export async function anmeldungAendern({ id, lager: record, roh, stand, eingang,
   return { ok: true };
 }
 
-/** Definitive Zusage: Andreas hat geprüft, die Familie ist dabei. */
-export async function anmeldungBestaetigen(record: LagerRecord, { id, kontakt, personen }: { id: string; kontakt: Kontakt; personen: Person[] }): Promise<boolean> {
+/** Definitive Zusage: Andreas hat die Fassung `stand` geprüft, die Familie ist dabei. */
+export async function anmeldungBestaetigen(record: LagerRecord, stand: string, { id, kontakt, personen }: { id: string; kontakt: Kontakt; personen: Person[] }): Promise<boolean> {
   const lager = lagerAngaben(record), n = personen.length;
   const mail: Mail = {
     an: kontakt.email, betreff: betreffZeile(`Bestätigt: Lager ${lager.jahr}`),
@@ -138,7 +138,7 @@ export async function anmeldungBestaetigen(record: LagerRecord, { id, kontakt, p
       gruss: GRUSS,
     }),
   };
-  const antwort = await pbWebsite(`/api/anmeldung/${id}/bestaetigen`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mail }) });
+  const antwort = await pbWebsite(`/api/anmeldung/${id}/bestaetigen`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand, mail }) });
   if (!antwort.ok && antwort.status !== 409) throw new Error(`Anmeldung nicht bestätigt (${antwort.status}): ${await antwort.text()}`);
   return antwort.ok;
 }

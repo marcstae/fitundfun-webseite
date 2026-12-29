@@ -27,7 +27,7 @@ export function BezahltHaken({ id, bezahlt, name }: { id: string; bezahlt: boole
 }
 
 /** Schritte auf der Seite einer Rechnung. `gesperrt`: Zuerst speichern, sonst ginge der alte Stand hinaus. */
-export function Schritte({ id, status, fehlt, gesperrt = false, email }: { id: string; status: "entwurf" | "gesendet" | "bezahlt" | "storniert"; fehlt?: string; gesperrt?: boolean; email: string }) {
+export function Schritte({ id, status, nummer, fehlt, gesperrt = false, email }: { id: string; status: "entwurf" | "gesendet" | "bezahlt" | "storniert"; nummer?: string; fehlt?: string; gesperrt?: boolean; email: string }) {
   const { laeuft, los } = useAktion();
   const router = useRouter();
   if (status === "storniert") return null;
@@ -36,7 +36,8 @@ export function Schritte({ id, status, fehlt, gesperrt = false, email }: { id: s
       <Button disabled={laeuft || gesperrt || !!fehlt} onClick={() => los(() => senden(id), `Rechnung an ${email} senden?`)}><Send /> Senden</Button>
       {fehlt || gesperrt ? null : <Button asChild variant="outline" className="bg-white"><a href={`/api/pdf/rechnungen/${id}`} target="_blank"><FileText /> Vorschau</a></Button>}
       <Button variant="outline" className="bg-white" disabled={laeuft || gesperrt} onClick={() => los(() => neuBerechnen(id), "Aus Anmeldung und Tarifen neu berechnen? Deine Änderungen an dieser Rechnung gehen verloren.")}>Neu berechnen</Button>
-      <Button variant="dangerOutline" disabled={laeuft} onClick={() => los(() => entwurfLoeschen(id), "Diesen Entwurf löschen?", () => router.push("/admin/rechnungen"))}>Löschen</Button>
+      {nummer ? <Button variant="dangerOutline" disabled={laeuft} onClick={() => los(() => statusSetzen(id, "storniert"), `Diesen Entwurf stornieren? Die Nummer ${nummer} ist schon vergeben, darum bleibt er in der Liste.`)}>Stornieren</Button>
+        : <Button variant="dangerOutline" disabled={laeuft} onClick={() => los(() => entwurfLoeschen(id), "Diesen Entwurf löschen?", () => router.push("/admin/rechnungen"))}>Löschen</Button>}
       {gesperrt || fehlt ? <p className="w-full text-sm font-semibold text-red-800">{gesperrt ? "Zuerst speichern." : fehlt}</p> : null}
     </div>
   );

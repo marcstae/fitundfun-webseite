@@ -53,15 +53,18 @@ routerAdd("PUT", "/api/anmeldung/{id}", (e) => {
   return e.noContent(204);
 }, $apis.bodyLimit(8 << 20));
 
-// Definitive Zusage. Status und Mail entstehen zusammen, ein Doppelklick bestätigt einmal.
+// Definitive Zusage. Status und Mail entstehen zusammen, ein Doppelklick bestätigt einmal. `stand` ist die Fassung,
+// die die Lagerleitung vor sich hatte: Zugesagt wird nur, was sie gesehen hat.
 routerAdd("POST", "/api/anmeldung/{id}/bestaetigen", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
+  const { stand, mail } = e.requestInfo().body;
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("anmeldungen", e.request.pathValue("id"));
+    if (record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     if (record.getString("status") !== "angemeldet" || record.getString("bestaetigt")) throw new ApiError(409, "Schon bestätigt oder storniert.");
     record.set("bestaetigt", new Date());
     tx.save(record);
-    require(`${__hooks}/post.js`).einlegen(tx, e.requestInfo().body.mail, "anmeldungen", record.id);
+    require(`${__hooks}/post.js`).einlegen(tx, mail, "anmeldungen", record.id);
   });
   return e.noContent(204);
 });

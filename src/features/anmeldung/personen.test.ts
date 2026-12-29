@@ -52,8 +52,13 @@ test("Fremdes und Unfug: falsche Typen, unbekannte Werte, Steuerzeichen, zu viel
   assert.equal(pruefe({ nachname: "Petrović-Şahin 🎿" }).angaben.personen[0].nachname, "Petrović-Şahin 🎿");
 });
 
+// RICHTIG nimmt auch PocketBase 0.43 an. FALSCH lehnt es ab, ausser Punkt am Schluss und Endungen aus einem Buchstaben.
+const FALSCH = ["petra.@example.ch", ".petra@example.ch", "petra..muster@example.ch", "petra@example..ch", "petra@.example.ch", "petra@example.ch.", "petra@example.ch'", "petra@-example.ch", "petra@example-.ch", "petra@example.c1", "petra@example.c", "petra:x@example.ch", "petra(x)@example.ch"];
+const RICHTIG = ["petra@example.ch", "Petra.Muster+lager@sub.example.co.uk", "o'neill@example.ch", "müller@zürich.example", "a_b-c@ex-ample.ch", "1@2.ch", "petra@example.xn--p1ai"];
+
 test("E-Mail und Telefon: keine zweite Adresse einschleusen", () => {
-  for (const email of ["", "petra", "a@b", "a@b.ch,c@d.ch", "a@b.ch\nBcc: c@d.ch", "<a@b.ch>"]) assert.ok(pruefe({}, { email }).fehler["kontakt.email"], email);
+  for (const email of ["", "petra", "a@b", "a@b.ch,c@d.ch", "a@b.ch\nBcc: c@d.ch", "<a@b.ch>", ...FALSCH]) assert.ok(pruefe({}, { email }).fehler["kontakt.email"], email);
+  for (const email of RICHTIG) assert.equal(pruefe({}, { email }).fehler["kontakt.email"], undefined, email);
   for (const telefon of ["", "123", "Handy"]) assert.ok(pruefe({}, { telefon }).fehler["kontakt.telefon"], telefon);
 });
 

@@ -13,7 +13,8 @@ export const metadata = { title: "E-Mails" };
 export default async function EmailsPage({ searchParams }: { searchParams: Promise<{ lager?: string }> }) {
   const { lager, auswahl } = await planungLaden((await searchParams).lager);
   if (!lager) return <Seitenkopf titel="E-Mails" pfad="/admin/emails" />;
-  const [mails, adressen, post] = await Promise.all([rundmailsListe(lager.id), adressenListe(), offenePost("rundmails")]);
+  const [mails, adressen] = await Promise.all([rundmailsListe(lager.id), adressenListe()]);
+  const post = await offenePost("rundmails", mails);
   return (
     <div>
       <Seitenkopf titel="E-Mails" pfad="/admin/emails" auswahl={auswahl} aktiv={lager.id}>
@@ -23,7 +24,7 @@ export default async function EmailsPage({ searchParams }: { searchParams: Promi
       {mails.length ? (
         <ul className="mt-7 divide-y divide-ink/[0.07] overflow-hidden rounded-[1.5rem] border border-ink/10 bg-white">
           {mails.map((m) => {
-            const probleme = m.status === "gesendet" ? post.filter((p) => p.bezug === m.id).length : 0;
+            const probleme = post.filter((p) => p.bezug === m.id).length;
             return (
               <li key={m.id}>
                 <Link href={`/admin/emails/${m.id}`} className="flex items-center gap-4 px-5 py-4 transition hover:bg-accent/5">

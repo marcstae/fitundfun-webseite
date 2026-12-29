@@ -54,13 +54,15 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
   const [meldung, setMeldung] = React.useState("");
   const [gesperrt, setGesperrt] = React.useState(false);
   const [fertig, setFertig] = React.useState<Fertig | null>(null);
+  /** Unter dieser Kennung liegt schon eine Anmeldung vor: Die Eingaben bleiben lesbar, werden aber nicht mehr aufbewahrt. */
+  const [schonDa, setSchonDa] = React.useState(false);
   const oben = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => setEntwurf(gespeichert(ort) ?? leer()), [ort]);
   React.useEffect(() => {
-    if (!entwurf || fertig) return;
+    if (!entwurf || fertig || schonDa) return;
     try { localStorage.setItem(ort, JSON.stringify(entwurf)); } catch { /* privater Modus: Eingaben gelten bis zum Schliessen */ }
-  }, [entwurf, fertig, ort]);
+  }, [entwurf, fertig, schonDa, ort]);
 
   const schritt = entwurf?.schritt ?? 0;
   // Die Zurück-Taste des Handys führt zum vorherigen Schritt statt von der Seite weg.
@@ -73,7 +75,12 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
     return () => removeEventListener("popstate", zurueck);
   }, []);
 
-  if (fertig) return <Danke fertig={fertig} jahr={lager.jahr} nochmals={() => { setFertig(null); setEntwurf(leer()); history.replaceState(null, "", location.pathname); }} />;
+  const vonVorn = () => {
+    setFertig(null); setSchonDa(false); setMeldung(""); setFehler({}); setEntwurf(leer());
+    history.replaceState(null, "", location.pathname);
+    scrollTo({ top: 0 });
+  };
+  if (fertig) return <Danke fertig={fertig} jahr={lager.jahr} nochmals={vonVorn} />;
   if (!entwurf) return <div className="mt-6 h-96 animate-pulse rounded-2xl bg-white" aria-hidden />;
 
   const { kontakt, personen } = entwurf;
@@ -100,6 +107,8 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
     setTimeout(() => oben.current?.focus(), 30);
     scrollTo({ top: 0 });
   };
+  // Bleibt bei jedem Schritt stehen: Unter dieser Kennung lässt sich nichts mehr absenden.
+  const hinweis = meldung || (schonDa ? MELDUNG[409] : "");
   const angaben = { kontakt, personen, bemerkung: entwurf.bemerkung };
   const geprueft = pruefen(angaben, lager, new Date().toLocaleDateString("en-CA"));
   const nurFuer = (praefix: string) => Object.fromEntries(Object.entries(geprueft.fehler).filter(([k]) => k.startsWith(praefix)));
@@ -134,6 +143,10 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
       } else if (antwort.status === 422) {
         zeigeFehler(((await antwort.json()) as { fehler: Fehler }).fehler);
       } else {
+        if (antwort.status === 409) {
+          try { localStorage.removeItem(ort); } catch {}
+          setSchonDa(true);
+        }
         setGesperrt(antwort.status === 401);
         setMeldung(antwort.status === 401 ? "Bitte gib das Lagerpasswort nochmals ein, dann kannst du absenden." : MELDUNG[antwort.status] ?? KEINE_VERBINDUNG);
       }
@@ -213,7 +226,8 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
         ) : null}
 
         <div aria-live="assertive">
-          {meldung ? <p className="rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold leading-relaxed text-red-900">{meldung}</p> : null}
+          {hinweis ? <p className="rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold leading-relaxed text-red-900">{hinweis}</p> : null}
+          {schonDa ? <button type="button" onClick={vonVorn} className="mt-1 inline-flex min-h-11 w-full items-center justify-center text-sm font-bold text-accent">Weitere Familie anmelden</button> : null}
         </div>
         {gesperrt ? (
           <FamilyUnlock href={null} locked nurFreischalten className="flex min-h-12 w-full items-center justify-center rounded-xl bg-ink px-5 font-bold text-white">

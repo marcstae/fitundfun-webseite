@@ -35,7 +35,7 @@ export default async function RechnungPage({ params }: { params: Promise<{ id: s
           <Schritte id={r.id} status={r.status} email={r.email} />
           <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-7">
             <p className="flex items-baseline justify-between text-lg font-bold text-ink"><span>Total</span><span className="tabular-nums">CHF {franken(r.total)}</span></p>
-            <a href={`/api/pdf/rechnungen/${r.id}`} target="_blank" className="mt-2 flex min-h-11 items-center gap-2 font-semibold text-accent"><FileText className="size-5" aria-hidden /> Rechnung öffnen</a>
+            {r.pdf ? <a href={`/api/pdf/rechnungen/${r.id}`} target="_blank" className="mt-2 flex min-h-11 items-center gap-2 font-semibold text-accent"><FileText className="size-5" aria-hidden /> Rechnung öffnen</a> : null}
           </section>
           {post.length ? <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-7"><h2 className="mb-3 font-display text-xl text-ink">E-Mails</h2><PostStatus post={post} /></section> : null}
         </div>

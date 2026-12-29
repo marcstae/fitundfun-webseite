@@ -62,7 +62,7 @@ export function RechnungEditor({ rechnung: r, fehlt }: { rechnung: Rechnung; feh
   );
   return (
     <div className="space-y-5">
-      <Schritte id={r.id} status="entwurf" fehlt={fehlt} gesperrt={dirty} email={r.email} />
+      <Schritte id={r.id} status="entwurf" nummer={r.nummer} fehlt={fehlt} gesperrt={dirty} email={r.email} />
       <section className={KARTE}>
         <ul className="divide-y divide-ink/[0.07]">
           {r.zeilen.map((z, i) => (

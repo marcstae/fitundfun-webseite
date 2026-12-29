@@ -5,6 +5,7 @@ import { fensterText } from "@/features/anmeldung/zahlen";
 import { uebersicht } from "@/features/lager/queries";
 import { planungLaden } from "@/features/planung/queries";
 import { rechnungenListe } from "@/features/rechnung/queries";
+import { rundmailsListe } from "@/features/rundmail/queries";
 import { zuerichTag } from "@/lib/datum";
 import type { LagerRecord } from "@/lib/pb-types";
 import { fokusLager } from "@/features/lager/auswahl";
@@ -73,9 +74,8 @@ export default async function AdminDashboard() {
 async function Lagerbetrieb() {
   const { lager, planung } = await planungLaden();
   if (!lager || !planung?.anmeldung_ab) return null;
-  const [anmeldungen, rechnungen, ...post] = await Promise.all([
-    anmeldungenListe(lager.id), rechnungenListe(lager.id), offenePost("anmeldungen"), offenePost("rechnungen"), offenePost("rundmails"),
-  ]);
+  const [anmeldungen, rechnungen, rundmails] = await Promise.all([anmeldungenListe(lager.id), rechnungenListe(lager.id), rundmailsListe(lager.id)]);
+  const post = await Promise.all([offenePost("anmeldungen", anmeldungen), offenePost("rechnungen", rechnungen), offenePost("rundmails", rundmails)]);
   const heute = zuerichTag(), aktiv = anmeldungen.filter((a) => a.status === "angemeldet");
   const ohneRechnung = heute > planung.anmeldung_bis ? aktiv.filter((a) => !rechnungen.some((r) => r.anmeldung === a.id && r.status !== "storniert")).length : 0;
   const aufgaben = ([

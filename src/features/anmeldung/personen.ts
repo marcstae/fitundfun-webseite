@@ -74,6 +74,9 @@ const text = (wert: unknown, max: number) =>
 const einzeilig = (wert: unknown, max = 80) => text(wert, max).replace(/\s+/g, " ");
 const ausWahl = <T extends string>(wert: unknown, wahl: Record<T, string>): T | "" => (typeof wert === "string" && wert in wahl ? (wert as T) : "");
 
+/** So streng wie PocketBase: Was hier durchgeht und dort scheitert, sähe für die Familie wie ein Ausfall aus. */
+const EMAIL = /^[\p{L}\d!#$%&'*+/=?^_`{|}~-]+(\.[\p{L}\d!#$%&'*+/=?^_`{|}~-]+)*@([\p{L}\d]([\p{L}\d-]*[\p{L}\d])?\.)+\p{L}([\p{L}\d-]*\p{L})$/u;
+
 /** Eingaben bereinigen und prüfen. Dieselbe Prüfung läuft im Formular und auf dem Server. */
 export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute: string): { angaben: Angaben; fehler: Fehler } {
   const fehler: Fehler = {};
@@ -86,7 +89,7 @@ export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute
   const fehlt = { vorname: "Vorname fehlt", nachname: "Nachname fehlt", strasse: "Strasse fehlt", plz: "PLZ fehlt", ort: "Ort fehlt" };
   for (const [feld, meldung] of Object.entries(fehlt)) if (!kontakt[feld as keyof Kontakt]) fehler[`kontakt.${feld}`] = meldung;
   if (kontakt.plz && !/^[A-Za-z0-9 -]{4,10}$/.test(kontakt.plz)) fehler["kontakt.plz"] = "PLZ prüfen";
-  if (!/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}$/.test(kontakt.email)) fehler["kontakt.email"] = kontakt.email ? "E-Mail-Adresse prüfen" : "E-Mail-Adresse fehlt";
+  if (!EMAIL.test(kontakt.email)) fehler["kontakt.email"] = kontakt.email ? "E-Mail-Adresse prüfen" : "E-Mail-Adresse fehlt";
   if (kontakt.telefon.replace(/\D/g, "").length < 9 || !/^\+?[\d\s()/.-]+$/.test(kontakt.telefon)) fehler["kontakt.telefon"] = kontakt.telefon ? "Nummer prüfen" : "Handynummer fehlt";
 
   const liste = Array.isArray(e.personen) ? e.personen : [];

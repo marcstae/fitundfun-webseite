@@ -3,7 +3,8 @@ export interface Empfaenger { name: string; email: string }
 export type Gruppe = "alle" | "angemeldet" | "offen";
 export const GRUPPEN: Record<Gruppe, string> = { alle: "Alle", angemeldet: "Angemeldete", offen: "Noch nicht Angemeldete" };
 
-const MAIL = /[^\s<>,;:"'()[\]]+@[^\s<>,;:"'()[\]]+\.[a-z]{2,}/gi;
+// Apostroph nur mitten im Namen (o'neill@…), am Rand ist er ein Anführungszeichen.
+const MAIL = /[^\s<>,;:"'()[\]@][^\s<>,;:"()[\]@]*@[^\s<>,;:"'()[\]]+\.[a-z]{2,}/gi;
 
 /** Adressen aus eingefügtem Text: aus Outlook («Muster, Petra <petra@…>; …»), aus Excel-Spalten oder eine pro Zeile. */
 export function adressenAus(text: string): Empfaenger[] {

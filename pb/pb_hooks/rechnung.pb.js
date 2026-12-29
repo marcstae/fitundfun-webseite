@@ -80,9 +80,10 @@ routerAdd("POST", "/api/rechnung/{id}/senden", (e) => {
 routerAdd("POST", "/api/rechnung/{id}/status", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
   const { status } = e.requestInfo().body;
-  const erlaubt = { gesendet: ["bezahlt", "storniert"], bezahlt: ["gesendet"] };
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
+    // Ein Entwurf mit Nummer lässt sich nicht löschen, also muss er sich stornieren lassen.
+    const erlaubt = { entwurf: record.getString("nummer") ? ["storniert"] : [], gesendet: ["bezahlt", "storniert"], bezahlt: ["gesendet"] };
     if (!(erlaubt[record.getString("status")] || []).includes(status)) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     record.set("status", status);
     record.set("bezahlt", status === "bezahlt" ? new Date() : "");

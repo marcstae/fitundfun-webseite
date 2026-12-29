@@ -20,7 +20,7 @@ const ZEIT = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", day: 
 export default async function AnmeldungenPage({ searchParams }: { searchParams: Promise<{ lager?: string }> }) {
   const { lager, planung, auswahl } = await planungLaden((await searchParams).lager);
   if (!lager) return <Seitenkopf titel="Anmeldungen" pfad="/admin/anmeldungen" />;
-  const [alle, post] = await Promise.all([anmeldungenListe(lager.id), offenePost("anmeldungen")]);
+  const alle = await anmeldungenListe(lager.id), post = await offenePost("anmeldungen", alle);
   const aktiv = alle.filter((a) => a.status === "angemeldet"), offen = zuPruefen(alle), doppelt = moeglicheDoppel(alle);
   const zeitraum = { von: lager.datum_von.slice(0, 10), bis: lager.datum_bis.slice(0, 10) };
   const excel = aktiv.length ? await naechsteVersion(lager.id, excelListe(lager, alle).stand) : null;

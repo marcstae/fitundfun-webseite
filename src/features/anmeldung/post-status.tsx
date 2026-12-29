@@ -3,13 +3,15 @@
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { nochmalsSenden } from "./actions";
+import { alsAngekommen, nochmalsSenden } from "./actions";
 import type { Postzeile } from "./queries";
 
 const STATUS = {
   wartend: ["wartet", "bg-amber-100 text-amber-900"], sendet: ["wird verschickt", "bg-amber-100 text-amber-900"], gesendet: ["verschickt", "bg-emerald-100 text-emerald-800"],
   fehler: ["nicht verschickt", "bg-red-100 text-red-800"], unklar: ["unklar", "bg-red-100 text-red-800"],
 } as const;
+
+const KNOPF = "inline-flex min-h-10 items-center text-sm font-bold text-accent disabled:opacity-50";
 
 /** Seite auffrischen, solange Mails unterwegs sind, höchstens zwei Minuten. Wartet etwas länger, hilft Neuladen. */
 export function Nachladen({ aktiv }: { aktiv: boolean }) {
@@ -23,7 +25,7 @@ export function Nachladen({ aktiv }: { aktiv: boolean }) {
   return null;
 }
 
-/** Mails zu einem Eintrag. Fehlgeschlagene lassen sich nochmals senden, auch an eine berichtigte Adresse. */
+/** Mails zu einem Eintrag. Fehlgeschlagene lassen sich nochmals senden, auch an eine berichtigte Adresse, Unklares auch abhaken. */
 export function PostStatus({ post }: { post: Postzeile[] }) {
   const [laeuft, start] = useTransition();
   if (!post.length) return null;
@@ -40,7 +42,12 @@ export function PostStatus({ post }: { post: Postzeile[] }) {
           <p className="mt-0.5 text-sm text-muted">{m.betreff}</p>
           {m.fehler && m.status !== "gesendet" ? <p className="mt-0.5 wrap-anywhere text-sm text-red-800">{m.fehler}</p> : null}
           {m.status === "fehler" || m.status === "unklar" ? (
-            <button type="button" disabled={laeuft} className="mt-1 inline-flex min-h-10 items-center text-sm font-bold text-accent disabled:opacity-50"
+            <div className="mt-1 flex flex-wrap gap-x-5">
+            {m.status === "unklar" ? <button type="button" disabled={laeuft} className={KNOPF} onClick={() => {
+              if (!window.confirm("Ist die Mail wirklich angekommen? Danach lässt sie sich nicht mehr nochmals senden.")) return;
+              start(async () => { if ((await alsAngekommen(m.id)).ok) toast.success("Erledigt"); else toast.error("Das hat nicht geklappt. Bitte die Seite neu laden."); });
+            }}>Ist angekommen</button> : null}
+            <button type="button" disabled={laeuft} className={KNOPF}
               onClick={() => {
                 const an = window.prompt(m.status === "unklar" ? "Diese Mail kam vielleicht schon an. Trotzdem nochmals senden an:" : "Nochmals senden an:", m.an);
                 if (!an) return;
@@ -48,6 +55,7 @@ export function PostStatus({ post }: { post: Postzeile[] }) {
               }}>
               Nochmals senden
             </button>
+            </div>
           ) : null}
         </li>
       ))}

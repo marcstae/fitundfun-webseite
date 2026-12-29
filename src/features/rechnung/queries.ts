@@ -34,7 +34,7 @@ export async function rechnungLaden(id: string) {
       pb.collection("lagerplanung").getFullList<Lagerplanung>({ filter: pb.filter("lager = {:id}", { id: rechnung.lager }) }),
       pb.collection("post").getFullList<Postzeile>({ filter: pb.filter("bezug = {:id}", { id }), sort: "created", fields: "id,an,betreff,status,fehler,gesendet,created,bezug" }),
       rechnung.anmeldung ? pb.collection("anmeldungen").getOne<Anmeldung>(rechnung.anmeldung) : null,
-      pb.collection("rechnungen").getFullList<Rechnung>({ filter: pb.filter('anmeldung = {:a} && anmeldung != "" && status = "storniert"', { a: rechnung.anmeldung }), sort: "-nummer" }),
+      pb.collection("rechnungen").getFullList<Rechnung>({ filter: pb.filter('anmeldung = {:a} && anmeldung != "" && status = "storniert" && gesendet != ""', { a: rechnung.anmeldung }), sort: "-nummer" }),
     ]);
     return { rechnung, lager, planung: planungen[0] ?? null, post, anmeldung, ersetzt: frueher[0]?.nummer ?? "" };
   } catch (e) {

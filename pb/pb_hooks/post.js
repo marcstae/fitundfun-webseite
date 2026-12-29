@@ -30,13 +30,17 @@ function reservieren() {
 
 /** Ergebnis eines Versands. Mit `warten` (Minuten) kommt die Mail nochmals an die Reihe. */
 function ergebnis(id, { status, fehler, warten }) {
-  const mail = $app.findRecordById("post", id);
-  if (mail.getString("status") !== "sendet") return;
-  mail.set("status", status);
-  mail.set("fehler", String(fehler || "").slice(0, 500));
-  if (status === "gesendet") mail.set("gesendet", new Date());
-  if (status === "wartend") mail.set("naechster", new Date(Date.now() + warten * 60000));
-  $app.save(mail);
+  $app.runInTransaction((tx) => {
+    const mail = tx.findRecordById("post", id);
+    if (mail.getString("status") !== "sendet") return;
+    // Während des Versands storniert und nicht hinausgegangen: kein weiterer Versuch.
+    if (!mail.getString("naechster") && ["wartend", "fehler"].includes(status)) return tx.delete(mail);
+    mail.set("status", status);
+    mail.set("fehler", String(fehler || "").slice(0, 500));
+    if (status === "gesendet") mail.set("gesendet", new Date());
+    if (status === "wartend") mail.set("naechster", new Date(Date.now() + warten * 60000));
+    tx.save(mail);
+  });
 }
 
 /** Neue Mail zu einem Eintrag, in derselben Transaktion wie der Eintrag selbst. */
@@ -50,8 +54,12 @@ function einlegen(tx, mail, art, bezug) {
   tx.save(record);
 }
 
-/** Storniert: Was noch nicht hinausging, bleibt da. Was gerade verschickt wird, lässt sich nicht mehr aufhalten. */
+/** Storniert: Was noch nicht hinausging, bleibt da. Was gerade verschickt wird, bekommt ohne `naechster` keinen weiteren Versuch. */
 function zuruecknehmen(tx, art, bezug) {
+  for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && status = "sendet"', "", 0, 0, { art, bezug })) {
+    mail.set("naechster", "");
+    tx.save(mail);
+  }
   for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && (status = "wartend" || status = "fehler")', "", 0, 0, { art, bezug })) tx.delete(mail);
 }
 

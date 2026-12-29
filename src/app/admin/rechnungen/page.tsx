@@ -14,16 +14,18 @@ export const metadata = { title: "Rechnungen" };
 export default async function RechnungenPage({ searchParams }: { searchParams: Promise<{ lager?: string }> }) {
   const { lager, planung, auswahl } = await planungLaden((await searchParams).lager);
   if (!lager) return <Seitenkopf titel="Rechnungen" pfad="/admin/rechnungen" />;
-  const [rechnungen, anmeldungen, post] = await Promise.all([rechnungenListe(lager.id), anmeldungenListe(lager.id), offenePost("rechnungen")]);
+  const [rechnungen, anmeldungen] = await Promise.all([rechnungenListe(lager.id), anmeldungenListe(lager.id)]);
+  const post = await offenePost("rechnungen", rechnungen);
   const gueltig = rechnungen.filter((r) => r.status !== "storniert");
   const ohne = anmeldungen.filter((a) => a.status === "angemeldet" && !gueltig.some((r) => r.anmeldung === a.id)).length;
   const heute = zuerichTag();
   const zeilen = rechnungen.map((r) => {
     const a = anmeldungen.find((x) => x.id === r.anmeldung);
     const fehlt = r.status === "entwurf" ? hindernis(r, planung, a?.status) : "";
-    return { r, fehlt, hinweise: r.status === "storniert" ? [] : [
+    const geaendert = !!a && kennungAnmeldung(a) !== r.stand_anmeldung;
+    return { r, bereit: r.status === "entwurf" && !fehlt && !geaendert, hinweise: r.status === "storniert" ? [] : [
       fehlt,
-      a && kennungAnmeldung(a) !== r.stand_anmeldung ? "Anmeldung seither geändert" : "",
+      geaendert ? "Anmeldung seither geändert" : "",
       r.status !== "entwurf" && a?.status === "storniert" ? "Anmeldung storniert" : "",
       r.status === "gesendet" && r.total > 0 && r.frist < heute ? `Überfällig seit ${formatTag(r.frist)}` : "",
       post.some((m) => m.bezug === r.id) ? "Mail nicht angekommen" : "",
@@ -31,7 +33,7 @@ export default async function RechnungenPage({ searchParams }: { searchParams: P
   });
   const gruppen = ([["Entwürfe", ["entwurf"]], ["Offen", ["gesendet"]], ["Bezahlt", ["bezahlt"]], ["Storniert", ["storniert"]]] as const)
     .map(([titel, status]) => ({ titel, zeilen: zeilen.filter(({ r }) => (status as readonly string[]).includes(r.status)) })).filter((g) => g.zeilen.length);
-  const bereit = zeilen.filter(({ r, fehlt }) => r.status === "entwurf" && !fehlt).length;
+  const bereit = zeilen.filter((z) => z.bereit).length;
 
   return (
     <div>

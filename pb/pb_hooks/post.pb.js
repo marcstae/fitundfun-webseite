@@ -32,6 +32,19 @@ routerAdd("POST", "/api/post/{id}/nochmals", (e) => {
   return e.noContent(204);
 });
 
+// Unklares ist doch angekommen. `gesendet` bleibt leer: Der Tag ist unbekannt und zählt nicht ins Tageslimit.
+routerAdd("POST", "/api/post/{id}/angekommen", (e) => {
+  require(`${__hooks}/zugang.js`).nurWebsite(e);
+  $app.runInTransaction((tx) => {
+    const mail = tx.findRecordById("post", e.request.pathValue("id"));
+    if (mail.getString("status") !== "unklar") throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    mail.set("status", "gesendet");
+    mail.set("fehler", "");
+    tx.save(mail);
+  });
+  return e.noContent(204);
+});
+
 // Neueste Fassung des PDFs zu einer Mail.
 routerAdd("GET", "/api/post/{id}/pdf", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);

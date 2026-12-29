@@ -68,12 +68,14 @@ export async function neuBerechnen(id: string): Promise<Antwort> {
   return antwort.ok ? { ok: true, meldung: "Neu berechnet" } : { ok: false, meldung: VERALTET };
 }
 
-async function eineSenden(id: string): Promise<Antwort> {
+async function eineSenden(id: string, sammel = false): Promise<Antwort> {
   const daten = await rechnungLaden(id);
   if (!daten) return { ok: false, meldung: "Diese Rechnung gibt es nicht mehr." };
   const { rechnung: r, lager, ersetzt } = daten;
   const fehlt = r.status === "entwurf" ? hindernis(r, daten.planung, daten.anmeldung?.status) : "Diese Rechnung ist schon verschickt.";
   if (fehlt) return { ok: false, meldung: fehlt };
+  // Einzeln steht der Hinweis neben dem Knopf. Im Sammelversand sähe ihn niemand.
+  if (sammel && kennungAnmeldung(daten.anmeldung!) !== r.stand_anmeldung) return { ok: false, meldung: "Die Anmeldung wurde seither geändert." };
   const reserviert = await ruf(`/${id}/nummer`, "POST", { stand: r.updated });
   if (!reserviert.ok) return { ok: false, meldung: VERALTET };
   const { nummer, stand } = (await reserviert.json()) as { nummer: string; stand: string };
@@ -109,7 +111,7 @@ export async function alleSenden(lagerId: string): Promise<Antwort> {
   let gesendet = 0;
   const offen: string[] = [];
   for (const r of (await rechnungenListe(lagerId)).filter((x) => x.status === "entwurf").reverse()) {
-    const antwort = await eineSenden(r.id);
+    const antwort = await eineSenden(r.id, true);
     if (antwort.ok) gesendet++;
     else offen.push(`${r.an.name}: ${antwort.meldung}`);
   }
@@ -130,5 +132,5 @@ export async function entwurfLoeschen(id: string): Promise<Antwort> {
   await requireEditor();
   const antwort = await ruf(`/${id}`, "DELETE");
   neuLaden();
-  return antwort.ok ? { ok: true, meldung: "Entwurf gelöscht" } : { ok: false, meldung: "Dieser Entwurf hat schon eine Nummer. Bitte senden und danach stornieren." };
+  return antwort.ok ? { ok: true, meldung: "Entwurf gelöscht" } : { ok: false, meldung: "Dieser Entwurf lässt sich nicht mehr löschen. Bitte die Seite neu laden." };
 }

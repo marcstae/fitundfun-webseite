@@ -410,7 +410,7 @@ Seit dem 21. Dezember 2026 prüft die [CI](../.github/workflows/ci.yml) mit [`np
 
 ### E-39 Lagerhaus im Stil der übrigen Seiten
 
-Adresse auf dem Plakat und Hausbild sind durch E-40 abgelöst.
+Adresse auf dem Plakat und Hausbild sind durch E-40 abgelöst, Höhe der Karte und Laden der Bilder durch E-49.
 
 Am 28. Dezember 2026 wurde für `/lagerhaus` die breite Variante gewählt (E-05). Das Winterplakat steht jetzt in einer Karte wie der Lagerpass. Kurzfakten und Hinweise sehen aus wie die Dokumentenliste. Farben, Schriftgrössen, Knöpfe und Kopfzeile entsprechen den übrigen Seiten, die Sonderregeln für das Lagerhaus fallen weg. Die Kurzfakten verwenden dieselben Symbole wie das Cockpit. Nicht gewählt wurde eine schmale Spalte wie auf den Jahresseiten.
 
@@ -428,7 +428,7 @@ Am 28. Dezember 2026 wurden die neuen Karten gewählt (E-05). Text auf einem Bil
 
 Nicht gewählt wurde ein Pass mit weissem Abschnitt rechts und den Infos als Seitenspalte. Countdown und Schnee standen dort verloren im Leeren, der Weg zum Lagerhaus weit weg vom Datum. Grundlage sind Beobachtungen der Nielsen Norman Group: [Nähe](https://www.nngroup.com/articles/gestalt-proximity/) und [gemeinsame Fläche](https://www.nngroup.com/articles/common-region/) zeigen Zusammengehörigkeit, [rechte Spalten](https://www.nngroup.com/articles/fight-right-rail-blindness/) werden oft übersehen, und [gestreckte Handylayouts](https://www.nngroup.com/articles/content-dispersion/) kosten am Desktop Zeit.
 
-**Lagerhaus:** Die Adresse steht nicht mehr auf dem Plakat. Sie bleibt im Cockpit, weil der Google-Maps-Link sie braucht. Das Hausbild entfällt. Dafür kann jeder Hinweis unter «Gut zu wissen» ein eigenes Foto haben. Ohne Foto zeigen Anreise, Essen, Bett und Spiele weiterhin ihre Illustration, andere Symbole kein Bild.
+**Lagerhaus:** Die Adresse steht nicht mehr auf dem Plakat. Sie bleibt im Cockpit, weil der Google-Maps-Link sie braucht. Das Hausbild entfällt. Dafür kann jeder Hinweis unter «Gut zu wissen» ein eigenes Foto haben. Ohne Foto zeigen Anreise, Essen, Bett und Spiele weiterhin ihre Illustration (seit E-49 ein Foto des Hauses), andere Symbole kein Bild.
 
 Das Cockpit verkleinert Fotos im Browser auf 1600 px und speichert sie als JPEG. Dabei fallen Aufnahmeort und Kameradaten weg. Ein Hinweis merkt sich sein Foto über eine Kennung, mit der auch der Dateiname in `seiten.bilder` beginnt. So bleibt es beim Umsortieren am richtigen Ort. Beim Speichern löscht das Cockpit Dateien, die kein Hinweis mehr verwendet, beim ersten Mal auch das frühere Hausbild.
 
@@ -524,3 +524,13 @@ Seit dem 28. Dezember 2026 läuft die CI nur noch bei der Freigabe. Änderungen 
 Die Prüfungen im Skript stellen sicher, dass nichts Ungetestetes live geht. Verglichen wird der Inhalt aller Dateien, nicht der Name des Zweigs. Ist `main` inzwischen weiter, muss der gemeinsame Stand nochmals auf die Testseite. Pro Freigabe gibt es einen Pull Request, denn nur der Gesamtstand wurde getestet.
 
 **Verworfen:** ein Deploy aus GitHub Actions. Das Repo ist öffentlich, und GitHub bräuchte Zugang zum Heimserver. Auch das fertige Image der Testseite lässt sich nicht übernehmen, weil die Adresse der Website fest eingebaut ist.
+
+### E-49 Lagerhaus: niedrigere Karte, echte Fotos, schneller Wechsel
+
+Am 29. Dezember 2026 gewünscht: Die Karte war zu hoch, und beim Öffnen eines Hinweises erschien kurz das Foto des ersten.
+
+**Karte:** Das Plakat ist jetzt so hoch wie das Bild im Lagerpass. Auf dem Handy steht das Haus unter dem Namen und braucht darum etwas mehr Platz. Ab 640 px stehen Name und Haus nebeneinander.
+
+**Fotos:** Anreise, Essen, Bett und Spiele zeigen statt der Illustrationen Fotos von der [Website des Ferienheims Albin](https://www.ferienheim-albin.ch/unser-haus), mit Zustimmung des Hausbesitzers. Gewählt wurden nur Fotos ohne Menschen. Ein eigenes Foto aus dem Cockpit geht weiterhin vor. Das Plakat bleibt eine Illustration.
+
+**Laden:** Alle vier Fotos laden im Voraus, mit tiefer Priorität hinter dem Plakat. Bis eines da ist, deckt eine helle Fläche das Bild darunter zu. Die Dateien in `public/lagerhaus` sind fertig verkleinert, als AVIF und für ältere Geräte als WebP. Der Server rechnet nichts mehr um, das kostete nach jedem Deploy beim ersten Aufruf bis zu einer halben Sekunde je Bild. Auf einem simulierten Handy kostet die Seite mit allen Fotos 571 statt 860 KB. Browser behalten die Bilder eine Woche, darum bekommt ein ersetztes Bild einen neuen Namen.

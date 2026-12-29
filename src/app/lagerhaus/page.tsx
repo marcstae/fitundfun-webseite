@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { INHALT_ICONS } from "@/features/inhalte/inhalt-icons";
 import { getSeite } from "@/features/inhalte/oeffentlich";
@@ -29,20 +28,25 @@ function Kachel({ icon }: { icon: IconKey }) {
   );
 }
 
-function Themenbild({ src, className }: { src: string; className: string }) {
-  const illustration = src.startsWith("/");
+/** Bild aus public/lagerhaus: schon fertig verkleinert, damit der Server nach einem Deploy nichts umrechnen muss. */
+function Bild({ src, ...rest }: { src: string } & React.ComponentProps<"img">) {
   return (
-    <Image
-      src={src}
-      alt=""
-      width={1280}
-      height={960}
-      sizes="(min-width: 64rem) 32rem, 92vw"
-      // Eigene Fotos liegen bei PocketBase, das Cockpit hat sie vor dem Hochladen verkleinert.
-      unoptimized={!illustration}
-      className={cn("rounded-xl object-cover", illustration ? "object-[50%_75%] lg:object-center" : "object-[50%_25%]", BILD_LINKS, className)}
-    />
+    <picture className="contents">
+      <source type="image/avif" srcSet={src.replace(".webp", ".avif")} />
+      <img src={src} alt="" {...rest} />
+    </picture>
   );
+}
+
+function Themenbild({ src, className }: { src: string; className: string }) {
+  const angaben = {
+    src, width: 800, height: 600,
+    // Beim Öffnen gleich fertig zeigen. Bis ein Foto da ist, deckt die Fläche das Bild darunter zu.
+    decoding: "sync", fetchPriority: "low",
+    className: cn("rounded-xl bg-sand object-cover object-[50%_25%]", BILD_LINKS, className),
+  } as const;
+  // Die mitgelieferten Fotos sind klein und laden im Voraus. Eigene sind grösser und laden erst beim Öffnen.
+  return src.startsWith("/") ? <Bild {...angaben} /> : <img alt="" loading="lazy" {...angaben} />;
 }
 
 export default async function LagerhausPage() {
@@ -60,19 +64,16 @@ export default async function LagerhausPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8 wrap-anywhere px-3 pb-10 pt-3 sm:space-y-10 sm:px-6 sm:pt-6 lg:px-8">
       <header className="@container overflow-hidden rounded-[1.25rem] bg-white drop-shadow-[0_3px_6px_rgb(24_55_86/6.5%)]">
-        {/* Bei langen Texten wächst der Himmel. Das Haus bleibt unten. */}
-        <div className="relative isolate overflow-hidden bg-[#b7d1dc] px-[5.15cqw] pb-[60cqw] pt-[clamp(18px,5.25cqw,34px)] sm:pb-[48cqw] lg:min-h-[39cqw] lg:px-12 lg:pb-[13cqw] lg:pt-10">
-          <Image
+        {/* So hoch wie der Lagerpass (lager-kopf.module.css). Auf dem Handy steht das Haus unter dem Namen, sonst rechts daneben. */}
+        <div className="relative isolate overflow-hidden bg-[#b4d0dc] px-[5.15cqw] pb-[43cqw] pt-[clamp(18px,5.25cqw,34px)] sm:min-h-[30cqw] sm:pb-6 lg:min-h-[26cqw] lg:px-12 lg:pt-10">
+          <Bild
             src="/lagerhaus/winterplakat.webp"
-            alt=""
-            width={2079}
-            height={756}
-            preload
-            // Auf dem Handy breiter als der Bildschirm, scharf genug ist es mit dessen Breite.
-            sizes="(min-width: 72rem) 68rem, 100vw"
-            className="absolute bottom-0 right-0 -z-10 w-[152%] max-w-none [mask-image:linear-gradient(transparent,black_4%)] sm:w-[126%] lg:w-full"
+            width={1600}
+            height={582}
+            fetchPriority="high"
+            className="absolute bottom-0 right-0 -z-10 w-[112%] max-w-none [mask-image:linear-gradient(transparent,black_4%)] sm:h-full sm:w-auto sm:[mask-image:linear-gradient(to_right,transparent,black_8%)]"
           />
-          <h1 className="camp-display hyphens-auto text-[min(10.7cqw,3.5rem)] leading-[1.05] text-ink lg:max-w-[34cqw] lg:text-[6.1cqw]">{haus.name}</h1>
+          <h1 className="camp-display hyphens-auto text-[10.7cqw] leading-[1.05] text-ink sm:max-w-[47cqw] sm:text-[5.9cqw]">{haus.name}</h1>
         </div>
         <div className="flex flex-wrap gap-2 p-3 sm:px-[5.15cqw] lg:px-12">
           <a href={mapsUrl(haus)} target="_blank" rel="noopener noreferrer" className={`${KNOPF} bg-accent text-white hover:bg-ink`}>

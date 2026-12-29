@@ -33,12 +33,12 @@ const ICON_KEYS = Object.keys(ICONS) as IconKey[];
 /** bild: Kennung des eigenen Fotos. Die Datei in seiten.bilder heisst «<bild>_<zufällig>.jpg». */
 export type Eintrag = { icon: IconKey; titel: string; text: string; bild?: string };
 
-/** Illustrationen für Hinweise ohne eigenes Foto. */
+/** Fotos des Ferienheims Albin für Hinweise ohne eigenes Foto, mit Zustimmung des Hausbesitzers. Daneben liegt jeweils eine `.avif`. */
 export const MOTIVE: Partial<Record<IconKey, string>> = {
-  auto: "/lagerhaus/ankunft.webp",
-  essen: "/lagerhaus/lunch.webp",
-  bett: "/lagerhaus/dachzimmer.webp",
-  spiel: "/lagerhaus/spielraum.webp",
+  auto: "/lagerhaus/haus.webp",
+  essen: "/lagerhaus/kueche.webp",
+  bett: "/lagerhaus/zimmer.webp",
+  spiel: "/lagerhaus/spielzimmer.webp",
 };
 
 /** Dateiname des eigenen Fotos, sobald es gespeichert ist. */

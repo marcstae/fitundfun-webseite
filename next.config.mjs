@@ -35,6 +35,8 @@ const nextConfig = {
           { key: "Content-Security-Policy", value: csp },
         ],
       },
+      // Wer ein Bild ersetzt, gibt ihm einen neuen Namen: Browser und Cloudflare behalten das alte eine Woche.
+      { source: "/lagerhaus/:bild+", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
     ];
   },
 };

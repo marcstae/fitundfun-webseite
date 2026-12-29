@@ -108,6 +108,9 @@ try {
     // Die Lagerleitung darf alle Hinweise entfernen oder nur einzelne behalten.
     if (!anzahl) return;
     assert.ok(await js("document.querySelector('main details').open"));
+    // Sonst scheint beim Öffnen kurz das Bild des ersten Hinweises durch.
+    const bilder = "[...document.querySelectorAll('main details img[src^=\"/lagerhaus/\"]')]";
+    assert.ok(await bis(() => js(`${bilder}.every((i) => i.complete && i.naturalWidth && i.currentSrc.endsWith('.avif'))`)), "Bilder zugeklappter Hinweise laden im Voraus");
     if (anzahl > 1) {
       await js("document.querySelectorAll('main summary')[1].click()");
       assert.deepEqual(await js("[...document.querySelectorAll('main details')].slice(0, 2).map(d => d.open)"), [false, true]);

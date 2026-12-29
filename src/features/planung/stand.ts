@@ -74,7 +74,8 @@ export function schritte({ lager, planung, wartetAuf, angemeldet, vorschlag, lag
       text: !p?.tarife ? aus(vorschlag.preise) : preisFehlt(p.tarife) ? "Es fehlen noch Preise" : "Lagerkosten, Skipass und Kurtaxe" }, !p?.tarife && vorschlag.preise ? "Prüfen" : undefined),
     knopf({ id: "konto", titel: "Konto für Rechnungen", aufgabe: `Konto für Rechnungen ${eintragen(vorschlag.konto)}`, art: art(kontoFertig),
       text: !konto?.name ? aus(vorschlag.konto) : kontoFehlt(konto) ? "Die Angaben sind noch nicht vollständig" : `${konto.name}, ${p!.zahlbar_bis ? `zahlbar bis ${mitJahr(p!.zahlbar_bis, heute)}` : "es fehlt «zahlbar bis»"}` }, !konto?.name && vorschlag.konto ? "Prüfen" : undefined),
-    knopf({ id: "passwort", titel: "Lagerpasswort", aufgabe: "Lagerpasswort setzen", art: art(lagerpasswort, true), text: lagerpasswort ? "Gesetzt, gilt für alle Lager" : "Ohne Lagerpasswort kommt niemand zu Anmeldung und geschützten Dokumenten" }),
+    // Es gilt für alle Lager und steht unter «Konto». Hier nur, wenn es fehlt.
+    ...(lagerpasswort ? [] : [knopf({ id: "passwort", titel: "Lagerpasswort", aufgabe: "Lagerpasswort setzen", art: "offen", text: "Ohne Lagerpasswort kommt niemand zu Anmeldung und geschützten Dokumenten" })]),
     knopf({ id: "veroeffentlichung", titel: "Veröffentlichung", aufgabe: "Veröffentlichen", art: art(status !== "entwurf", !wartetAuf),
       text: { entwurf: `Entwurf, nur im Cockpit sichtbar${dokumente ? "" : ". Noch ohne Dokumente"}${wartetAuf ? `. Erst nach dem Lager ${wartetAuf} veröffentlichen` : ""}`, veroeffentlicht: "Auf der Website als aktuelles Lager", archiviert: "Im Archiv bei den früheren Lagern" }[status] }),
     knopf({ id: "fotos", titel: "Fotos und Video", aufgabe: "Fotos und Video eintragen", art: art(!!fotos, false), text: fotos || (lager.datum_bis && lager.datum_bis.slice(0, 10) < heute ? "Noch nicht eingetragen" : "Fotoalbum vor der Anreise, Video nach dem Lager") }),

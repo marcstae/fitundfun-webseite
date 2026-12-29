@@ -44,7 +44,7 @@ test("Schritte: ein Entwurf zeigt alles Offene, das laufende Lager ohne Online-A
   const entwurf = lager({ status: "entwurf" });
   assert.deepEqual(arten(lager({ status: "entwurf", datum_von: "", datum_bis: "" }), null, { lagerpasswort: false }),
     { datum: "offen", anmeldung: "offen", preise: "offen", konto: "offen", passwort: "offen", veroeffentlichung: "offen", fotos: "unnoetig" });
-  const nichts = { datum: "erledigt", anmeldung: "unnoetig", preise: "unnoetig", konto: "unnoetig", passwort: "erledigt", veroeffentlichung: "erledigt", fotos: "unnoetig" };
+  const nichts = { datum: "erledigt", anmeldung: "unnoetig", preise: "unnoetig", konto: "unnoetig", veroeffentlichung: "erledigt", fotos: "unnoetig" };
   assert.deepEqual(arten(lager(), null), nichts);
   assert.deepEqual(arten(lager(), planung({ anmeldung_ab: "", anmeldung_bis: "" })), nichts, "Planung ohne Zeitraum");
   assert.equal(arten(lager(), planung({ anmeldung_ab: "", anmeldung_bis: "" }), { angemeldet: 2 }).konto, "offen", "Zeitraum geleert, aber es gibt Anmeldungen zu verrechnen");
@@ -58,7 +58,8 @@ test("Schritte: ein Entwurf zeigt alles Offene, das laufende Lager ohne Online-A
   assert.equal(arten(entwurf, planung({ tarife: { ...tarife, skipass: LEERE_TARIFE.skipass } })).preise, "offen", "ohne einen einzigen Skipasspreis");
   assert.equal(arten(entwurf, planung({ tarife, konto })).konto, "offen", "ohne «zahlbar bis»");
   const schritt = (id: string, neu: object = {}) => alle(entwurf, null, neu).find((s) => s.id === id)!;
-  assert.deepEqual([schritt("preise").knopf, schritt("konto").knopf, schritt("passwort").knopf], ["Prüfen", "Eintragen", "Ändern"]);
+  assert.deepEqual([schritt("preise").knopf, schritt("konto").knopf, schritt("datum").knopf], ["Prüfen", "Eintragen", "Ändern"]);
+  assert.equal(schritt("passwort"), undefined, "gesetzt: steht nur unter «Konto»");
   assert.match(schritt("preise").text, /Vorschlag vom Lager 2027/);
   // Ein Häkchen darf keinen Tippfehler im Jahr bestätigen.
   const zeitraum = (neu: Partial<Lagerplanung>, heute: string) => { const p = planung(neu); return [arten(entwurf, p, { heute }).anmeldung, anmeldestand({ lager: entwurf, planung: p, wartetAuf: 0, lagerpasswort: true, heute }).text]; };

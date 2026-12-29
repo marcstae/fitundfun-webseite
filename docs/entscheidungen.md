@@ -541,7 +541,7 @@ Seit dem 29. Dezember 2026. Das Cockpit war nach Funktionen gegliedert, die Lage
 
 **Aufbau:** Im Menü stehen die Lager, an denen gearbeitet wird. Jedes hat die Reiter Einrichten, Dokumente, Anmeldungen, Rechnungen und E-Mails, und alles liegt unter `/admin/lager/<id>`. Kein Bereich wählt von sich aus ein Lager. Ein Eintrag öffnet sich nur unter seinem eigenen Lager. Was für alle gilt, etwa das Adressbuch, steht unter «Verwaltung». `/admin/anmeldungen/<id>` bleibt als Kurzlink für die Mails und führt auch nach dem Login ans Ziel.
 
-**Einrichten ist eine Liste.** Jeder Abschnitt zeigt seinen Stand und klappt an Ort und Stelle auf. Offen ist immer nur einer, damit klar ist, was «Speichern» sichert. Gelb heisst offen, gestrichelt heisst nicht nötig. Preise und Konto vom letzten Lager sind Vorschläge und gelten erst nach dem Speichern.
+**Einrichten ist eine Liste.** Jeder Abschnitt zeigt seinen Stand und klappt an Ort und Stelle auf. Offen ist immer nur einer, damit klar ist, was «Speichern» sichert. Gelb heisst offen, gestrichelt heisst nicht nötig. Preise und Konto vom letzten Lager sind Vorschläge und gelten erst nach dem Speichern. Das Lagerpasswort gilt für alle Lager und steht unter «Konto». In der Liste erscheint es nur, wenn keines gesetzt ist.
 
 **Veröffentlichen** wird erst zur Aufgabe, wenn das laufende Lager vorbei ist, weil dieses dabei ins Archiv kommt. Früher geht es auch, nach einer Warnung.
 

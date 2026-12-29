@@ -6,6 +6,17 @@ export function loginHeader(headers: Pick<Headers, "get">): Record<string, strin
   return ip && isIP(ip) ? { "CF-Connecting-IP": ip } : {};
 }
 
+/**
+ * Schlüssel für Zählgrenzen. Bei IPv6 bekommt ein Anschluss ein ganzes Netz (meist /56) und wählt die Adresse darin frei:
+ * Je Adresse gezählt, wäre jede Grenze wirkungslos.
+ */
+export function netz(ip: string): string {
+  if (isIP(ip) !== 6 || ip.includes(".")) return ip;
+  const [vorn, hinten = []] = ip.toLowerCase().split("::").map((teil) => teil.split(":").filter(Boolean));
+  const alle = [...vorn, ...Array<string>(8 - vorn.length - hinten.length).fill("0"), ...hinten];
+  return alle.map((teil) => teil.padStart(4, "0")).join("").slice(0, 14);
+}
+
 export function clientIp(requestHeaders: Pick<Headers, "get">): string {
   // CF-Connecting-IP setzt Cloudflare selbst; verlässlich, weil die Website nur über den
   // Cloudflare Tunnel erreichbar ist (Ports nicht im Heimnetz, siehe docker-compose.yml).

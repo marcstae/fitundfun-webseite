@@ -429,3 +429,11 @@ Nicht gewählt wurde ein Pass mit weissem Abschnitt rechts und den Infos als Sei
 Das Cockpit verkleinert Fotos im Browser auf 1600 px und speichert sie als JPEG. Dabei fallen Aufnahmeort und Kameradaten weg. Ein Hinweis merkt sich sein Foto über eine Kennung, mit der auch der Dateiname in `seiten.bilder` beginnt. So bleibt es beim Umsortieren am richtigen Ort. Beim Speichern löscht das Cockpit Dateien, die kein Hinweis mehr verwendet, beim ersten Mal auch das frühere Hausbild.
 
 Fotos mit Personen gehören ins Cockpit und nicht ins öffentliche Repo. Screenshots aus Google Street View verwenden wir nicht. Google erlaubt auf Websites [nur die eingebettete Ansicht](https://about.google/brand-resource-center/products-and-services/geo-guidelines/).
+
+### E-53 PocketBase gibt nach aussen nur Dateien heraus
+
+Seit dem 29. Dezember 2026. Die Nummern 41 bis 52 gehören zur Online-Anmeldung.
+
+**Nur Dateien:** Unter `api.fitund.fun` sind einzig Dateien und die Statusabfrage erreichbar. Browser brauchen dort nichts anderes, denn Website und Cockpit sprechen intern mit PocketBase. Die Sperre erkennt interne Aufrufe am Hostnamen und lässt unbekannte Namen nicht durch. Sie steht im Code und nicht bei Cloudflare, damit ein Test sie prüft.
+
+**Grenzen zählen je Anschluss:** Bei IPv6 wählt jedes Gerät seine Adresse in einem grossen Netz selbst. Gezählt wird darum das Netz (/56).

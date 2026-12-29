@@ -1,8 +1,9 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { loginHeader } from "@/lib/ip";
+import { clientIp, loginHeader } from "@/lib/ip";
 import { pbRequest } from "@/lib/pb";
+import { zuViele } from "@/lib/zaehler";
 import { sitzungskonto } from "./sitzung";
 
 async function sitzungSetzen(token: string) {
@@ -19,6 +20,8 @@ async function sitzungSetzen(token: string) {
 
 export async function anmelden(email: string, passwort: string) {
   if (typeof email !== "string" || typeof passwort !== "string" || !email || !passwort) return null;
+  // PocketBase zählt je einzelne Adresse, das genügt bei IPv6 nicht.
+  if (zuViele("login", clientIp(await headers()), 30)) return null;
   try {
     const { token, record } = await pbRequest().collection("users").authWithPassword(email, passwort, {
       headers: loginHeader(await headers()),

@@ -56,6 +56,7 @@ else
 fi
 
 echo "== API und CORS"
+for p in /_/ /api/collections/lager/records /api/collections/_superusers/auth-methods; do pruefe "$p von aussen zu" "404" "$(ziel "$API$p" | cut -d' ' -f1)"; done
 pruefe "API erreichbar" "200" "$(ziel "$API/api/health" | cut -d' ' -f1)"
 cors() { k -o /dev/null -D - -A "$UA" -H "Origin: $1" "$API/api/health" | grep -i '^access-control-allow-origin' | tr -d '\r' | cut -d' ' -f2; }
 pruefe "CORS erlaubt die Website" "$SITE" "$(cors "$SITE")"

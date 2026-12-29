@@ -18,7 +18,7 @@ Porkbun (Registrar) → Cloudflare (DNS, DNSSEC, Firewall, Tunnel) → Heimserve
 | Adresse | Zweck |
 |---|---|
 | `https://fitund.fun` | Website (Next.js, Container `web`) |
-| `https://api.fitund.fun` | PocketBase und öffentliche Medien (Container `pb`). Das Cockpit schreibt über den Webserver. |
+| `https://api.fitund.fun` | Bilder und Video der Website (Container `pb`). Alles andere an PocketBase ist von aussen gesperrt (E-53). |
 | `https://www.fitund.fun` | leitet auf `fitund.fun` |
 | `https://fitundfun.marcstaeuble.ch/…` | alte Domain, leitet dauerhaft (301) mit Pfad auf `fitund.fun/…` |
 
@@ -143,6 +143,7 @@ Der erste Blick bei einem Fehler: auf dem Server im Projektordner `docker compos
 | `curl` bekommt 403 | Bot-Regel: Browser-Kennung setzen (`-A "Mozilla/5.0 … Chrome/…"`). `/login` und `/admin` stellen auch Browsern eine kurze, unsichtbare Prüfung. |
 | Browser: «DNS-Adresse nicht gefunden», `dig` liefert SERVFAIL | Ein Resolver hält nach einem Nameserver-Wechsel noch alte Daten. Mit DNS-over-HTTPS prüfen (`tests/produktion.sh` macht das). Öffentliche Resolver heilen nach Ablauf der TTL. |
 | Cockpit meldet 403 beim Speichern | `SITE_URL` muss der öffentlichen Browser-Adresse inklusive Protokoll und ggf. Port entsprechen. Die alte Domain leitet auf diese Adresse weiter. |
+| PocketBase antwortet mit 404, obwohl es läuft | Der Aufruf kommt unter einem fremden Namen an. Intern gelten nur `pb`, `localhost` und `127.0.0.1` ([`aussen.pb.js`](../pb/pb_hooks/aussen.pb.js), E-53). Das Dashboard über einen SSH-Tunnel auf `localhost` öffnen. |
 | Anmeldungen teilen sich ein Limit | Prüfen, ob der Tunnel `CF-Connecting-IP` setzt und der Proxy diesen Wert bis zum Webserver erhält. Direkte Zugriffe am Tunnel vorbei gesperrt lassen. |
 | Mehrere Einträge in `einstellungen` | Vor einer Bereinigung Backup erstellen und die Felder, Dateien und Aufbewahrungsfrist abgleichen. Bei uneindeutiger Frist bleibt das Löschen alter Statistikereignisse ausgesetzt. |
 | Google: «Zugriffsverbot (403)» | Cloudflare-Sicherheitsereignisse für Googlebot ansehen. «Block AI training crawlers» → «Training» muss auf «Allow» stehen; «Nur Schweiz…» → verifizierte Bots müssen ausgenommen sein (E-14). |

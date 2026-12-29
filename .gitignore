@@ -16,8 +16,8 @@ next-env.d.ts
 .DS_Store
 
 # env
-.env
-.env*.local
+.env*
+!.env.example
 .pb-local/
 # Testumgebung (tests/umgebung.sh): Datenkopie, Wegwerf-Konten, Logs
 /.test/

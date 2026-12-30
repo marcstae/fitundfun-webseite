@@ -48,8 +48,13 @@ vorbereiten() {
   pr=$(gh pr list --head "$zweig" --state open --json url --jq '.[0].url // empty')
   [ -n "$pr" ] || pr=$(gh pr create --base main --head "$zweig" --fill)
   echo "CI läuft, rund drei Minuten …"
-  # Gleich nach dem Eröffnen kennt GitHub die Prüfungen noch nicht.
-  for _ in {1..24}; do [[ "$(gh pr checks "$pr" 2>&1)" == *"no checks reported"* ]] || break; sleep 5; done
+  # Gleich nach dem Eröffnen kennt GitHub die Prüfungen noch nicht, und gleich nach dem Push zeigt es noch die des vorigen Stands.
+  local bekannt=
+  for _ in {1..24}; do
+    if [ "$(gh pr view "$pr" --json headRefOid --jq .headRefOid)" = "$(git rev-parse HEAD)" ] && [[ "$(gh pr checks "$pr" 2>&1)" != *"no checks reported"* ]]; then bekannt=ja; break; fi
+    sleep 5
+  done
+  [ -n "$bekannt" ] || halt "GitHub hat die Prüfung dieses Stands noch nicht begonnen. Bitte in ein paar Minuten nochmals aufrufen: $pr"
   gh pr checks "$pr" --watch --fail-fast >/dev/null || halt "Die CI ist nicht grün: $pr"
   echo "✔ CI grün. Freigeben mit Merge: $pr"
   echo "Danach nochmals: SERVER=$SERVER bash scripts/live.sh"

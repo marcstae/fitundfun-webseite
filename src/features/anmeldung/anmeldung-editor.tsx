@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { erfassen, korrigieren } from "./actions";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
 import { formatZeitraum } from "@/lib/datum";
-import { alterAm, ausRaster, ausserhalb, datumAusText, rasterAus, type Fehler, type Kontakt } from "./personen";
+import { alterAm, ausRaster, ausserhalb, datumAusText, jahre, rasterAus, type Fehler, type Kontakt } from "./personen";
 import type { Anmeldung } from "./queries";
 
 interface Formular { kontakt: Kontakt; personen: Eingabe[]; bemerkung: string; notiz: string }
@@ -30,6 +30,9 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
   const [fehler, setFehler] = React.useState<Fehler>({});
   const [offen, setOffen] = React.useState(anmeldung ? -1 : 0);
   const [saving, setSaving] = React.useState(false);
+  const [wechselt, starte] = React.useTransition();
+  /** Tage ausserhalb des neuen Zeitraums sind oben schon weggefallen: Speichern muss auch gehen, wenn sonst nichts zu ändern ist. */
+  const [gekuerzt, setGekuerzt] = React.useState(() => !!anmeldung?.personen.some((p) => ausserhalb(p, lager)));
   const setze = (neu: Partial<Formular>) => setWert((alt) => ({ ...alt, ...neu }));
   const vergessen = (praefix: string) => setFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !k.startsWith(praefix))));
 
@@ -51,9 +54,10 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
       }
       setFehler({});
       alsGespeichert(f);
+      setGekuerzt(false);
       toast.success("Gespeichert ✓");
       // Zurück zur Ansicht: Dort sieht man das Ergebnis und kann bestätigen.
-      danachWechseln(() => { router.replace(lagerPfad(lager.id, "anmeldungen", e.id)); router.refresh(); });
+      danachWechseln(() => starte(() => { router.replace(lagerPfad(lager.id, "anmeldungen", e.id)); router.refresh(); }));
     } catch {
       toast.error("Speichern fehlgeschlagen. Deine Eingaben sind noch da, bitte nochmals versuchen.");
     } finally {
@@ -62,8 +66,8 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
   };
 
   return (
-    <div className="space-y-5" inert={saving}>
-      {anmeldung?.personen.some((p) => ausserhalb(p, lager)) ? <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 font-semibold text-amber-950">Neuer Zeitraum des Lagers: {formatZeitraum(lager.von, lager.bis)}. Tage davor und danach sind hier schon entfernt. Bitte bei jeder Person die Tage prüfen und dann speichern.</p> : null}
+    <div className="space-y-5" inert={saving || wechselt}>
+      {gekuerzt ? <p className="rounded-2xl border border-amber-300 bg-amber-50 p-4 font-semibold text-amber-950">Neuer Zeitraum des Lagers: {formatZeitraum(lager.von, lager.bis)}. Tage davor und danach sind hier schon entfernt. Bitte bei jeder Person die Tage prüfen und dann speichern.</p> : null}
       <section className={KARTE}>
         <h2 className="mb-5 font-display text-2xl text-ink">Kontakt</h2>
         <KontaktFelder autofill={false} kontakt={f.kontakt} setKontakt={(kontakt) => { setze({ kontakt }); vergessen("kontakt"); }} fehler={fehler} />
@@ -79,7 +83,7 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
                   <button type="button" onClick={() => setOffen(offen === i ? -1 : i)} aria-expanded={offen === i} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left">
                     <ChevronDown className={cn("size-5 shrink-0 text-muted transition-transform", offen === i && "rotate-180")} aria-hidden />
                     <span className="min-w-0 truncate font-bold text-ink">{`${p.vorname} ${p.nachname}`.trim() || "Neue Person"}</span>
-                    {geboren ? <span className="shrink-0 text-sm text-muted">{alterAm(geboren, lager.von)} Jahre</span> : null}
+                    {geboren ? <span className="shrink-0 text-sm text-muted">{jahre(alterAm(geboren, lager.von))}</span> : null}
                   </button>
                   {f.personen.length > 1 ? (
                     <button type="button" aria-label={`${p.vorname || "Person"} entfernen`} className="grid size-11 place-items-center rounded-xl text-muted hover:bg-red-50 hover:text-red-700"
@@ -110,7 +114,7 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
           </div>
         ))}
       </section>
-      <DirtySaveBar dirty={dirty} saving={saving} onSave={() => void save()} label={anmeldung ? undefined : "Neue Anmeldung"} />
+      <DirtySaveBar dirty={dirty || gekuerzt} saving={saving} onSave={() => void save()} label={anmeldung ? undefined : "Neue Anmeldung"} />
     </div>
   );
 }

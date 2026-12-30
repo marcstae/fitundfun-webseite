@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cronAusZeitplan, restoreErgebnis, zeitplanAusCron, type BackupStand, type Zeitplan } from "./zeitplan.ts";
+import { alterUnbekannt, backupArt, cronAusZeitplan, restoreErgebnis, zeitplanAusCron, type BackupStand, type Zeitplan } from "./zeitplan.ts";
 
 test("Zeitplan: Cockpit-Einstellung und Cron ergeben hin und zurück dasselbe", () => {
   const faelle: [Zeitplan, string][] = [
@@ -34,4 +34,9 @@ test("Wiederherstellung: nur die Meldung von PocketBase zu diesem Backup gilt al
   assert.equal(nach({ gestartet: "B", wiederhergestellt: "anderes.zip" }), "unklar");
   assert.equal(nach({}), "unklar", "weder gestartet noch gescheitert");
   assert.equal(nach({ wiederhergestellt: "x.zip" }), "unklar", "Meldung stammt von einem früheren Mal");
+});
+
+test("Nur Dateien, die PocketBase selbst angelegt hat, gelten als Stand ihres Datums", () => {
+  assert.deepEqual(["@auto_pb_backup_x.zip", "manuell_20260101.zip", "pb_backup_fitundfun_20261230.zip", "vor_wiederherstellung_x.zip", "hochgeladen_x.zip", "kopie von gestern.zip"].map(alterUnbekannt), [false, false, false, false, true, true]);
+  assert.deepEqual(["hochgeladen_x.zip", "kopie von gestern.zip"].map(backupArt), ["Hochgeladen, Stand unbekannt", "Von Hand kopiert, Stand unbekannt"]);
 });

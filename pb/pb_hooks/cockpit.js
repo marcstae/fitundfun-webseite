@@ -50,6 +50,8 @@ function standPruefen(e) {
   e.app.runInTransaction((tx) => {
     const aktuell = JSON.parse(JSON.stringify(tx.findRecordById(name, e.record.id)));
     for (const feld of felder) vergleichen(vorher, aktuell, feld);
+    // Die Regel der Sammlung galt vor der Sperre: Inzwischen kann die Rundmail hinausgegangen sein.
+    if (name === "rundmails" && aktuell.status !== "entwurf") throw new ApiError(409, GEAENDERT);
     if (name === "seiten" && "daten" in body) {
       // Hausname und Fussnote z. B. teilen sich eine JSON-Spalte, sind aber unabhängig bearbeitbar.
       const delta = JSON.parse(e.record.getString("daten") || "null");

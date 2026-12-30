@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FamilyUnlock } from "@/features/familie/family-unlock";
@@ -38,14 +39,18 @@ function gespeichert(ort: string): Entwurf | null {
   }
 }
 
+const GESCHLOSSEN = "Die Anmeldung ist inzwischen geschlossen. Melde dich bitte direkt bei der Lagerleitung.";
 const MELDUNG: Record<number, string> = {
+  404: GESCHLOSSEN, // Das Lager ist wieder ein Entwurf.
   409: "Diese Anmeldung ist schon angekommen. Änderungen schickst du am besten als Antwort auf die Bestätigung.",
-  410: "Die Anmeldung ist inzwischen geschlossen. Melde dich bitte direkt bei der Lagerleitung.",
+  410: GESCHLOSSEN,
+  422: "Einige Angaben passen nicht mehr. Bitte prüfe die markierten Felder.",
   429: "Zu viele Versuche. Bitte warte eine Stunde. Deine Eingaben bleiben gespeichert.",
 };
 const KEINE_VERBINDUNG = "Keine Verbindung. Deine Eingaben bleiben gespeichert, versuche es gleich nochmals.";
 
 export function AnmeldeFormular({ lager }: { lager: Lager }) {
+  const router = useRouter();
   const ort = `fitundfun-anmeldung-${lager.jahr}`;
   const [entwurf, setEntwurf] = React.useState<Entwurf | null>(null);
   const [fehler, setFehler] = React.useState<Fehler>({});
@@ -68,11 +73,26 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
   React.useEffect(() => {
     const zurueck = (e: PopStateEvent) => {
       const ziel = (e.state as { schritt?: number } | null)?.schritt ?? 0;
-      setEntwurf((alt) => alt && { ...alt, schritt: Math.min(ziel, 2) });
+      // Nach «Weitere Familie anmelden» gibt es noch keine Personen: Dann beginnt auch «Zurück» beim Kontakt.
+      setEntwurf((alt) => alt && { ...alt, schritt: alt.personen.length ? Math.min(ziel, 2) : 0 });
     };
     addEventListener("popstate", zurueck);
     return () => removeEventListener("popstate", zurueck);
   }, []);
+
+  // Beim Neuladen (Lager geändert, Lagerpasswort eingegeben) ersetzt Next.js den Verlaufseintrag und lässt den Schritt darin fallen.
+  React.useEffect(() => {
+    if (schritt && history.state?.schritt !== schritt) history.replaceState({ ...history.state, schritt }, "");
+  }, [lager, schritt]);
+  /** Feld, zu dem das Formular springt, sobald es da ist: Nach einem geänderten Lagerdatum erscheint es erst mit dem neuen Zeitraum. */
+  const sprung = React.useRef("");
+  React.useEffect(() => {
+    const el = sprung.current ? document.getElementById(sprung.current) : null;
+    if (!el) return;
+    sprung.current = "";
+    el.focus({ preventScroll: true });
+    (el.closest("fieldset") ?? el).scrollIntoView({ block: "center", behavior: "smooth" });
+  });
 
   const vonVorn = () => {
     setFertig(null); setSchonDa(false); setMeldung(""); setFehler({}); setEntwurf(leer());
@@ -85,7 +105,7 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
   const { kontakt, personen } = entwurf;
   const aendern = (neu: Partial<Entwurf>) => setEntwurf((alt) => alt && { ...alt, ...neu });
   const setPerson = (i: number, person: Eingabe) => setEntwurf((alt) => alt && { ...alt, personen: alt.personen.map((p, n) => (n === i ? person : p)) });
-  const vergessen = (praefix: string) => setFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !k.startsWith(praefix))));
+  const vergessen = (praefix: string) => { sprung.current = ""; setFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !k.startsWith(praefix)))); };
 
   /** Fehler zeigen und zum ersten springen, auch wenn seine Karte zugeklappt ist. */
   const zeigeFehler = (alle: Fehler) => {
@@ -93,11 +113,7 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
     const erster = Object.keys(alle)[0];
     const karte = erster.match(/^personen\.(\d+)\./)?.[1];
     aendern({ schritt: erster.startsWith("kontakt") ? 0 : 1, ...(karte ? { offen: Number(karte) } : {}) });
-    setTimeout(() => {
-      const el = document.getElementById(erster);
-      el?.focus({ preventScroll: true });
-      (el?.closest("fieldset") ?? el)?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }, 60);
+    sprung.current = erster;
   };
   const gehe = (ziel: number) => {
     if (ziel > schritt) history.pushState({ schritt: ziel }, "", location.pathname);
@@ -141,6 +157,9 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
         scrollTo({ top: 0 });
       } else if (antwort.status === 422) {
         zeigeFehler(((await antwort.json()) as { fehler: Fehler }).fehler);
+        setMeldung(MELDUNG[422]);
+        // Meist hat die Lagerleitung das Datum geändert: Erst mit dem neuen Zeitraum zeigt das Formular, welche Tage fehlen.
+        router.refresh();
       } else {
         if (antwort.status === 409) {
           try { localStorage.removeItem(ort); } catch {}
@@ -172,6 +191,8 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
 
       {/* noValidate: eigene Meldungen in Schweizer Schreibweise statt der des Browsers. Enter führt weiter. */}
       <form noValidate className="mt-5 space-y-4" onSubmit={(e) => { e.preventDefault(); if (schritt < 2) weiter(); else void senden(); }}>
+        {/* Während des Sendens gesperrt: Was dann noch dazukäme, ginge verloren. Die Meldungen darunter bleiben für Vorlesehilfen offen. */}
+        <div inert={sendet} className="space-y-4">
         {schritt === 0 ? (
           <section className={KARTE}>
             <KontaktFelder kontakt={kontakt} setKontakt={(k) => { aendern({ kontakt: k }); vergessen("kontakt"); }} fehler={fehler} />
@@ -223,20 +244,21 @@ export function AnmeldeFormular({ lager }: { lager: Lager }) {
             <p className="px-1 text-sm leading-relaxed text-muted">Lagerleitung und Küche brauchen die Angaben nur für dieses Lager. Allergien werden 60 Tage danach gelöscht.</p>
           </>
         ) : null}
+        </div>
 
         <div aria-live="assertive">
           {hinweis ? <p className="rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold leading-relaxed text-red-900">{hinweis}</p> : null}
           {schonDa ? <button type="button" onClick={vonVorn} className="mt-1 inline-flex min-h-11 w-full items-center justify-center text-sm font-bold text-accent">Weitere Familie anmelden</button> : null}
         </div>
         {gesperrt ? (
-          <FamilyUnlock href={null} locked nurFreischalten className="flex min-h-12 w-full items-center justify-center rounded-xl bg-ink px-5 font-bold text-white">
+          <FamilyUnlock href={null} locked nurFreischalten danach={() => { setGesperrt(false); setMeldung(""); }} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-ink px-5 font-bold text-white">
             Lagerpasswort eingeben
           </FamilyUnlock>
         ) : null}
 
         <div className="sticky bottom-0 z-10 -mx-4 flex gap-3 bg-sand/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-sm sm:static sm:mx-0 sm:bg-transparent sm:px-0">
           {schritt > 0 ? (
-            <button type="button" onClick={() => gehe(schritt - 1)} aria-label="Zurück" className="grid size-14 shrink-0 place-items-center rounded-xl border border-ink/15 bg-white text-ink">
+            <button type="button" disabled={sendet} onClick={() => gehe(schritt - 1)} aria-label="Zurück" className="grid size-14 shrink-0 place-items-center rounded-xl border border-ink/15 bg-white text-ink">
               <ChevronLeft className="size-6" aria-hidden />
             </button>
           ) : null}

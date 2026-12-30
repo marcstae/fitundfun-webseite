@@ -4,7 +4,11 @@ import { pbWebsite } from "@/lib/pb";
 
 /** Liste für Excel. Sitzung prüfen die Abfragen (editorPB). Die Version steht im Dateinamen. */
 export async function GET(req: Request) {
-  const lager = await lagerLaden(new URL(req.url).searchParams.get("lager") ?? "").catch(() => null);
+  const lager = await lagerLaden(new URL(req.url).searchParams.get("lager") ?? "").catch((e) => {
+    // Ohne Sitzung wirft die Abfrage den Wechsel zum Login: weiterreichen.
+    if ((e as { status?: number }).status === 404) return null;
+    throw e;
+  });
   if (!lager) return new Response(null, { status: 404 });
   const { csv, stand } = excelListe(lager, await anmeldungenListe(lager.id));
   const antwort = await pbWebsite(`/api/export/${lager.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand }) });

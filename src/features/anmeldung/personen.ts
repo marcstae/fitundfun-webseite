@@ -1,4 +1,5 @@
 import { formatDateRangeWithDays, formatTagMitWochentag } from "../../lib/datum.ts";
+import { mehrzahl } from "../../lib/utils.ts";
 import { rappenAus } from "../planung/tarife.ts";
 
 /** Eine Anmeldung gilt für eine Familie: einmal Kontakt, dazu beliebig viele Personen. Tage immer als YYYY-MM-DD. */
@@ -100,6 +101,9 @@ export function ausRaster({ da, nacht, piste }: Raster): Aufenthalt & Skipass {
     skipass_von: piste[0] ?? "", skipass_bis: piste.at(-1) ?? "", pause: luecken(piste),
   };
 }
+
+/** «1 Jahr», «12 Jahre» */
+export const jahre = (alter: number) => mehrzahl(alter, "Jahr", "Jahre");
 
 /** Alter an einem Tag. Wer am 29. Februar Geburtstag hat, wird in anderen Jahren am 1. März älter. */
 export function alterAm(geburtsdatum: string, tag: string): number {

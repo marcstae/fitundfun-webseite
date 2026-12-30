@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Person } from "../anmeldung/personen.ts";
 import { franken, LEERE_TARIFE, nachtpreis, type Tarife } from "../planung/tarife.ts";
 import { depotAendern, fehltPreis, kartendepot, rechnungPruefen, summe, vorschlag } from "./rechnen.ts";
-import { rechnungPdf } from "./rechnung-pdf.ts";
+import { latein, rechnungPdf } from "./rechnung-pdf.ts";
 
 const tage = (preise: Record<number, number>) => Array.from({ length: 8 }, (_, i) => (preise[i + 1] === undefined ? null : preise[i + 1] * 100));
 /** Tarife der Lager 2023 bis 2027 aus den veröffentlichten Lagerinfos, soweit hier gebraucht. */
@@ -135,4 +135,17 @@ test("Ein zu grosser Zusatzbetrag wird abgelehnt und nicht zu 0", () => {
   const mit = (rappen: unknown) => rechnungPruefen({ an: {}, zeilen: [], zusatz: [{ text: "Rabatt", rappen }], frist: "" });
   for (const falsch of [10_000_001, -10_000_001, 1.5, "5", null]) assert.equal(mit(falsch), null, String(falsch));
   assert.deepEqual(mit(-5000)?.zusatz, [{ text: "Rabatt", rappen: -5000 }]);
+});
+
+test("Ein Gratis-Skipass kostet auch kein Kartendepot, ein fehlender Preis schon", () => {
+  const depot = (personen: Person[]) => summe([], vorschlag(personen, L, T).zusatz);
+  const gross = p("1980-01-01", L), klein = p("2024-01-01", L);
+  assert.deepEqual([depot([gross]), depot([klein]), depot([gross, klein])], [500, 0, 500]);
+  assert.equal(depot([{ ...gross, preis: { lager: 0, skipass: 0, kurtaxe: 0 } }]), 0, "abgemacht: alles gratis");
+  assert.equal(depot([{ ...gross, preis: { lager: 0 } }]), 500, "nur das Lager gratis");
+  assert.equal(depot([{ ...gross, skipass_bis: "2028-02-08" }]), 500, "der Preis kommt noch");
+});
+
+test("Zahlteil: Namen verlieren keine Buchstaben", () => {
+  assert.deepEqual(["Đorđević Đurđica", "Łukasz Wałęsa", "Yıldız", "D’Angelo", "Lœw", "Müller-Ça"].map(latein), ["Dordevic Durdica", "Lukasz Walesa", "Yildiz", "D'Angelo", "Loew", "Müller-Ça"]);
 });

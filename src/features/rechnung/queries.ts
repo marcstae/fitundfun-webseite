@@ -6,6 +6,7 @@ import { anmeldungenListe, type Anmeldung, type Postzeile } from "@/features/anm
 import { planungLaden } from "@/features/planung/queries";
 import type { Lagerplanung } from "@/features/planung/tarife";
 import { formatTag, zuerichTag } from "@/lib/datum";
+import { telefonLink } from "@/lib/telefon";
 import type { LagerRecord } from "@/lib/pb-types";
 import { rechnungslage, rechnungsstand, type Rechnung } from "./lage";
 import { rechnungPdf } from "./rechnung-pdf";
@@ -41,15 +42,21 @@ export async function rechnungLaden(id: string) {
 }
 export type Rechnungsdaten = NonNullable<Awaited<ReturnType<typeof rechnungLaden>>>;
 
+/** Österreich hat wie die Schweiz vierstellige Postleitzahlen, und nach dem Land fragt das Formular nicht. */
+const imAusland = (telefon: string) => /^\+(?!41)/.test(telefonLink(telefon));
+
 export function pdfErzeugen({ rechnung: r, lager, planung, anmeldung }: Rechnungsdaten, nummer: string) {
   const tag = anmeldung && zuerichTag(new Date(anmeldung.created));
   const grundlage = `${tag ? `Anmeldung vom ${formatTag(tag).replace(/^\S+ /, "")} ${tag.slice(0, 4)} und ` : ""}Lagerbeschrieb ${lager.jahr}`;
-  return rechnungPdf({ lager: lagerAngaben(lager), nummer, datum: zuerichTag(), frist: r.frist, an: r.an, zeilen: r.zeilen, zusatz: r.zusatz, total: r.total, konto: planung?.konto ?? null, grundlage });
+  return rechnungPdf({ lager: lagerAngaben(lager), nummer, datum: zuerichTag(), frist: r.frist, an: r.an, zeilen: r.zeilen, zusatz: r.zusatz, total: r.total, konto: planung?.konto ?? null, grundlage, ausland: imAusland(anmeldung?.kontakt.telefon ?? "") });
 }
 
-/** Wann Anmeldungen und Rechnungen entstanden sind: Damit warnt «Backups», was ein altes Backup nicht enthält. */
+/**
+ * Wann Anmeldungen entstanden und Rechnungen hinausgingen, Entwürfe zählen ab dem Erstellen: Damit warnt «Backups», was ein
+ * altes Backup nicht enthält. Eine Rechnung, die darin noch Entwurf ist, ginge sonst ein zweites Mal hinaus.
+ */
 export async function entstanden(): Promise<[string, string[]][]> {
   const pb = await editorPB();
-  const zeiten = async (sammlung: string) => (await pb.collection(sammlung).getFullList<{ created: string }>({ fields: "created" })).map((x) => x.created.replace(" ", "T")); // sonst liest Safari das Datum nicht
+  const zeiten = async (sammlung: string) => (await pb.collection(sammlung).getFullList<{ created: string; gesendet?: string }>({ fields: "created,gesendet" })).map((x) => (x.gesendet || x.created).replace(" ", "T")); // sonst liest Safari das Datum nicht
   return Promise.all([["Anmeldungen", "anmeldungen"], ["Rechnungen", "rechnungen"]].map(async ([art, sammlung]) => [art, await zeiten(sammlung)] as [string, string[]]));
 }

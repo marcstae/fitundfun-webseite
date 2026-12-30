@@ -6,7 +6,7 @@ import { pbWebsite } from "@/lib/pb";
 import { empfaenger, KONTAKT_MAIL } from "./mail";
 
 const SERVER = new URL(process.env.SMTP2GO_URL || "smtps://mail.smtp2go.com:465");
-const ABSENDER = process.env.MAIL_ABSENDER || `fit&fun Lager Brigels <${KONTAKT_MAIL}>`;
+const ABSENDER = `fit&fun Lager Brigels <${KONTAKT_MAIL}>`;
 // Minuten bis zum nächsten Versuch. Danach entscheidet die Lagerleitung im Cockpit.
 const PAUSEN = [1, 5, 30, 120, 720];
 
@@ -15,6 +15,16 @@ const postfach = createTransport({
   auth: { user: process.env.SMTP2GO_BENUTZER ?? "", pass: process.env.SMTP2GO_PASSWORT ?? "" },
   // Zusammen unter zehn Minuten: Danach hält PocketBase den Versand für abgebrochen (pb_hooks/post.js).
   connectionTimeout: 20_000, greetingTimeout: 20_000, socketTimeout: 60_000,
+});
+
+/**
+ * nodemailer liest die Nachricht erst, wenn Verbindung und Anmeldung stehen. Scheitert der Versand vorher, ist sicher nichts
+ * hinausgegangen. Ein Merker genügt, weil immer nur eine Mail unterwegs ist (`postVersenden`).
+ */
+let begonnen = false;
+postfach.use("stream", (mail, weiter) => {
+  mail.message!.processFunc((strom) => { begonnen = true; return strom; });
+  weiter();
 });
 
 interface Offen { id: string; versuche: number; an: string; antwort_an: string; betreff: string; html: string; text: string; pdf: string }
@@ -42,12 +52,7 @@ async function senden(mail: Offen): Promise<Ergebnis & { fehler?: string }> {
     return nochmals((e as Error).message);
   }
 
-  // Zuerst nur verbinden und anmelden: Scheitert das, ist sicher nichts verschickt.
-  try {
-    await postfach.verify();
-  } catch (e) {
-    return nochmals((e as SmtpFehler).code === "EAUTH" ? "Der Mailserver lehnt Benutzer oder Passwort ab." : "Mailserver nicht erreichbar.");
-  }
+  begonnen = false;
   try {
     await postfach.sendMail({
       from: ABSENDER, to: ziel.an, replyTo: mail.antwort_an || undefined, subject: ziel.betreff, html: mail.html, text: mail.text,
@@ -60,10 +65,12 @@ async function senden(mail: Offen): Promise<Ergebnis & { fehler?: string }> {
     });
     return { status: "gesendet" };
   } catch (e) {
-    const { responseCode, response, command, message } = e as SmtpFehler;
-    // 4xx heisst «später nochmals», 5xx ist endgültig. «API»: schon vor dem Senden als ungültig erkannt.
-    if (responseCode) return responseCode < 500 ? nochmals(response ?? message) : { status: "fehler", fehler: response ?? message };
+    const { code, responseCode, response, command, message } = e as SmtpFehler;
+    // Schon vor dem Senden als ungültig erkannt.
     if (command === "API") return { status: "fehler", fehler: message };
+    if (!begonnen) return nochmals(code === "EAUTH" ? "Der Mailserver lehnt Benutzer oder Passwort ab." : "Mailserver nicht erreichbar.");
+    // 4xx heisst «später nochmals», 5xx ist endgültig.
+    if (responseCode) return responseCode < 500 ? nochmals(response ?? message) : { status: "fehler", fehler: response ?? message };
     // Die Verbindung brach mittendrin ab. Ob die Mail hinausging, weiss niemand: nicht nochmals senden.
     return { status: "unklar", fehler: "Keine Antwort vom Mailserver: vielleicht trotzdem verschickt." };
   }

@@ -16,3 +16,9 @@ routerAdd("POST", "/api/rundmail/{id}/senden", (e) => {
   });
   return e.noContent(204);
 });
+
+// Auch wenn das ganze Lager gelöscht wird: Was noch wartet, geht nicht mehr hinaus.
+onRecordDelete((e) => {
+  require(`${__hooks}/post.js`).zuruecknehmen(e.app, "rundmails", e.record.id);
+  e.next();
+}, "rundmails");

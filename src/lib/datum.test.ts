@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatDateRange, formatDateRangeWithDays, isoToDateInput, lagerzeitFehler, tageBis } from "./datum.ts";
+import { formatDateRange, formatDateRangeWithDays, formatZeitpunkt, isoToDateInput, lagerzeitFehler, tageBis } from "./datum.ts";
 
 test("isoToDateInput: gespeicherte UTC-Mitternacht bleibt derselbe Kalendertag", () => {
   assert.equal(isoToDateInput("2027-02-06 00:00:00.000Z"), "2027-02-06");
@@ -45,4 +45,8 @@ test("tageBis: Zürcher Kalendertag, auch kurz vor Mitternacht", () => {
   assert.equal(tageBis(datum, new Date("2027-02-06T08:00:00Z")), 0);
   assert.equal(tageBis(datum, new Date("2026-11-12T12:00:00Z")), 86);
   assert.equal(tageBis(datum, new Date("2027-02-14T12:00:00Z")), -8);
+});
+
+test("Zeitpunkte aus der Datenbank zeigen den Schweizer Tag, auch kurz nach Mitternacht", () => {
+  assert.deepEqual(["2026-12-28 22:59:00.000Z", "2026-12-28 23:30:00.000Z", "2027-07-01 22:30:00.000Z"].map(formatZeitpunkt), ["Montag, 28. Dezember", "Dienstag, 29. Dezember", "Freitag, 2. Juli"]);
 });

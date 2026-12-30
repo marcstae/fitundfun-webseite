@@ -6,7 +6,7 @@ import { EntwuerfeNachfuehren, EntwurfLeiste, NeuBerechnen, Schritte } from "@/f
 import { standVon } from "@/features/rechnung/lage";
 import { rechnungenLaden, rechnungLaden } from "@/features/rechnung/queries";
 import { RechnungEditor } from "@/features/rechnung/rechnung-editor";
-import { formatTag } from "@/lib/datum";
+import { formatZeitpunkt } from "@/lib/datum";
 import { lagerPfad } from "@/lib/pfade";
 import { Fortschritt } from "../../../../gruppe";
 import { lagerTitel } from "../../../../titel";
@@ -34,7 +34,7 @@ export default async function RechnungPage({ params }: { params: Promise<{ id: s
       <h1 className="camp-display mt-2 wrap-anywhere text-3xl text-ink sm:text-5xl">{r.an.name}</h1>
       <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold text-muted">
         <span className={`rounded-full px-3 py-1 font-bold ${farbe}`}>{marke}</span>
-        {[r.nummer && `Nr. ${r.nummer}`, r.gesendet && `verschickt am ${formatTag(r.gesendet)}`, r.bezahlt && `bezahlt am ${formatTag(r.bezahlt)}`].filter(Boolean).join(", ")}
+        {[r.nummer && `Nr. ${r.nummer}`, r.gesendet && `verschickt am ${formatZeitpunkt(r.gesendet)}`, r.bezahlt && `bezahlt am ${formatZeitpunkt(r.bezahlt)}`].filter(Boolean).join(", ")}
         {anmeldung ? <Link href={lagerPfad(id, "anmeldungen", anmeldung.id)} className="text-accent hover:underline">Zur Anmeldung</Link> : null}
       </p>
       {r.status === "entwurf" && unberuehrt && geaendert ? <div className="mt-4"><EntwuerfeNachfuehren lagerId={id} anzahl={1} /></div> : geaendert && r.status !== "storniert" ? (

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatTagMitWochentag } from "@/lib/datum";
+import { formatTagMitWochentag, wochentag } from "@/lib/datum";
 import { cn } from "@/lib/utils";
 import { StrasseFeld } from "./strasse-feld";
 import { alterAm, ausRaster, datumAusText, istDa, LEITER, NIVEAU, rasterAus, SPORT, tage, type Fehler, type Kontakt, type Person, type Preisart } from "./personen";
@@ -129,7 +129,6 @@ export function PersonFelder({ pfad, person: p, setPerson, fehler, lager, cockpi
   const geboren = datumAusText(p.geburtsdatum);
   const alter = geboren ? alterAm(geboren, lager.von) : null;
   const anzahl = tage(ueblich.skipass_von, ueblich.skipass_bis).length;
-  const tag = (iso: string) => ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(iso).getUTCDay()];
 
   return (
     <div className="space-y-5">
@@ -168,7 +167,7 @@ export function PersonFelder({ pfad, person: p, setPerson, fehler, lager, cockpi
       ) : null}
 
       {cockpit ? null : <Wahl name={id("skipass")} label="Skipass" wert={skipass}
-        wahl={[["alle", anzahl === 1 ? tag(ueblich.skipass_von) : `${tag(ueblich.skipass_von)} bis ${tag(ueblich.skipass_bis)}`], ["andere", "Andere Tage"], ["kein", "Keiner"]]}
+        wahl={[["alle", anzahl === 1 ? wochentag(ueblich.skipass_von) : `${wochentag(ueblich.skipass_von)} bis ${wochentag(ueblich.skipass_bis)}`], ["andere", "Andere Tage"], ["kein", "Keiner"]]}
         onChange={(w) => setze(w === "kein" ? { skipass_von: "", skipass_bis: "", andereTage: false } : w === "alle" ? { ...ueblich, andereTage: false } : { ...(p.skipass_von ? {} : ueblich), andereTage: true })} />}
       {skipass === "andere" && !cockpit ? (
         <div className="grid grid-cols-2 gap-3">

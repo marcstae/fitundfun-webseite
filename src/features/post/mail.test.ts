@@ -50,8 +50,14 @@ test("Automatische Mails enden mit dem Gruss, nach den Angaben", () => {
 });
 
 test("Kein farbiger Rahmen und keine getönte Fläche: Mailprogramme machen im Dunkelmodus grelle Farben daraus", () => {
-  const { html } = mailInhalt({ zeitraum: "", titel: "x", inhalt: "", symbol: "eingang", teile: [personenKarten("P", [karte]), betragFeld("a", "b", [["c", "d"]]), notiz("a", "b"), marken([{ text: "a" }])] });
+  const { html } = mailInhalt({ zeitraum: "", titel: "x", inhalt: "", symbol: "eingang", teile: [personenKarten("P", [karte]), betragFeld("a", "b", [["c", "d"]]), notiz("a", "b"), marken([{ text: "a", warnen: true }, { text: "b" }])] });
   const flaechen = [...html.replace(/<style>.*?<\/style>/, "").matchAll(/background:(#[0-9a-f]{6})/g)].map((m) => m[1]);
   // Fast-Weiss (alle Kanäle ab 0xf0) bleibt ruhig, alles andere wäre eine getönte Fläche.
   for (const f of flaechen) assert.ok((f.match(/[0-9a-f]{2}/g) ?? []).every((k) => parseInt(k, 16) >= 0xf0), f);
+});
+
+test("Reiner Text nennt die Adresse eines Links, ausser sie steht schon da", () => {
+  const { text } = mailInhalt({ zeitraum: "", titel: "x", inhalt: '<p>Die Packliste findet ihr <a href="https://fitund.fun/a?b=1&amp;c=2">hier</a>, sonst <a href="https://fitund.fun">https://fitund.fun</a>.</p>' });
+  assert.match(mailInhalt({ zeitraum: "", titel: "x", inhalt: '<p>An <a href="mailto:a@example.ch">a@example.ch</a> oder <a href="mailto:b@example.ch">uns</a></p>' }).text, /An a@example\.ch oder uns \(b@example\.ch\)$/);
+  assert.match(text, /ihr hier \(https:\/\/fitund\.fun\/a\?b=1&c=2\), sonst https:\/\/fitund\.fun ?\.$/);
 });

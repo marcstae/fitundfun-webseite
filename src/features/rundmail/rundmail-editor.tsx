@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Monitor, Send, Smartphone, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { useAktion } from "@/components/edit/aktion";
 import { danachWechseln } from "@/components/edit/leave-guard";
 import { MinimalEditor } from "@/components/edit/minimal-editor";
 import { DirtySaveBar, useFormular } from "@/components/edit/save-dialog";
@@ -16,8 +17,8 @@ import { GRUSS } from "@/features/post/mail";
 import { cockpit, CockpitFehler, speichern } from "@/lib/cockpit";
 import type { DokumentRecord } from "@/lib/pb-types";
 import { lagerPfad } from "@/lib/pfade";
-import { cn } from "@/lib/utils";
-import { rundmailSenden, testSenden, type Antwort } from "./actions";
+import { cn, mehrzahl } from "@/lib/utils";
+import { rundmailSenden, testSenden } from "./actions";
 import { empfaengerListe, GRUPPEN, type Adresse, type Empfaenger, type Gruppe } from "./empfaenger";
 import { KNOPF, rundmailInhalt, type Rundmail } from "./rundmail";
 
@@ -36,7 +37,8 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
   }), [rundmail]);
   const { wert: f, setWert, dirty, alsGespeichert } = useFormular(start);
   const [saving, setSaving] = React.useState(false);
-  const [laeuft, starte] = React.useTransition();
+  const [wechselt, starte] = React.useTransition();
+  const { laeuft: sendet, los } = useAktion(), laeuft = wechselt || sendet;
   const setze = (neu: Partial<Formular>) => setWert((alt) => ({ ...alt, ...neu }));
   const liste = empfaengerListe(f.gruppe, adressen, angemeldete);
   const ohne = new Set(f.ohne);
@@ -59,26 +61,19 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
       alsGespeichert(f);
       toast.success("Gespeichert ✓");
       // Gesperrt, bis die gespeicherte Fassung da ist: Gesendet wird nur, was auf dem Bildschirm steht.
-      danachWechseln(() => (rundmail ? starte(() => router.refresh()) : router.replace(lagerPfad(lager.id, "emails", neu.id))));
+      danachWechseln(() => starte(() => (rundmail ? router.refresh() : router.replace(lagerPfad(lager.id, "emails", neu.id)))));
     } catch (e) {
       toast.error(e instanceof CockpitFehler && e.status === 409 && e.response.message ? e.response.message : "Speichern fehlgeschlagen. Deine Eingaben sind noch da, bitte nochmals versuchen.");
     } finally {
       setSaving(false);
     }
   };
-  const los = (aktion: () => Promise<Antwort>) => starte(async () => {
-    try {
-      const { ok, meldung } = await aktion();
-      if (ok) toast.success(meldung); else toast.error(meldung, { duration: 12000 });
-    } catch {
-      toast.error("Keine Verbindung. Bitte die Seite neu laden und den Stand prüfen.");
-    }
-  });
   const gesperrt = !rundmail || dirty || laeuft;
-  const anzahl = `${gewaehlt.length} ${gewaehlt.length === 1 ? "Person" : "Personen"}`;
+  const anzahl = mehrzahl(gewaehlt.length, "Person", "Personen");
 
+  // Auch bis die gespeicherte Fassung geladen ist: Danach baut sich das Formular neu auf, und inzwischen Getipptes wäre weg.
   return (
-    <div className="mt-6">
+    <div className="mt-6" inert={saving || laeuft}>
       {rundmail ? (
         <div className="mb-5 flex flex-wrap items-center gap-2">
           <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, rundmail.updated, gewaehlt.map((e) => e.email))); }}><Send /> An {anzahl} senden</Button>
@@ -153,6 +148,8 @@ export function Vorschau({ html }: { html: string }) {
     dok.open();
     dok.write(html.replaceAll('src="cid:', 'src="/mail/'));
     dok.close();
+    // Ein Klick führte den Rahmen auf eine Fehlerseite und legte einen Eintrag im Verlauf an, an dem das Speichern hängen bliebe.
+    dok.addEventListener("click", (e) => e.preventDefault());
     dok.documentElement.scrollTop = oben;
   }, [html]);
   return (
@@ -174,7 +171,7 @@ export function KopierenKnopf({ rundmail: r }: { rundmail: Rundmail }) {
   return (
     <Button variant="outline" className="w-full bg-white" disabled={laeuft} onClick={() => start(async () => {
       try {
-        const neu = await speichern<Rundmail>("rundmails", undefined, { lager: r.lager, status: "entwurf", betreff: r.betreff, inhalt: r.inhalt, knopf: r.knopf, dokumente: r.dokumente, gruppe: r.gruppe });
+        const neu = await speichern<Rundmail>("rundmails", undefined, { lager: r.lager, status: "entwurf", betreff: r.betreff, inhalt: r.inhalt, knopf: r.knopf, dokumente: r.dokumente, gruppe: r.gruppe, ohne: r.ohne });
         router.push(lagerPfad(r.lager, "emails", neu.id));
       } catch {
         toast.error("Kopieren fehlgeschlagen. Bitte nochmals versuchen.");

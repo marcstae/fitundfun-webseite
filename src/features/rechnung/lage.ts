@@ -19,19 +19,19 @@ interface Rahmen { lager: { datum_von: string; datum_bis: string }; planung: Lag
 
 const sha1 = (werte: unknown[]) => createHash("sha1").update(JSON.stringify(werte)).digest("hex");
 /** Feld für Feld, weil PocketBase JSON umsortiert. */
-const kennung = ({ email, an, zeilen, zusatz }: Inhalt) => {
+const kennung = ({ an, zeilen, zusatz }: Inhalt) => {
   const betrag = (b: Betrag) => [b.rappen, b.text];
   return sha1([
-    email, an.name, an.strasse, an.plz, an.ort, zeilen.map((z) => [z.name, z.kategorie, betrag(z.lager), betrag(z.skipass), betrag(z.kurtaxe), ...(z.gratis ? [z.gratis] : [])]), zusatz.map((z) => [z.text, z.rappen]),
+    an.name, an.strasse, an.plz, an.ort, zeilen.map((z) => [z.name, z.kategorie, betrag(z.lager), betrag(z.skipass), betrag(z.kurtaxe), ...(z.gratis ? [z.gratis] : [])]), zusatz.map((z) => [z.text, z.rappen]),
   ]);
 };
 /**
- * Was ausser dem Inhalt auf PDF und Zahlteil steht oder ihm zugrunde liegt: Konto, Lagerdatum und die Zusage. Wechselt etwas
- * davon, gilt eine Freigabe nicht mehr. Ohne Zahlbetrag steht kein Konto darauf.
+ * Was ausser dem Inhalt auf PDF und Zahlteil steht oder ihm zugrunde liegt: Konto, Lagerdatum, die Zusage und wohin die Mail
+ * geht. Wechselt etwas davon, gilt eine Freigabe nicht mehr. Verschicktes betrifft das nicht. Ohne Zahlbetrag steht kein Konto darauf.
  */
-const grundlage = (total: number, a: Pick<Anmeldung, "bestaetigt"> | null | undefined, { lager, planung }: Pick<Rahmen, "lager" | "planung">) => {
+const grundlage = (total: number, a: Pick<Anmeldung, "bestaetigt" | "kontakt"> | null | undefined, { lager, planung }: Pick<Rahmen, "lager" | "planung">) => {
   const k = total > 0 ? planung?.konto : null;
-  return sha1([k?.name, k?.strasse, k?.plz, k?.ort, k?.iban, lager.datum_von.slice(0, 10), lager.datum_bis.slice(0, 10), a?.bestaetigt]);
+  return sha1([k?.name, k?.strasse, k?.plz, k?.ort, k?.iban, lager.datum_von.slice(0, 10), lager.datum_bis.slice(0, 10), a?.bestaetigt, a?.kontakt.email]);
 };
 /** Kennung des Inhalts (40 Zeichen) und dahinter die Zahlungsfrist: Diese zählt nur bei Entwürfen. */
 export const standVon = (i: Inhalt) => kennung(i) + i.frist;

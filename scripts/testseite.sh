@@ -31,7 +31,8 @@ deploy() {
   cp "$(git rev-parse --git-path index)" "$index"
   GIT_INDEX_FILE=$index git add -A
   stand=$(git commit-tree "$(GIT_INDEX_FILE=$index git write-tree)" -p HEAD -m "Testseite: Stand von $(git branch --show-current)")
-  ssh "$SERVER" "mkdir -p '$ORDNER' && cd '$ORDNER' && git init -q"
+  # Zuerst dieselbe Prüfung wie bei allen Befehlen: Weiter unten wird der Ordner auf diesen Stand zurückgesetzt.
+  ssh "$SERVER" bash -s <<< "$(declare -f env_laden); set -e; mkdir -p '$ORDNER'; cd '$ORDNER'; [ ! -f .env ] || env_laden; git init -q"
   git push -q --force "$SERVER:$ORDNER" "$stand:refs/heads/eingang"
   ssh "$SERVER" "cd '$ORDNER' && git reset -q --hard eingang && git clean -qfd && { [ ! -f .env ] || bash scripts/testseite.sh start; }"
 }

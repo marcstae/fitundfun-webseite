@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isTokenExpired } from "pocketbase";
 import { pbRequest } from "@/lib/pb";
-import { sitzungskonto } from "./sitzung";
+import { istEditor, sitzungskonto } from "./sitzung";
 
 const editorSitzung = cache(async () => {
   const pb = pbRequest((await cookies()).toString());
@@ -25,6 +25,15 @@ export async function editorPB() {
 export async function requireEditor() {
   const { email, erneuern } = await editorSitzung();
   return { email, erneuern };
+}
+
+/**
+ * Zuerst aufrufen, wenn eine Aktion ein ausgefülltes Formular speichert: `requireEditor` führte ohne Sitzung zum Login,
+ * und alles Getippte wäre weg. Leer heisst angemeldet, sonst der Grund.
+ */
+export async function abgemeldet(): Promise<string> {
+  return istEditor(await sitzungskonto(pbRequest((await cookies()).toString()))) ? ""
+    : "Du bist nicht mehr angemeldet. Deine Eingaben sind noch da: Melde dich in einem neuen Tab an und speichere dann nochmals.";
 }
 
 export async function lagerpasswortStatus() {

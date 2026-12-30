@@ -90,6 +90,7 @@ test("Eine Freigabe gilt nur für dieses Konto, diese Zusage und dieses Lagerdat
   assert.equal(geprueft(), true);
   assert.equal(geprueft(planung({ konto: { ...konto, iban: "CH5604835012345678009" } })), false, "anderes gültiges Konto");
   assert.equal(geprueft(planung(), a("x", { bestaetigt: "2027-12-20" })), false, "storniert und neu zugesagt");
+  assert.equal(geprueft(planung(), { ...x, kontakt: { ...x.kontakt, email: "neu@example.ch" } }), false, "geht an eine andere Adresse");
   assert.equal(geprueft(planung(), x, { ...lager, datum_bis: "2028-02-13" }), false, "Lager verlängert");
   assert.equal(geprueft(planung({ mail_an: "neu@example.ch" })), true, "was nicht auf der Rechnung steht, ändert nichts");
   assert.equal(lage([x], [{ ...frei, geprueft_fuer: "" }]).eintraege[0].geprueft, false, "Freigaben von vor dieser Regel");
@@ -106,6 +107,7 @@ test("Verschickt: Eine neue Frist ist kein Grund zur Korrektur, andere Personen 
   assert.equal(lage([x], [weg], planung({ zahlbar_bis: "2028-01-30" })).eintraege[0].geaendert, false);
   assert.equal(lage([x], [weg], planung({ tarife: tarife(60000) })).eintraege[0].geaendert, true);
   assert.equal(lage([a("x", {}, "Robin")], [weg]).eintraege[0].geaendert, true);
+  assert.equal(lage([{ ...x, kontakt: { ...x.kontakt, email: "neu@example.ch" } }], [weg]).eintraege[0].geaendert, false, "nur die E-Mail-Adresse berichtigt: Auf der Rechnung steht sie nicht");
   // Rechnungen von vor dieser Regel haben eine andere Kennung: Stimmt der Inhalt, gibt es nichts zu melden.
   assert.equal(lage([x], [{ ...weg, stand_anmeldung: "f".repeat(40) }]).eintraege[0].geaendert, false);
 });

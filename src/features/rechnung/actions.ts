@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { lagerAngaben } from "@/features/anmeldung/annehmen";
 import { anrede } from "@/features/anmeldung/personen";
-import { requireEditor } from "@/features/auth/admin-auth";
+import { abgemeldet, requireEditor } from "@/features/auth/admin-auth";
 import { absaetze, betragFeld, GRUSS, mailInhalt } from "@/features/post/mail";
 import { postVersenden } from "@/features/post/versand";
 import { franken } from "@/features/planung/tarife";
@@ -56,7 +56,8 @@ export async function neueRechnung(id: string): Promise<Antwort> {
 }
 
 export async function speichern(id: string, stand: string, roh: unknown): Promise<Antwort> {
-  await requireEditor();
+  const grund = await abgemeldet();
+  if (grund) return { ok: false, meldung: grund };
   const daten = rechnungPruefen(roh);
   if (!daten) return { ok: false, meldung: "Bitte die Beträge prüfen." };
   const antwort = await ruf(`/${id}`, "PUT", { stand, ...daten, total: summe(daten.zeilen, daten.zusatz) });

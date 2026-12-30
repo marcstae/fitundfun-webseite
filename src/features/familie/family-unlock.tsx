@@ -18,6 +18,7 @@ export function FamilyUnlock({
   locked,
   autoOpen = false,
   nurFreischalten = false,
+  danach,
   className,
   children,
 }: {
@@ -27,6 +28,8 @@ export function FamilyUnlock({
   autoOpen?: boolean;
   /** Kein Ziel öffnen, nur freischalten: Die Seite zeigt danach die geschützten Angaben. */
   nurFreischalten?: boolean;
+  /** Nach dem Freischalten, zusammen mit `nurFreischalten`. */
+  danach?: () => void;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -50,6 +53,7 @@ export function FamilyUnlock({
     }
     if (state.ok && nurFreischalten) {
       setOpen(false);
+      danach?.();
       return;
     }
     // Beim Fotoalbum kommt href erst mit dem Neuladen nach dem Freischalten.
@@ -59,7 +63,7 @@ export function FamilyUnlock({
     else window.location.href = href; // autoOpen oder Tab blockiert: im gleichen Fenster
     tabRef.current = null;
     setOpen(false);
-  }, [state, href, nurFreischalten]);
+  }, [state, href, nurFreischalten, danach]);
 
   const link = (
     <a href={href || undefined} target="_blank" rel="noopener noreferrer" className={className}>
@@ -89,7 +93,8 @@ export function FamilyUnlock({
           {state.ok ? (
             <p className="text-sm text-muted">Wird geöffnet…</p>
           ) : (
-            <form action={formAction} onSubmit={tabVorbereiten} className="space-y-3">
+            // React reicht das Absenden trotz Portal nach oben weiter: Ein Formular darum herum (Anmeldung) hielte es an.
+            <form action={formAction} onSubmit={(e) => { e.stopPropagation(); tabVorbereiten(); }} className="space-y-3">
               <Passwortfelder fehler={state.fehler} pending={pending} beschriftung="Freischalten" />
             </form>
           )}

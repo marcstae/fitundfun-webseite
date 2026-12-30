@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prüft scripts/live.sh mit echtem Git, aber nachgestelltem Server und GitHub. Aufruf: bash tests/live.sh
+# Prüft scripts/live.sh und scripts/testseite.sh mit echtem Git, aber nachgestelltem Server und GitHub. Aufruf: bash tests/live.sh
 set -euo pipefail
 R=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -16,7 +16,8 @@ echo "gh $*" >> "$T/gh.log"
 case "$*" in
   "pr list"*"--state open"*) [ ! -e "$T/pr" ] || echo "https://example.invalid/pr/1" ;;
   "pr create"*) touch "$T/pr" "$T/ci-kommt-noch"; echo "https://example.invalid/pr/1" ;;
-  "pr checks"*) if [ -e "$T/ci-kommt-noch" ]; then rm "$T/ci-kommt-noch"; echo "no checks reported on the 'neu' branch" >&2; exit 1; fi; [ ! -e "$T/ci-rot" ] ;;
+  "pr view"*) if [ -e "$T/kopf-alt" ]; then rm "$T/kopf-alt"; echo vorheriger; else git rev-parse HEAD; fi ;;
+  "pr checks"*) [ ! -e "$T/kopf-alt" ] || exit 0; if [ -e "$T/ci-kommt-noch" ]; then rm "$T/ci-kommt-noch"; echo "no checks reported on the 'neu' branch" >&2; exit 1; fi; [ ! -e "$T/ci-rot" ] ;;
   *) echo "unerwartet: gh $*" >&2; exit 1 ;;
 esac
 X
@@ -53,7 +54,8 @@ git reset -q --hard HEAD~1; sed -i.bak 's/$/ /;s/PFLICHT/ANDERE/' docker-compose
 git reset -q --hard HEAD~1; echo neu > pb/pb_migrations/2.js; sed -i.bak 's/deploy"/neues deploy"/' scripts/deploy.sh; rm scripts/deploy.sh.bak; git add -A; git commit -qm n; test_auf
 soll "Probe ersetzt Testdaten nur nach Rückfrage" 1 "Das ersetzt alle Testdaten"
 [ ! -e "$T/deploy.log" ] && [ ! -e "$T/pr" ] || { echo "✘ bis hier darf nichts passiert sein"; exit 1; }
-touch "$T/ci-rot"; PROBE=ja soll "rote CI hält an" 1 "CI ist nicht grün"; rm "$T/ci-rot"
+touch "$T/ci-rot"; PROBE=ja soll "rote CI hält an" 1 "CI ist nicht grün"
+touch "$T/kopf-alt"; PROBE=ja soll "die grüne CI des vorigen Stands zählt nicht" 1 "CI ist nicht grün"; rm "$T/ci-rot"
 PROBE=ja soll "Probe, Pull Request, grüne CI" 0 "Freigeben mit Merge"
 grep -q "fehlt WAHL" "$T/aus" && [ "$(grep -c 'pr create' "$T/gh.log")" = 1 ] && ! grep -q deploy "$T/deploy.log" || { echo "✘ Hinweis, ein PR, noch kein Deploy"; exit 1; }
 # main ist inzwischen weiter: ein anderer Pull Request wurde gemergt.
@@ -71,3 +73,25 @@ rm "$T/pr"; git fetch -q; git merge -q --ff-only origin/main; echo c > c; git ad
 soll "zweite Freigabe aus demselben Zweig" 0 "Freigeben mit Merge"
 [ "$(grep -c 'pr create' "$T/gh.log")" = 2 ] || { echo "✘ kein neuer Pull Request"; exit 1; }
 echo "✔ live: alle Schritte in der richtigen Reihenfolge"
+
+# testseite.sh mit dem Ordner der echten Seite: Dort darf sich nichts bewegen.
+echt="$T/server/docker-compose/fitundfun-webseite"; vorher=$(git -C "$echt" rev-parse HEAD)
+for umgebung in 'PB_DATA_DIR=./pb_data' 'STACK=fitundfun-test\nPB_DATA_DIR=/daten/fitundfun-webseite/pb_data'; do
+  printf "$umgebung\n" > "$echt/.env"; echo lokal > "$echt/nur-hier"
+  if TEST_ORDNER=docker-compose/fitundfun-webseite bash "$R/scripts/testseite.sh" deploy > "$T/aus" 2>&1; then echo "✘ testseite deploy trifft die echte Seite"; exit 1; fi
+  grep -q "gehört nicht zur Testseite" "$T/aus" && [ "$(git -C "$echt" rev-parse HEAD)" = "$vorher" ] && [ -e "$echt/nur-hier" ] && ! git -C "$echt" rev-parse -q --verify refs/heads/eingang > /dev/null || { echo "✘ testseite deploy hat die echte Seite verändert"; cat "$T/aus"; exit 1; }
+done
+# Mit dem richtigen Ordner kommt auch an, was noch nicht committet ist.
+test="$T/server/docker-compose/fitundfun-test"; echo entwurf > nur-entwurf
+bash "$R/scripts/testseite.sh" deploy > "$T/aus" 2>&1 && [ -e "$test/nur-entwurf" ] || { echo "✘ testseite deploy"; cat "$T/aus"; exit 1; }
+echo "✔ testseite: deploy lässt die echte Seite in Ruhe"
+
+# Von der Testseite geht nie Post an alle: «*» und Unfertiges lehnt sie ab, ohne die .env zu ändern.
+printf "STACK=fitundfun-test\nPB_DATA_DIR=/daten/fitundfun-test/pb_data\nMAIL_NUR_AN='ich@example.ch'\n" > "$test/.env"
+printf '#!/bin/sh\n' > "$T/bin/curl"; cp "$T/bin/curl" "$T/bin/docker"; chmod +x "$T/bin/curl" "$T/bin/docker"
+mail() { (cd "$test" && printf 'benutzer\ngeheim\n%s\n' "$1" | bash "$R/scripts/testseite.sh" mail) > "$T/aus" 2>&1; }
+for an in '*' 'a@example.ch,*' '' 'keine-adresse'; do
+  if mail "$an" || ! grep -q "^MAIL_NUR_AN='ich@example.ch'" "$test/.env"; then echo "✘ testseite mail nimmt «$an» an"; exit 1; fi
+done
+mail 'a@example.ch, b@example.ch' && grep -q "^MAIL_NUR_AN='a@example.ch,b@example.ch'" "$test/.env" || { echo "✘ testseite mail"; cat "$T/aus"; exit 1; }
+echo "✔ testseite: Mails nur an einzelne Adressen"

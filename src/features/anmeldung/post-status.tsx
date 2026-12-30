@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { useAktion } from "@/components/edit/aktion";
 import { alsAngekommen, nochmalsSenden } from "./actions";
 import type { Postzeile } from "./queries";
 
@@ -27,7 +27,7 @@ export function Nachladen({ aktiv }: { aktiv: boolean }) {
 
 /** Mails zu einem Eintrag. Fehlgeschlagene lassen sich nochmals senden, auch an eine berichtigte Adresse, Unklares auch abhaken. */
 export function PostStatus({ post }: { post: Postzeile[] }) {
-  const [laeuft, start] = useTransition();
+  const { laeuft, los } = useAktion();
   if (!post.length) return null;
   return (
     <>
@@ -43,15 +43,11 @@ export function PostStatus({ post }: { post: Postzeile[] }) {
           {m.fehler && m.status !== "gesendet" ? <p className="mt-0.5 wrap-anywhere text-sm text-red-800">{m.fehler}</p> : null}
           {m.status === "fehler" || m.status === "unklar" ? (
             <div className="mt-1 flex flex-wrap gap-x-5">
-            {m.status === "unklar" ? <button type="button" disabled={laeuft} className={KNOPF} onClick={() => {
-              if (!window.confirm("Ist die Mail wirklich angekommen? Danach lässt sie sich nicht mehr nochmals senden.")) return;
-              start(async () => { if ((await alsAngekommen(m.id)).ok) toast.success("Erledigt"); else toast.error("Das hat nicht geklappt. Bitte die Seite neu laden."); });
-            }}>Ist angekommen</button> : null}
+            {m.status === "unklar" ? <button type="button" disabled={laeuft} className={KNOPF} onClick={() => los(() => alsAngekommen(m.id), "Ist die Mail wirklich angekommen? Danach lässt sie sich nicht mehr nochmals senden.")}>Ist angekommen</button> : null}
             <button type="button" disabled={laeuft} className={KNOPF}
               onClick={() => {
                 const an = window.prompt(m.status === "unklar" ? "Diese Mail kam vielleicht schon an. Trotzdem nochmals senden an:" : "Nochmals senden an:", m.an);
-                if (!an) return;
-                start(async () => { if ((await nochmalsSenden(m.id, an.trim())).ok) toast.success("Wird nochmals verschickt"); else toast.error("Das hat nicht geklappt. Bitte die Adresse prüfen oder die Seite neu laden."); });
+                if (an) los(() => nochmalsSenden(m.id, an.trim()));
               }}>
               Nochmals senden
             </button>

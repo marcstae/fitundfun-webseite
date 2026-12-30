@@ -58,7 +58,7 @@ function Naechte({ z }: { z: Zusammenzug }) {
           </li>
         ))}
       </ol>
-      {z.tagesgaeste.length ? <p className="mt-4 font-semibold text-ink">Dazu nur tagsüber: {z.tagesgaeste.map((t) => `${t.tag} ${t.anzahl}`).join(", ")}</p> : null}
+      {z.tagesgaeste.length ? <p className="mt-4 font-semibold text-ink">Dazu nur tagsüber: {z.tagesgaeste.map((t) => `${t.tag}: ${t.anzahl}`).join(", ")}</p> : null}
     </>
   );
 }

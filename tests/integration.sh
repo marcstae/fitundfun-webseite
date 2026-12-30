@@ -79,3 +79,12 @@ test ! -e "$marke"
 test "$(sqlite3 "$db" "select status from post where id='backuppost00001'")" = unklar
 test "$kennung" != "$(sqlite3 "$db" "select cookie_version from lagerpasswort")"
 echo "✔ Bei Schreibfehler startet PocketBase erst, wenn die alten Freischaltungen ungültig sind"
+
+# Kopie der echten Daten auf der Testseite (scripts/testseite.sh legt die Markierung an): keine Nachtbackups, keine wartende Post.
+sqlite3 -cmd ".timeout 10000" "$db" "update _params set value=json_set(value,'$.backups.cron','0 3 * * *') where id='settings'; update post set status='wartend' where id='backuppost00001'"
+touch "$S/pb_data/.testkopie"
+"${start[@]}"
+test ! -e "$S/pb_data/.testkopie"
+test "$(sqlite3 "$db" "select status from post where id='backuppost00001'")" = fehler
+test "$(sqlite3 "$db" "select json_extract(value,'$.backups.cron') from _params where id='settings'")" = ""
+echo "✔ Eine Kopie der echten Daten verschickt auf der Testseite nichts"

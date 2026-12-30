@@ -126,3 +126,30 @@ test("Wechsel nach dem Speichern: wartet auf den Schritt zurück, aber nur wenn 
   await tick();
   assert.equal(gewechselt, 2);
 });
+
+test("Link angeklickt, aber die Seite blieb offen: Speichern wechselt trotzdem", async () => {
+  const klick = (link: object) => {
+    const e = new Event("click", { cancelable: true });
+    Object.defineProperties(e, { button: { value: 0 }, target: { value: { closest: () => link } } });
+    fire("click", e);
+  };
+  let gewechselt = 0;
+  // Im Textfeld wird ein Link bearbeitet und nicht geöffnet: keine Frage, der Schutz bleibt.
+  let zu = formularOffen();
+  antworten.splice(0, antworten.length, true);
+  klick({ href: "http://x/anders", isContentEditable: true });
+  assert.equal(antworten.length, 1, "ohne Frage");
+  assert.equal(fire("beforeunload").defaultPrevented, true);
+  danachWechseln(() => gewechselt++);
+  zu();
+  await tick();
+  await tick();
+  assert.equal(gewechselt, 1);
+  // «Verwerfen» bei einem Link, der nur das Mailprogramm öffnet.
+  zu = formularOffen();
+  klick({ href: "mailto:a@example.ch" });
+  danachWechseln(() => gewechselt++);
+  zu();
+  await tick();
+  assert.deepEqual([gewechselt, antworten.length], [2, 0]);
+});

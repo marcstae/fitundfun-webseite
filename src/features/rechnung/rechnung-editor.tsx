@@ -8,15 +8,14 @@ import { DirtySaveBar, useFormular } from "@/components/edit/save-dialog";
 import { ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LEITER } from "@/features/anmeldung/personen";
+import { LEITER, PREISART, type Preisart as Art } from "@/features/anmeldung/personen";
 import { franken, rappenAus, rappenText } from "@/features/planung/tarife";
 import { cn } from "@/lib/utils";
 import { speichern } from "./actions";
 import type { Rechnung } from "./lage";
-import { depotAendern, summe, type Adresse, type Zeile, type Zusatz } from "./rechnen";
+import { depotAendern, mitDepot, summe, type Adresse, type Zeile, type Zusatz } from "./rechnen";
 
-const ARTEN = [["lager", "Lager"], ["skipass", "Skipass"], ["kurtaxe", "Kurtaxe"]] as const;
-type Art = (typeof ARTEN)[number][0];
+const ARTEN = Object.entries(PREISART) as [Art, string][];
 /** Beträge stehen als Text in den Eingaben, damit Halbfertiges beim Tippen stehen bleibt. */
 interface Formular { an: Adresse; frist: string; betraege: Record<Art, string>[]; /** Grund je Person, null = bezahlt normal. */ gratis: (string | null)[]; /** Wessen Kartendepot dabei wegfiel. */ ohneDepot: boolean[]; zusatz: { text: string; betrag: string }[] }
 
@@ -47,8 +46,8 @@ export function RechnungEditor({ rechnung: r, gesperrt, berechnet, depot, leiter
     const vorher = f.gratis[i], gratis = f.gratis.map((g, n) => (n === i ? grund : g)), z = r.zeilen[i];
     if ((vorher === null) === (grund === null)) return setze({ gratis });
     const normal = berechnet[i]?.name === z.name ? berechnet[i] : berechnet.find((b) => b.name === z.name) ?? z;
-    // Nur wer einen Skipass hat, hat ein Depot, und zurück kommt nur, was wirklich wegfiel.
-    const zusatz = grund === null ? (f.ohneDepot[i] ? depotAendern(f.zusatz, 1, depot) : null) : z.skipass.text ? depotAendern(f.zusatz, -1, depot) : null;
+    // Nur wer den Skipass auf dieser Rechnung bezahlt, hat ein Depot (war die Person schon gratis, zählt der berechnete Preis), und zurück kommt nur, was wirklich wegfiel.
+    const zusatz = grund === null ? (f.ohneDepot[i] ? depotAendern(f.zusatz, 1, depot) : null) : mitDepot(z.gratis ? normal : z) ? depotAendern(f.zusatz, -1, depot) : null;
     setze({
       gratis, ohneDepot: f.ohneDepot.map((o, n) => (n === i ? grund !== null && !!zusatz : o)), betraege: f.betraege.map((b, n) => (n !== i ? b : grund === null ? betraegeAus(normal) : { lager: "0", skipass: "0", kurtaxe: "0" })),
       zusatz: zusatz ?? f.zusatz,

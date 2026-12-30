@@ -40,7 +40,7 @@ const mitUmbruch = (text: string) => sicher(text).replace(/\n/g, "<br>");
 export interface PersonKarte { name: string; neben: string; spalten: [symbol: Symbol, was: string, wert: string][]; achtung?: string; marken: string[] }
 
 const marke = (text: string, warnen = false) =>
-  `<span ${warnen ? "" : 'class="m" '}style="display:inline-block;margin:0 5px 5px 0;padding:3px 9px;border-radius:99px;font-size:13px;line-height:1.4;font-weight:bold;white-space:nowrap;${warnen ? "background:#c2410c;border:1px solid #c2410c;color:#ffffff" : `background:#ffffff;border:1px solid #aab4c4;color:${TINTE}`}">${sicher(text)}</span>`;
+  `<span class="${warnen ? "w" : "m"}" style="display:inline-block;margin:0 5px 5px 0;padding:3px 9px;border-radius:99px;font-size:13px;line-height:1.4;font-weight:bold;white-space:nowrap;${warnen ? `padding:2px 8px;border:2px solid #ea580c;color:${WARNUNG}` : `background:#ffffff;border:1px solid #aab4c4;color:${TINTE}`}">${sicher(text)}</span>`;
 
 /** Kurze Hinweise als Marken. Was gefährlich werden kann, steht zuerst und farbig. */
 export const marken = (liste: { text: string; warnen?: boolean }[]): Teil => ({
@@ -123,7 +123,8 @@ ${gestalten(inhalt)}
 ${teile.map((t) => t.html).join("\n")}
 ${gruss ? `<div style="margin-top:16px">${gestalten(gruss)}</div>` : ""}
 </td></tr></table></td></tr></table></body></html>`;
-  const absaetze = (text: string) => sanitizeRichText(text).replace(/<li>/g, "<li>- ").split(/<\/(?:p|li|h2|h3)>/)
+  // Im reinen Text steht die Adresse eines Links dahinter.
+  const absaetze = (text: string) => sanitizeRichText(text).replace(/<a href="([^"]*)"[^>]*>(.*?)<\/a>/g, (_, url: string, wort: string) => { const ziel = url.replace(/^mailto:/i, ""); return wort.includes(ziel) ? wort : `${wort} (${ziel})`; }).replace(/<li>/g, "<li>- ").split(/<\/(?:p|li|h2|h3)>/)
     .map((a) => a.split(/<br\s*\/?>/).map(richTextToPlainText).filter(Boolean).join("\n")).filter(Boolean);
   const text = [titel, ...absaetze(inhalt), ...teile.map((t) => t.text), ...absaetze(gruss)].filter(Boolean).join("\n\n");
   return { html, text };

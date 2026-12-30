@@ -90,7 +90,7 @@ Entferne nach der Auswertung das Verzeichnis des jeweiligen Testlaufs unter `.te
 
 Änderungen laufen über einen Branch und einen Pull Request. Nach erfolgreicher CI übernimmt der Inhaber den Merge.
 
-**Zuletzt vollständig geprüft:** 28. Dezember 2026. Am 29. Dezember nodemailer 10.6.11 nachgezogen. Aufgeschoben: nodemailer 11.x (neuer Adressparser, eigene Prüfung), Alpine 3.25.
+**Zuletzt vollständig geprüft:** 28. Dezember 2026. Am 29. Dezember nodemailer 10.6.11 nachgezogen. Am 30. Dezember minimatch 11.0.25, ausnahmsweise nach fünf Tagen: Die Lücke betrifft nur ESLint, hielt aber die CI an. Aufgeschoben: nodemailer 11.x (neuer Adressparser, eigene Prüfung), Alpine 3.25.
 
 Alle vier Wochen kommt jedes Produkt dran, auch die, die Dependabot prüft: Er meldet neue Versionen, liest aber keine Release Notes. Die Version selbst steht nur in der genannten Datei.
 
@@ -99,9 +99,10 @@ Alle vier Wochen kommt jedes Produkt dran, auch die, die Dependabot prüft: Er m
 | Next.js, React, Tailwind CSS | `package.json` | Dependabot | [Next.js](https://github.com/vercel/next.js/releases), [React](https://github.com/facebook/react/releases), [Tailwind](https://github.com/tailwindlabs/tailwindcss/releases) |
 | Übrige npm-Pakete | `package.json` | Dependabot, `npm audit` in der CI | Changelog des Pakets |
 | Node.js, Alpine | [Dockerfile](../Dockerfile), [pb/Dockerfile](../pb/Dockerfile) | Dependabot | [Node.js](https://nodejs.org/en/blog/release), [Alpine](https://alpinelinux.org/releases/) |
-| Caddy (Testseite) | [compose.test.yml](../compose.test.yml), [testseite.sh](../scripts/testseite.sh) | Dependabot, nur für die erste Datei | [Caddy](https://github.com/caddyserver/caddy/releases) |
+| Caddy (Testseite) | [compose.test.yml](../compose.test.yml) | Dependabot | [Caddy](https://github.com/caddyserver/caddy/releases) |
 | **PocketBase** | [pb/Dockerfile](../pb/Dockerfile) | **niemand** | [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase/releases) |
 | Adresssuche von swisstopo | [api/adresse](../src/app/api/adresse/route.ts) | **niemand**, ohne Version | [Dokumentation](https://docs.geo.admin.ch) |
+| Mailversand über SMTP2GO | [versand.ts](../src/features/post/versand.ts) | **niemand**, ohne Version | [Status](https://status.smtp2go.com), [Dokumentation](https://support.smtp2go.com) |
 | GitHub Actions | [ci.yml](../.github/workflows/ci.yml) | Dependabot | Releases der Action |
 | **Server:** Betriebssystem, Docker, Compose, cloudflared | auf dem Server | **niemand** | [Docker](https://docs.docker.com/engine/release-notes/), [Compose](https://github.com/docker/compose/releases), [cloudflared](https://github.com/cloudflare/cloudflared/releases) |
 

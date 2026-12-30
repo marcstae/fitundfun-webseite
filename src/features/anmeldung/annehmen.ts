@@ -7,7 +7,7 @@ import { telefonAnzeige } from "@/lib/telefon";
 import { absaetze, betreffZeile, GRUSS, knopfTeil, mailInhalt, marken, notiz, personenKarten, zeilen, type Mail, type PersonKarte } from "@/features/post/mail";
 import { anmeldungPdf } from "./anmeldung-pdf";
 import { besonderes } from "./besonderes";
-import { alterAm, anrede, aufenthaltText, aufzaehlen, LEITER, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
+import { alterAm, anrede, aufenthaltText, aufzaehlen, jahre, LEITER, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
 
 export const lagerAngaben = (lager: LagerRecord) => ({
   jahr: lager.jahr, titel: "fit&fun Familienlager", zeitraum: formatZeitraum(lager.datum_von, lager.datum_bis),
@@ -26,7 +26,7 @@ const dateiname = (jahr: number, name: string) =>
   `Anmeldung-${jahr}-${name.normalize("NFD").replace(/[^A-Za-z0-9 -]/g, "").trim().replace(/\s+/g, "-") || "Familie"}.pdf`;
 
 const personKarte = (p: Person, lager: Lager): PersonKarte => ({
-  name: `${p.vorname} ${p.nachname}`, neben: `${alterAm(p.geburtsdatum, lager.von)} Jahre`,
+  name: `${p.vorname} ${p.nachname}`, neben: jahre(alterAm(p.geburtsdatum, lager.von)),
   spalten: [
     ["kalender", "Im Lager", aufenthaltText(p, lager).replace(/(?<!,) (?!Sa|So|Mo|Di|Mi|Do|Fr)/g, "\u00a0")],
     ["piste", "Auf der Piste", p.sport ? `${SPORT[p.sport]}${p.niveau ? `, ${NIVEAU[p.niveau].toLowerCase()}` : ""}` : "–"],

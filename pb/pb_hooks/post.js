@@ -34,7 +34,11 @@ function ergebnis(id, { status, fehler, warten, an }) {
     const mail = tx.findRecordById("post", id);
     if (mail.getString("status") !== "sendet") return;
     // Während des Versands storniert und nicht hinausgegangen: kein weiterer Versuch.
-    if (!mail.getString("naechster") && ["wartend", "fehler"].includes(status)) return tx.delete(mail);
+    if (!mail.getString("naechster") && ["wartend", "fehler"].includes(status)) {
+      tx.delete(mail);
+      if (mail.getString("bezug_art") === "rechnungen") nieBekommen(tx, mail.getString("bezug"));
+      return;
+    }
     mail.set("status", status);
     mail.set("fehler", String(fehler || "").slice(0, 500));
     if (status === "gesendet") mail.set("gesendet", new Date());
@@ -58,6 +62,18 @@ function einlegen(tx, mail, art, bezug) {
   tx.save(record);
 }
 
+/**
+ * Rechnung ohne Mail: Die Familie hat sie nie bekommen. Als «verschickt» stünde sie sonst unter den offenen Zahlungen, nach
+ * einer neuen Zusage käme keine mehr, und die nächste nennte sie als ersetzt.
+ */
+function nieBekommen(tx, id) {
+  const rechnung = tx.findRecordById("rechnungen", id);
+  if (!rechnung.getString("gesendet") || tx.countRecords("post", $dbx.hashExp({ bezug: id }))) return;
+  rechnung.set("status", "storniert");
+  rechnung.set("gesendet", "");
+  tx.save(rechnung);
+}
+
 /** Storniert: Was noch nicht hinausging, bleibt da. Was gerade verschickt wird, bekommt ohne `naechster` keinen weiteren Versuch. */
 function zuruecknehmen(tx, art, bezug) {
   for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && status = "sendet"', "", 0, 0, { art, bezug })) {
@@ -65,6 +81,7 @@ function zuruecknehmen(tx, art, bezug) {
     tx.save(mail);
   }
   for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && (status = "wartend" || status = "fehler")', "", 0, 0, { art, bezug })) tx.delete(mail);
+  if (art === "rechnungen") nieBekommen(tx, bezug);
 }
 
 /** E-Mail-Adresse berichtigt: Was noch nicht hinausging, geht an die neue. */

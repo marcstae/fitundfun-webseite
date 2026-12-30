@@ -9,8 +9,9 @@ import { schritte } from "@/features/planung/stand";
 import { rechnungenLaden } from "@/features/rechnung/queries";
 import { rundmailsListe } from "@/features/rundmail/queries";
 import { franken } from "@/features/planung/tarife";
-import { formatTag, formatZeitraum, tageBis } from "@/lib/datum";
+import { formatZeitpunkt, formatZeitraum, tageBis } from "@/lib/datum";
 import { lagerPfad } from "@/lib/pfade";
+import { mehrzahl as zahl } from "@/lib/utils";
 import { BEREICHE, type Bereich } from "./bereiche";
 import { LagerMarke } from "./marke";
 
@@ -33,8 +34,6 @@ export default async function AdminDashboard() {
     </div>
   );
 }
-
-const zahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
 
 async function Lagerkarte({ id }: { id: string }) {
   const [daten, inhalt, rechnungsdaten, rundmails] = await Promise.all([lageLaden(id), lagerBearbeiten(id), rechnungenLaden(id), rundmailsListe(id)]);
@@ -60,7 +59,7 @@ async function Lagerkarte({ id }: { id: string }) {
       offen: [[zuPruefen, "zu prüfen"], [bereit, "bereit zum Senden"], [verschieden(post[1]), "Mail nicht angekommen"], [ueberfaellig, "überfällig"]],
     },
     emails: {
-      text: [letzte ? `Zuletzt «${letzte.betreff}» am ${formatTag(letzte.gesendet)}` : "Noch keine verschickt", entwuerfe && zahl(entwuerfe, "Entwurf", "Entwürfe")].filter(Boolean).join(", "),
+      text: [letzte ? `Zuletzt «${letzte.betreff}» am ${formatZeitpunkt(letzte.gesendet)}` : "Noch keine verschickt", entwuerfe && zahl(entwuerfe, "Entwurf", "Entwürfe")].filter(Boolean).join(", "),
       offen: [[post[2].length, "nicht angekommen"]],
     },
   };

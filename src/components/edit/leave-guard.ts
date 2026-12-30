@@ -17,7 +17,8 @@ function beforeUnload(event: Event) {
 function onClick(event: MouseEvent) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const ziel = (event.target as Element | null)?.closest?.('a[href]:not([target="_blank"]), [data-leave-guard]');
-  if (!ziel) return;
+  // Ein Link im Textfeld wird bearbeitet, nicht geöffnet.
+  if (!ziel || (ziel as HTMLElement).isContentEditable) return;
   // Die Seite ist schon offen: nichts zu verlassen. Next.js behielte das Formular, aber der Schutz wäre danach aus.
   if ((ziel as HTMLAnchorElement).href === window.location.href) return event.preventDefault();
   if (window.confirm(VERWERFEN)) verlassen = true;
@@ -73,6 +74,7 @@ export const verlassenErlaubt = () => !offeneFormulare || window.confirm(VERWERF
  */
 export function danachWechseln(wechseln: () => void) {
   // Ohne ungespeicherte Änderungen räumt niemand auf, auch wenn im Verlauf noch ein alter Eintrag steht.
-  if (!offeneFormulare || !window.history.state?.leaveGuard) return wechseln();
+  // Und nach «Verwerfen» auch nicht, etwa wenn ein Link nur das Mailprogramm geöffnet hat.
+  if (!offeneFormulare || verlassen || !window.history.state?.leaveGuard) return wechseln();
   window.addEventListener("popstate", () => setTimeout(wechseln), { once: true });
 }

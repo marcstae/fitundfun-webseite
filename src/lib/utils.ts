@@ -5,6 +5,9 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** «1 Tag», «6 Tage» */
+export const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+
 // Handy-Menü als Blatt von unten, Werte wie Vaul (Radix-Drawer von Emil Kowalski).
 /** Versatz beim Ziehen: nach unten 1:1, nach oben gedämpft wie ein Gummiband. */
 export function blattVersatz(dy: number): number {

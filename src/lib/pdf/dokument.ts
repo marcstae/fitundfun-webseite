@@ -114,8 +114,10 @@ export function pdfDokument({ quer = false, titel, lager, zeitraum }: { quer?: b
     if (y + zeilen.length * 16 + 43 > doc.page.height - 40) seite();
     y += 9;
     const x = RAND + breite() - 230;
+    // Lange Beschreibungen brauchen links mehr Platz. Alle beginnen am selben Ort.
+    const platz = Math.min(breite() - 90, Math.max(140, ...zeilen.map(([text]) => doc.font("normal").fontSize(10).widthOfString(text) + 8)));
     for (const [text, betrag] of zeilen) {
-      zeile(text, x, y, 140, { farbe: FARBE.grau });
+      zeile(text, x + 140 - platz, y, platz, { farbe: FARBE.grau });
       zeile(betrag, x + 140, y, 90, { groesse: 10.5, rechts: true });
       y += 16;
     }

@@ -31,7 +31,7 @@ const VON = "2098-02-01", BIS = "2098-02-08"; // Samstag bis Samstag
 const person = (vorname, neu = {}) => ({ vorname, nachname: "Muster", geburtsdatum: "17.4.1981", anreise: VON, abreise: BIS, sport: "ski", niveau: "mittel", skipass_von: "2098-02-02", skipass_bis: "2098-02-07", ausweis: false, vegetarisch: false, allergien: "", leiter: false, ...neu });
 const angaben = (email, personen = [person("Petra")], neu = {}) => ({ kontakt: { vorname: "Petra", nachname: "Muster", strasse: "Musterweg 12", plz: "5000", ort: "Aarau", email, telefon: "079 000 00 00" }, personen, bemerkung: "", ...neu });
 const melden = (daten, { schluessel = randomUUID(), kopf = {}, jahr = 2098 } = {}) => fetch(W + "/api/anmeldung", {
-  method: "POST", headers: { "Content-Type": "application/json", Origin: W, Cookie: cookie, ...kopf }, body: JSON.stringify({ jahr, schluessel, angaben: daten }),
+  method: "POST", headers: { "Content-Type": "application/json", Origin: W, Cookie: cookie, "CF-Connecting-IP": "198.51.100.8", ...kopf }, body: JSON.stringify({ jahr, schluessel, angaben: daten }),
 });
 const anzahl = (wo = "") => Number(sql(`select count(*) from anmeldungen a join lager l on l.id=a.lager where l.jahr=2098 ${wo}`));
 const postZu = (an) => sql(`select status||'|'||versuche||'|'||fehler from post where an='${an}' order by created desc limit 1`).split("|");
@@ -82,11 +82,12 @@ try {
   // ---------------- PocketBase ist öffentlich erreichbar ----------------
   const familie = { Authorization: (await pb("POST", "collections/users/auth-with-password", { identity: "familie@fitundfun.local", password: lies("fam-secret") }, {})).daten.token };
   assert.ok(familie.Authorization);
-  for (const kopf of [{}, familie]) for (const sammlung of ["anmeldungen", "post", "lagerplanung", "rechnungen", "adressen", "rundmails", "exporte"]) {
+  const fremdeAbgewiesen = async () => { for (const kopf of [{}, familie]) for (const sammlung of ["anmeldungen", "post", "lagerplanung", "rechnungen", "adressen", "rundmails", "exporte"]) {
     const liste = await pb("GET", `collections/${sammlung}/records`, undefined, kopf);
     assert.ok(liste.status >= 400 || liste.daten.totalItems === 0, `${sammlung} lesbar`);
     assert.ok((await pb("POST", `collections/${sammlung}/records`, { lager }, kopf)).status >= 400, `${sammlung} beschreibbar`);
-  }
+  } };
+  await fremdeAbgewiesen();
   for (const [m, pfad] of [["GET", `anmeldung/${lager}`], ["POST", "anmeldung"], ["PUT", `anmeldung/${lager}`], ["POST", "post/naechste"], ["PUT", `post/${lager}`], ["POST", `post/${lager}/nochmals`], ["POST", `post/${lager}/angekommen`], ["GET", `post/${lager}/pdf`], ["POST", "rechnung"], ["PUT", `rechnung/${lager}`], ["DELETE", `rechnung/${lager}`], ["POST", `rechnung/${lager}/nummer`], ["POST", `rechnung/${lager}/senden`], ["POST", `anmeldung/${lager}/bestaetigen`], ["POST", `anmeldung/${lager}/status`], ["POST", `export/${lager}`], ["POST", `rechnung/${lager}/status`], ["POST", `rundmail/${lager}/senden`]]) {
     assert.equal((await pb(m, pfad, m === "GET" ? undefined : {}, familie)).status, 403, `${m} ${pfad}`);
   }
@@ -131,7 +132,9 @@ try {
   const csv = Buffer.from(await (await fetch(`${W}/api/anmeldung/export?lager=${lager}`, { headers: editor })).arrayBuffer()).toString("utf8");
   assert.equal(csv.split("\r\n").length, 17, "Kopf, eine und fünfzehn Personen");
   assert.ok(csv.includes(`"'=HYPERLINK(""https://example.invalid"")"`) && csv.startsWith("\uFEFF"));
-  assert.ok((await fetch(`${W}/api/anmeldung/export?lager=${lager}`, { redirect: "manual" })).status !== 200);
+  assert.ok(csv.includes('"+41 79 000 00 00"') && !csv.includes('"079'), "Excel lässt bei «0791234567» die Null weg");
+  assert.deepEqual(await folge(`/api/anmeldung/export?lager=${lager}`), [307, "/login?redirect=/admin"], "ohne Sitzung zum Login");
+  assert.equal((await fetch(`${W}/api/anmeldung/export?lager=abcdefghijklmno`, { headers: editor })).status, 404);
   // Excel-Version: gleicher Inhalt, gleiche Nummer. Jede Änderung ergibt eine neue.
   const version = async () => (await fetch(`${W}/api/anmeldung/export?lager=${lager}`, { headers: editor })).headers.get("content-disposition").match(/Anmeldungen-2098-Version-(\d+)\.csv/)?.[1];
   assert.deepEqual([await version(), await version()], ["1", "1"]);
@@ -167,6 +170,15 @@ try {
   schreiben("update post set naechster='2020-01-01 00:00:00.000Z' where status='wartend'");
   await anstossen();
   assert.ok(await bis(() => postZu("passwort@example.ch")[0] === "gesendet"));
+  // Der Mailserver bricht vor der Begrüssung ab: Sicher ist nichts hinausgegangen, also später nochmals.
+  post.abweisen = 2;
+  assert.equal((await melden(angaben("abgewiesen@example.ch"))).status, 200);
+  assert.ok(await bis(() => postZu("abgewiesen@example.ch")[0] === "wartend" && /nicht erreichbar/.test(postZu("abgewiesen@example.ch")[2])));
+  assert.ok(await bis(() => post.abweisen === 0));
+  schreiben("update post set naechster='2020-01-01 00:00:00.000Z' where status='wartend'");
+  await anstossen();
+  assert.ok(await bis(() => postZu("abgewiesen@example.ch")[0] === "gesendet"));
+  assert.equal(post.mails.filter((m) => m.to[0] === "abgewiesen@example.ch").length, 1);
   // Der Webserver fällt mitten im Versand aus.
   schreiben("update post set status='sendet', updated='2020-01-01 00:00:00.000Z' where an='petra@example.ch'");
   await anstossen();
@@ -355,11 +367,68 @@ try {
   await klick("Ganze Woche");
   await klick("Weiter");
   assert.match(await text(), /Ganze Woche, Ski, Skipass 6 Tage/);
+  // Bereit zum Absenden, mit eigener Kennung. Danach ändert sich etwas, während das Formular offen ist.
+  const bereitMit = async (email) => {
+    await js(`localStorage.setItem("fitundfun-anmeldung-2098", ${JSON.stringify(JSON.stringify({ schluessel: randomUUID(), ...angaben(email, [person("Petra", { geburtsdatum: "17.04.1981" })]), schritt: 2, offen: -1 }))})`);
+    await geh("/lager/2098/anmeldung");
+    assert.ok(await bis(async () => /Anmeldung absenden/.test(await text())));
+    await b.hydriert("form");
+  };
+  const angekommen = async (email) => { assert.ok(await bis(async () => /die Anmeldung ist eingegangen/.test(await text())), email); assert.ok(await bis(() => postZu(email)[0] === "gesendet")); };
+  // Neues Lagerpasswort: Die Familie gibt es im Formular ein und kann absenden.
+  await bereitMit("zugang@example.ch");
+  await send("Network.setCookie", { name: cname, value: "alt", url: W });
+  await klick("Anmeldung absenden");
+  assert.ok(await bis(async () => /Bitte gib das Lagerpasswort nochmals ein/.test(await text())));
+  await klick("Lagerpasswort eingeben");
+  assert.ok(await bis(() => js("!!document.querySelector('[role=dialog] input[name=password]')")));
+  await b.tippen("[role=dialog] input[name=password]", "falsch");
+  await klick("Freischalten");
+  assert.ok(await bis(async () => /Das Lagerpasswort ist nicht korrekt/.test(await text())), "es wird wirklich geprüft");
+  await b.ersetzen("[role=dialog] input[name=password]", lies("lager-pw"));
+  await klick("Freischalten");
+  assert.ok(await bis(async () => !(await js("!!document.querySelector('[role=dialog]')")) && !/Lagerpasswort/.test(await text())), "danach verschwindet die Aufforderung");
+  assert.equal(anzahl("and json_extract(a.kontakt,'$.email')='zugang@example.ch'"), 0, "Freischalten sendet nichts ab");
+  // Während des Sendens ist das Formular gesperrt: Was dann noch dazukäme, ginge verloren.
+  await js("(() => { const echt = window.fetch; window.fetch = async (u, o) => { if (String(u) === '/api/anmeldung') await new Promise((r) => { window.weiterSenden = r; }); return echt(u, o); }; })()");
+  await klick("Anmeldung absenden");
+  assert.ok(await bis(() => js("!!window.weiterSenden")));
+  assert.ok(await js("(() => { const e = document.getElementById('bemerkung'); e.focus(); return document.activeElement !== e; })()"), "gesperrt");
+  await js("window.weiterSenden()");
+  await angekommen("zugang@example.ch");
+  // «Zurück» nach «Weitere Familie anmelden»: Es gibt noch keine Personen, also beginnt es beim Kontakt.
+  await bereitMit("zurueck@example.ch");
+  await klick("Ändern: 1 Person"); await klick("Weiter");
+  await klick("Anmeldung absenden");
+  await angekommen("zurueck@example.ch");
+  await klick("Weitere Familie anmelden");
+  await js("history.back()"); await sleep(400);
+  assert.ok(await js("!!document.getElementById('kontakt.vorname')"));
+  // Das Lager wird kürzer: Das Formular zeigt den neuen Zeitraum und sagt, was zu prüfen ist.
+  const lagerSetzen = async (daten) => { assert.equal((await pb("PATCH", `collections/lager/records/${lager}`, daten)).status, 200); await erneuern(); };
+  await bereitMit("kuerzer@example.ch");
+  await lagerSetzen({ datum_bis: "2098-02-07" });
+  await klick("Anmeldung absenden");
+  assert.ok(await bis(async () => /Einige Angaben passen nicht mehr/.test(await text()) && /An- und Abreise wählen/.test(await text())));
+  assert.ok(await bis(() => js("(() => { const r = document.activeElement.id === 'personen.0.anreise' && document.activeElement.getBoundingClientRect(); return r && r.top >= 0 && r.bottom <= innerHeight; })()")), "springt zum Feld, sobald es da ist");
+  await klick("Ganze Woche"); await klick("Weiter");
+  await js("history.back()");
+  assert.ok(await bis(() => js("!!document.querySelector('[aria-label=Bearbeiten], [id^=\"personen.\"]')")), "Zurück-Taste führt trotz Neuladen zu den Personen");
+  await klick("Weiter");
+  await klick("Anmeldung absenden");
+  await angekommen("kuerzer@example.ch");
+  await lagerSetzen({ datum_bis: BIS });
+  // Zurück in den Entwurf: Die Anmeldung ist geschlossen, das ist kein Netzfehler.
+  await bereitMit("entwurf@example.ch");
+  await lagerSetzen({ status: "entwurf" });
+  await klick("Anmeldung absenden");
+  assert.ok(await bis(async () => /Die Anmeldung ist inzwischen geschlossen/.test(await text())));
+  await lagerSetzen({ status: "veroeffentlicht" });
+  for (const email of ["zugang", "zurueck", "kuerzer"]) schreiben(`delete from post where bezug in (select id from anmeldungen where json_extract(kontakt,'$.email')='${email}@example.ch'); delete from anmeldungen where json_extract(kontakt,'$.email')='${email}@example.ch'`);
   await js("localStorage.clear()");
-  assert.equal(konsole.filter((z) => !/409/.test(JSON.stringify(z))).length, 0);
-  konsole.length = 0; // die gewollte Ablehnung
-  assert.deepEqual(konsole, []);
-  ok("Formular: Fehler, Neuladen, Zurück-Taste, Funkloch und Doppelklick bei 320 bis 430 px");
+  assert.equal(konsole.filter((z) => !/40[149]|422/.test(JSON.stringify(z))).length, 0);
+  konsole.length = 0; // die gewollten Ablehnungen
+  ok("Formular: Fehler, Neuladen, Zurück-Taste, Funkloch, Doppelklick, neues Lagerpasswort und geändertes Lager");
 
   const [name, ...rest] = lies("ed-cookie").split("=");
   await send("Network.setCookie", { name, value: rest.join("="), url: W });
@@ -381,7 +450,37 @@ try {
   assert.ok(await bis(() => sql(`select json_extract(kontakt,'$.ort') from anmeldungen where id='${eintrag}'`) === "Baden"));
   assert.equal(Number(sql(`select json_array_length(pdf) from anmeldungen where id='${eintrag}'`)), 3, "Original und zwei neue Fassungen");
   assert.deepEqual(konsole, []);
-  ok("Cockpit-Liste und Korrektur: Hinweise sichtbar, das Original des PDFs bleibt");
+  // Das Lager wird kürzer, und die gekürzten Tage stimmen schon: Speichern geht trotzdem, sonst bliebe die Rechnung blockiert.
+  const vorKuerzen = sql(`select personen from anmeldungen where id='${eintrag}'`), abreiseE = () => sql(`select json_extract(personen,'$[0].abreise') from anmeldungen where id='${eintrag}'`);
+  await lagerSetzen({ datum_bis: "2098-02-07" });
+  schreiben(`update anmeldungen set personen=json_set(personen,'$[0].skipass_bis','2098-02-06') where id='${eintrag}'`);
+  await geh(`${L}/anmeldungen/${eintrag}?aendern=1`);
+  await b.hydriert("#notiz");
+  assert.match(await text(), /Neuer Zeitraum des Lagers/);
+  await klick("Speichern");
+  assert.ok(await bis(() => abreiseE() === "2098-02-07"));
+  assert.ok(await bis(() => js("location.search === ''")));
+  await lagerSetzen({ datum_bis: BIS });
+  schreiben(`update anmeldungen set personen='${vorKuerzen.replace(/'/g, "''")}' where id='${eintrag}'`);
+  // Die Sitzung läuft ab, während jemand tippt: Die Eingaben bleiben, und nach dem Anmelden in einem anderen Tab geht es weiter.
+  await geh(`${L}/anmeldungen/${eintrag}?aendern=1`);
+  await b.hydriert("#notiz");
+  await setze("notiz", "Lange getippt");
+  await send("Network.deleteCookies", { name, url: W });
+  await klick("Speichern");
+  assert.ok(await bis(async () => /Du bist nicht mehr angemeldet\. Deine Eingaben sind noch da/.test(await text())));
+  assert.deepEqual([await js("location.pathname"), await wert("notiz")], [`${L}/anmeldungen/${eintrag}`, "Lange getippt"]);
+  await send("Network.setCookie", { name, value: rest.join("="), url: W });
+  // Nach dem Speichern bleibt das Formular gesperrt, bis die Ansicht da ist: Nachgetragenes ginge sonst still verloren.
+  await js("(() => { window.offenGesehen = 0; const uhr = setInterval(() => { const e = document.getElementById('notiz'); if (!e) return clearInterval(uhr); if (document.body.innerText.includes('Gespeichert ✓') && !e.closest('[inert]')) window.offenGesehen++; }, 40); })()");
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 400, downloadThroughput: -1, uploadThroughput: -1 });
+  await klick("Speichern");
+  assert.ok(await bis(() => sql(`select notiz from anmeldungen where id='${eintrag}'`) === "Lange getippt"));
+  assert.ok(await bis(() => js("location.search === ''")));
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  assert.ok((await js("window.offenGesehen")) <= 2, "höchstens einen Augenblick offen");
+  konsole.length = 0;
+  ok("Cockpit-Liste und Korrektur: Hinweise sichtbar, das Original des PDFs bleibt, abgelaufene Sitzung verliert nichts");
 
   // ---------------- Nächstes Lager einrichten ----------------
   naechstes = (await pb("POST", "collections/lager/records", { jahr: 2099, titel: "Lager 2099", datum_von: "2099-02-07", datum_bis: "2099-02-14", status: "entwurf" })).daten.id;
@@ -872,10 +971,8 @@ try {
   assert.equal((await rufe(`/${bezahlte}/status`, { status: "storniert", von: "entwurf" })).status, 409, "ein altes Fenster storniert nichts Verschicktes");
   assert.equal((await rufe(`/${bezahlte}/status`, { status: "gesendet", von: "bezahlt" })).status, 204);
   assert.equal((await rufe(`/${bezahlte}/status`, { status: "storniert", von: "entwurf" })).status, 409, "auch nicht, wenn sie noch offen ist");
-  const petraPost = sql(`select id from post where bezug='${petra}'`), postStand = (s) => schreiben(`update post set status='${s}', naechster='2099-01-01 00:00:00.000Z' where id='${petraPost}'`);
-  postStand("wartend");
   assert.equal((await rufe(`/${petra}/status`, { status: "storniert", von: "gesendet" })).status, 204);
-  assert.equal(sql(`select count(*) from post where bezug='${petra}'`), "0", "Storniert, bevor der Mailserver wieder da war: Die Mail geht nicht mehr hinaus");
+  assert.equal(sql(`select count(*) from post where bezug='${petra}'`), "1", "Was ankam, bleibt sichtbar");
   // Von selbst entsteht kein Ersatz, ein Storno ist ein Entscheid.
   await geh(`${L}/rechnungen`); await sleep(900);
   assert.equal(rechnung("status", "petra@example.ch"), "storniert");
@@ -910,8 +1007,38 @@ try {
   assert.ok(await bis(() => rechnung("status", "petra@example.ch") === "gesendet"));
   assert.ok(await bis(() => /Sie ersetzt die Rechnung 2098-001/.test(post.mails.at(-1).text_body) && post.mails.at(-1).to[0] === "neu-petra@example.ch"));
   adresseSetzen("petra@example.ch");
+  await geh(`${L}/rechnungen/${letzte}`);
+  assert.doesNotMatch(await text(), /seither geändert/, "nur die E-Mail-Adresse berichtigt: An der Rechnung ändert das nichts");
+  // Die Mail wartet noch auf den Mailserver, da sagt die Familie ab: Sie geht nicht mehr hinaus, und die Rechnung gilt nicht als verschickt.
+  const neuZugesagt = async () => { assert.equal((await wieder("angemeldet")).status, 204); schreiben(`update anmeldungen set bestaetigt=strftime('%Y-%m-%d %H:%M:%fZ','now','+1 second') where id='${eintrag}'`); };
+  schreiben(`update post set status='wartend', naechster='2099-01-01 00:00:00.000Z' where bezug='${letzte}'`);
+  assert.equal((await wieder("storniert")).status, 204);
+  assert.deepEqual([sql(`select count(*) from post where bezug='${letzte}'`), sql(`select status||'|'||gesendet from rechnungen where id='${letzte}'`)], ["0", "storniert|"]);
+  // Dasselbe, wenn gerade ein Versuch läuft, der danach scheitert.
+  schreiben(`update rechnungen set status='gesendet', gesendet='2098-01-01 00:00:00.000Z' where id='${letzte}'; insert into post (id,an,betreff,html,text,bezug_art,bezug,status,versuche,naechster,created,updated) values ('unterwegsrechng','petra@example.ch','x','x','x','rechnungen','${letzte}','sendet',1,'2020-01-01 00:00:00.000Z',strftime('%Y-%m-%d %H:%M:%fZ','now'),strftime('%Y-%m-%d %H:%M:%fZ','now'))`);
+  assert.equal((await wieder("angemeldet")).status, 204);
+  assert.equal((await wieder("storniert")).status, 204);
+  assert.equal(sql(`select status from rechnungen where id='${letzte}'`), "gesendet", "noch offen, ob sie ankommt");
+  assert.equal((await pb("PUT", "post/unterwegsrechng", { status: "wartend", warten: 1, fehler: "später" }, intern)).status, 204);
+  assert.deepEqual([sql(`select count(*) from post where bezug='${letzte}'`), sql(`select status||'|'||gesendet from rechnungen where id='${letzte}'`)], ["0", "storniert|"]);
+  // Kommt sie doch, entsteht mit der neuen Zusage ein Entwurf. Er ersetzt die letzte Rechnung, welche die Familie wirklich bekam.
+  await neuZugesagt();
+  await geh(`${L}/rechnungen`);
+  assert.ok(await bis(() => rechnung("status", "petra@example.ch") === "entwurf"));
+  const doch = rechnung("id", "petra@example.ch");
+  await geh(`${L}/rechnungen/${doch}`);
+  await b.hydriert("#frist");
+  await klick("Geprüft");
+  assert.ok(await bis(() => rechnung("geprueft", "petra@example.ch") !== ""));
+  await geh(`${L}/rechnungen/${doch}`);
+  await b.hydriert("#frist");
+  await klick("Senden");
+  assert.ok(await bis(() => /Sie ersetzt die Rechnung 2098-001/.test(post.mails.at(-1).text_body) && sql(`select status from post where bezug='${doch}'`) === "gesendet"));
+  assert.equal((await wieder("storniert")).status, 204);
+  assert.equal(sql(`select status from rechnungen where id='${doch}'`), "gesendet", "Angekommenes storniert nur die Lagerleitung");
+  await neuZugesagt();
   assert.deepEqual(konsole, []);
-  ok("Bezahlt, wieder offen, storniert und neu: Die neue Rechnung nennt die ersetzte");
+  ok("Bezahlt, wieder offen, storniert und neu: Die neue Rechnung nennt die ersetzte, eine abgesagte Familie bekommt keine mehr");
 
   // ---------------- Adressen und Rundmails ----------------
   await geh("/admin/adressen");
@@ -935,7 +1062,16 @@ try {
   await klick("Zur Anmeldung");
   await klick("Noch nicht Angemeldete");
   assert.ok(await bis(() => js("document.querySelector('iframe').contentDocument.documentElement.innerHTML.includes('/lager/2098/anmeldung') && document.querySelector('iframe').contentDocument.documentElement.innerHTML.includes('Bald ist Lager') && document.querySelector('iframe').contentDocument.documentElement.innerHTML.includes('Liebe Grüsse<br')")), "Vorschau folgt den Eingaben, der Gruss steht schon da");
+  // Den Knopf in der Vorschau ausprobieren: Er führt nirgends hin, sonst bliebe das Speichern danach hängen.
+  const verlauf = await js("history.length");
+  await js("document.querySelector('iframe').contentDocument.querySelector('a[href*=\"/anmeldung\"]').click()"); await sleep(500);
+  assert.deepEqual([await js("history.length"), await js("document.querySelector('iframe').contentDocument?.body.innerText.includes('Bald ist Lager')")], [verlauf, true]);
+  // Während des Speicherns ist das Formular gesperrt, sonst entstünde ein zweiter Entwurf.
+  const rundmails = () => sql(`select count(*) from rundmails where lager='${lager}'`), gesperrt = () => js("!!document.getElementById('betreff')?.closest('[inert]')");
+  await js("(() => { const echt = window.fetch; window.fetch = async (u, o) => { if (String(u).includes('/api/cockpit/rundmails')) await new Promise((r) => { window.weiterSpeichern = r; }); return echt(u, o); }; })()");
   await klick("Speichern");
+  assert.ok(await bis(gesperrt));
+  await js("window.weiterSpeichern()");
   assert.ok(await bis(() => js(`location.pathname.startsWith("${L}/emails/") && /\\/[a-z0-9]{15}$/.test(location.pathname)`)));
   const rund = await js("location.pathname.split('/').pop()");
   await b.hydriert("#betreff");
@@ -948,6 +1084,19 @@ try {
   assert.ok(await bis(() => post.mails.length === vorTest + 1));
   assert.deepEqual([post.mails.at(-1).to[0], post.mails.at(-1).subject], ["leitung@example.ch", "Test: Einladung <Lager>"]);
   assert.equal(sql(`select status from rundmails where id='${rund}'`), "entwurf");
+  assert.equal(rundmails(), "1");
+  // Die Testmail kam nicht an, jemand tippt weiter und versucht es ohne Netz nochmals: Der Text bleibt.
+  schreiben(`update post set status='fehler' where bezug='${rund}'`);
+  await geh(`${L}/emails/${rund}`);
+  await b.hydriert("#betreff");
+  await setze("betreff", "Noch nicht gespeichert");
+  await js("window.prompt = () => 'leitung@example.ch'");
+  await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+  await klick("Nochmals senden");
+  assert.ok(await bis(async () => /Keine Verbindung/.test(await text())));
+  assert.equal(await wert("betreff"), "Noch nicht gespeichert");
+  await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  schreiben(`update post set status='gesendet' where bezug='${rund}'`);
   await geh(`${L}/emails/${rund}`);
   await b.hydriert("#betreff");
   // Während die Seite offen ist, kommt eine Adresse dazu: zuerst zeigen, nicht einfach mitschicken.
@@ -1014,6 +1163,27 @@ try {
   assert.ok(await bis(() => postZu("rundmail@example.ch")[0] === "gesendet"));
   ok("Tageslimit: Der Rest einer Rundmail wartet, bis wieder Platz ist");
 
+  // Falsches Lager erwischt und gelöscht: Was noch wartet, geht nicht mehr hinaus. Verschicktes zählt bis in die Nacht fürs Tageslimit.
+  const falsches = (await pb("POST", "collections/lager/records", { jahr: 2097, titel: "Lager 2097", status: "entwurf" })).daten.id;
+  const falscheMail = (await pb("POST", "collections/rundmails/records", { lager: falsches, status: "gesendet", betreff: "Falsch", gruppe: "alle" })).daten.id, zuFalsch = () => sql(`select group_concat(status) from (select status from post where bezug='${falscheMail}' order by status)`);
+  for (const [i, s] of ["wartend", "fehler", "sendet", "gesendet"].entries()) schreiben(`insert into post (id,an,betreff,html,text,bezug_art,bezug,status,naechster,created,updated) values ('falschrundmail${i}','x@example.ch','Falsch','x','x','rundmails','${falscheMail}','${s}','2099-01-01 00:00:00.000Z',strftime('%Y-%m-%d %H:%M:%fZ','now'),strftime('%Y-%m-%d %H:%M:%fZ','now'))`);
+  assert.ok((await cockpitRuf(`lager/${falsches}`, "DELETE")).ok);
+  assert.equal(sql(`select count(*) from rundmails where id='${falscheMail}'`), "0");
+  assert.equal(zuFalsch(), "gesendet,sendet");
+  assert.equal((await pb("PUT", "post/falschrundmail2", { status: "wartend", warten: 1, fehler: "später" }, intern)).status, 204);
+  assert.equal(zuFalsch(), "gesendet", "auch kein zweiter Versuch");
+  schreiben("update post set updated='2020-01-01 00:00:00.000Z' where id='falschrundmail3'");
+  const uebrigeRundpost = () => sql(`select count(*) from post where bezug='${rund}'`), vorNacht = uebrigeRundpost();
+  assert.equal((await pb("POST", "crons/anmeldungen_aufraeumen")).status, 204);
+  assert.ok(await bis(() => zuFalsch() === ""), "danach bleibt keine Adresse übrig");
+  assert.equal(uebrigeRundpost(), vorNacht);
+  ok("Lager gelöscht: Seine wartenden Rundmails gehen nicht mehr hinaus");
+
+  // Jetzt gibt es überall Einträge: Lesen darf sie weiterhin niemand von aussen.
+  assert.ok(["anmeldungen", "post", "lagerplanung", "rechnungen", "adressen", "rundmails", "exporte"].every((s) => sql(`select count(*) from ${s}`) !== "0"));
+  await fremdeAbgewiesen();
+  ok("Auch mit Einträgen in jeder Sammlung kommen Fremde und das Familienkonto an nichts heran");
+
   // ---------------- Altes Backup ----------------
   assert.ok((await cockpitRuf("backup", "POST")).ok);
   assert.ok(await bis(async () => (await (await cockpitRuf("backup", "GET")).json()).backups.length > 0, 30000));
@@ -1025,10 +1195,12 @@ try {
   assert.doesNotMatch(await text(), /Neuer als dieses Backup/);
   await sleep(1100);
   assert.equal((await melden(angaben("nach-backup@example.ch"))).status, 200);
+  // Im Backup noch ein Entwurf, erst danach verschickt: Eingespielt ginge die Rechnung ein zweites Mal hinaus.
+  schreiben(`update rechnungen set gesendet=strftime('%Y-%m-%d %H:%M:%fZ','now') where id='${petra}'`);
   await geh("/admin/backups");
   assert.ok(await bis(() => js(`!!${neuestes}`)));
   await js(`${neuestes}.click()`);
-  assert.ok(await bis(async () => /Neuer als dieses Backup und danach weg: Anmeldungen \(1\)\./.test(await text())));
+  assert.ok(await bis(async () => /Neuer als dieses Backup und danach weg: Anmeldungen \(1\), Rechnungen \(1\)\./.test(await text())));
   // Dieselbe Datei hochgeladen: neues Datum, alter Inhalt. Die Liste darf sie nicht für aktuell halten.
   const ordner = join(S, "pb_data/backups"), datei = readdirSync(ordner).find((n) => n.startsWith("manuell_"));
   copyFileSync(join(ordner, datei), join(ordner, "hochgeladen_20980101_000000_test.zip"));
@@ -1036,7 +1208,7 @@ try {
   assert.ok(await bis(async () => /Hochgeladen, Stand unbekannt/.test(await text())));
   assert.match(await text(), /Letztes Backup\s+[^\n]*Manuell/, "zählt nicht als letztes Backup");
   await js(`${neuestes}.click()`);
-  assert.ok(await bis(async () => /Hochgeladen am [^]*Wie alt der Inhalt ist, zeigt diese Liste nicht/.test(await text())));
+  assert.ok(await bis(async () => /Dazugekommen am [^]*Wie alt der Inhalt ist, zeigt diese Liste nicht/.test(await text())));
   await cockpitRuf("backup/hochgeladen_20980101_000000_test.zip", "DELETE");
   ok("Backups: Vor dem Wiederherstellen steht, wie viele Anmeldungen verloren gingen");
 

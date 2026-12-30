@@ -9,7 +9,7 @@ import { betreffZeile } from "@/features/post/mail";
 import { rundmailLaden, verschicktesHtml } from "@/features/rundmail/queries";
 import { KopierenKnopf, RundmailEditor, Vorschau } from "@/features/rundmail/rundmail-editor";
 import { rundmailInhalt } from "@/features/rundmail/rundmail";
-import { formatTag, zuerichTag } from "@/lib/datum";
+import { formatZeitpunkt, zuerichTag } from "@/lib/datum";
 import { lagerPfad, schrittPfad } from "@/lib/pfade";
 import { siteUrl } from "@/lib/site";
 import { BEREICHE } from "../../../../bereiche";
@@ -40,7 +40,7 @@ export default async function EmailPage({ params }: { params: Promise<{ id: stri
       ) : (
         <div className="mt-2">
           <Nachladen aktiv={offen > 0} />
-          <p className="text-sm font-semibold text-muted">Verschickt am {formatTag(r.gesendet)}. {r.anzahl - offen - probleme.length} von {r.anzahl} verschickt{offen ? `, ${offen} unterwegs` : ""}{probleme.length ? `, ${probleme.length} nicht angekommen` : ""}.</p>
+          <p className="text-sm font-semibold text-muted">Verschickt am {formatZeitpunkt(r.gesendet)}. {r.anzahl - offen - probleme.length} von {r.anzahl} verschickt{offen ? `, ${offen} unterwegs` : ""}{probleme.length ? `, ${probleme.length} nicht angekommen` : ""}.</p>
           <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <Vorschau html={(await verschicktesHtml(r.id, betreffZeile(r.betreff))) || rundmailInhalt(r, lagerAngaben(lager), dokumente, siteUrl()).html} />
             <aside className="space-y-5">

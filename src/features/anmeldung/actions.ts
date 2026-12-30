@@ -2,7 +2,7 @@
 
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
-import { requireEditor } from "@/features/auth/admin-auth";
+import { abgemeldet, requireEditor } from "@/features/auth/admin-auth";
 import { postVersenden } from "@/features/post/versand";
 import { pbWebsite } from "@/lib/pb";
 import { anmeldungAendern, anmeldungBestaetigen, anmeldungSpeichern } from "./annehmen";
@@ -14,7 +14,8 @@ const ANGABEN = "Bitte die markierten Angaben prüfen.";
 
 /** Von Hand erfassen, etwa wenn jemand weiterhin per Mail zusagt. */
 export async function erfassen(lagerId: string, schluessel: string, angaben: unknown, notiz: string): Promise<Antwort> {
-  await requireEditor();
+  const grund = await abgemeldet();
+  if (grund) return { ok: false, meldung: grund };
   const lager = await lagerLaden(lagerId);
   if (!lager?.datum_von || !lager.datum_bis) return { ok: false, meldung: "Das Lager hat noch kein Datum." };
   if (!/^[0-9a-f-]{36}$/.test(schluessel)) return { ok: false, meldung: "Bitte die Seite neu laden." };
@@ -24,7 +25,8 @@ export async function erfassen(lagerId: string, schluessel: string, angaben: unk
 }
 
 export async function korrigieren(id: string, stand: string, angaben: unknown, notiz: string): Promise<Antwort> {
-  await requireEditor();
+  const grund = await abgemeldet();
+  if (grund) return { ok: false, meldung: grund };
   const daten = await anmeldungLaden(id);
   if (!daten) return { ok: false, meldung: "Diese Anmeldung gibt es nicht mehr." };
   const e = await anmeldungAendern({ id, lager: daten.lager, roh: angaben, stand, eingang: daten.anmeldung.created, notiz: String(notiz).slice(0, 2000) });
@@ -33,22 +35,24 @@ export async function korrigieren(id: string, stand: string, angaben: unknown, n
   return e.grund === "angaben" ? { ok: false, meldung: ANGABEN, fehler: e.fehler } : { ok: false, meldung: "Diese Anmeldung wurde inzwischen geändert. Bitte deine Eingaben vor dem Neuladen kopieren." };
 }
 
-export async function nochmalsSenden(id: string, an: string): Promise<{ ok: boolean }> {
+export async function nochmalsSenden(id: string, an: string): Promise<{ ok: boolean; meldung: string }> {
   await requireEditor();
-  if (!/^[a-z0-9]{15}$/.test(id)) return { ok: false };
+  const falsch = { ok: false, meldung: "Das hat nicht geklappt. Bitte die Adresse prüfen oder die Seite neu laden." };
+  if (!/^[a-z0-9]{15}$/.test(id)) return falsch;
   const antwort = await pbWebsite(`/api/post/${id}/nochmals`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ an }) });
   if (antwort.ok) after(postVersenden);
   revalidatePath("/admin", "layout");
-  return { ok: antwort.ok };
+  return antwort.ok ? { ok: true, meldung: "Wird nochmals verschickt" } : falsch;
 }
 
 /** Unklar, ob eine Mail ankam: Die Familie hat sie, also ist nichts mehr zu tun. */
-export async function alsAngekommen(id: string): Promise<{ ok: boolean }> {
+export async function alsAngekommen(id: string): Promise<{ ok: boolean; meldung: string }> {
   await requireEditor();
-  if (!/^[a-z0-9]{15}$/.test(id)) return { ok: false };
+  const falsch = { ok: false, meldung: "Das hat nicht geklappt. Bitte die Seite neu laden." };
+  if (!/^[a-z0-9]{15}$/.test(id)) return falsch;
   const antwort = await pbWebsite(`/api/post/${id}/angekommen`, { method: "POST" });
   revalidatePath("/admin", "layout");
-  return { ok: antwort.ok };
+  return antwort.ok ? { ok: true, meldung: "Erledigt" } : falsch;
 }
 
 /** Definitiv zusagen. Immer einzeln: Die Lagerleitung soll jede Anmeldung angeschaut haben. */

@@ -1,9 +1,8 @@
 import { FARBE, pdfDokument, type Zelle } from "../../lib/pdf/dokument.ts";
-import { formatTagKurz } from "../../lib/datum.ts";
+import { formatTagKurz, wochentag } from "../../lib/datum.ts";
 import { besonderes } from "./besonderes.ts";
-import { alterAm, aufenthaltText, aufPiste, ganzeWoche, istDa, NIVEAU, SPORT, tage, type Kontakt, type Person } from "./personen.ts";
+import { alterAm, aufenthaltText, aufPiste, ganzeWoche, istDa, jahre, NIVEAU, SPORT, tage, type Kontakt, type Person } from "./personen.ts";
 
-const WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
   lager: { titel: string; zeitraum: string; von: string; bis: string };
   kontakt: Kontakt;
@@ -45,7 +44,7 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
     { titel: "Person", breite: 146 },
     { titel: "Geboren", breite: 74 },
     { titel: "Im Lager", breite: 126 },
-    { titel: (x, y, b) => woche.forEach((tag, i) => { const t = WOCHENTAG[new Date(tag).getUTCDay()]; zeile(t, mitte(x, b, i) - doc.font("halbfett").fontSize(9.5).widthOfString(t) / 2, y, 20, { schrift: "halbfett", groesse: 9.5, farbe: FARBE.grau }); }), breite: 166 },
+    { titel: (x, y, b) => woche.forEach((tag, i) => { const t = wochentag(tag); zeile(t, mitte(x, b, i) - doc.font("halbfett").fontSize(9.5).widthOfString(t) / 2, y, 20, { schrift: "halbfett", groesse: 9.5, farbe: FARBE.grau }); }), breite: 166 },
     { titel: "Unterwegs mit", breite: 86 },
     { titel: "Ausweis", breite: 56 },
     { titel: "Leiter", breite: 42 },
@@ -53,7 +52,7 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
   ], personen.map((p): Zelle[] => [
     // Lange Namen auf zwei Zeilen, damit der Nachname lesbar bleibt.
     `${p.vorname} ${p.nachname}`.length <= 22 ? [{ text: `${p.vorname} ${p.nachname}`, fett: true }] : [{ text: p.vorname, fett: true }, { text: p.nachname, farbe: FARBE.tinte }],
-    [formatTagKurz(p.geburtsdatum), `${alterAm(p.geburtsdatum, lager.von)} Jahre`],
+    [formatTagKurz(p.geburtsdatum), jahre(alterAm(p.geburtsdatum, lager.von))],
     ganzeWoche(p, lager) ? "Ganze Woche" : aufenthaltText(p, lager).split(/, (?=\d|ohne)/).map((text) => ({ text, fett: true, farbe: FARBE.signal })),
     (x, y, breite, hoehe) => woche.forEach((tag, i) => {
       const da = istDa(p, tag), piste = aufPiste(p, tag);

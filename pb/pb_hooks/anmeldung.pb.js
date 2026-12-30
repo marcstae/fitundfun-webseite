@@ -84,7 +84,12 @@ routerAdd("POST", "/api/anmeldung/{id}/status", (e) => {
     record.set("status", status);
     record.set("bestaetigt", "");
     tx.save(record);
-    if (status === "storniert") require(`${__hooks}/post.js`).zuruecknehmen(tx, "anmeldungen", record.id);
+    if (status !== "storniert") return;
+    const { zuruecknehmen } = require(`${__hooks}/post.js`);
+    zuruecknehmen(tx, "anmeldungen", record.id);
+    for (const rechnung of tx.findRecordsByFilter("rechnungen", 'anmeldung = {:id} && status = "gesendet"', "", 0, 0, { id: record.id })) {
+      zuruecknehmen(tx, "rechnungen", rechnung.id);
+    }
   });
   return e.noContent(204);
 });
@@ -132,5 +137,7 @@ cronAdd("anmeldungen_aufraeumen", "40 3 * * *", () => {
         for (const mail of alle("post", "bezug = {:id}", { id: rundmail.id })) tx.delete(mail);
       }
     }
+    // Rundmails verschwinden mit ihrem Lager (rundmail.pb.js). Ihre verschickten Mails zählten bis hier noch fürs Tageslimit.
+    tx.db().newQuery("DELETE FROM post WHERE bezug_art = 'rundmails' AND updated < {:tag} AND bezug NOT IN (SELECT id FROM rundmails)").bind({ tag: vor(1) }).execute();
   });
 });

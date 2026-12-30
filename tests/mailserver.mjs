@@ -1,5 +1,6 @@
 // Nachgebauter Mailserver (SMTP) für die Tests. Verschickt nichts, merkt sich alles.
-// Verhalten je Empfänger, damit sich Ausfälle gezielt auslösen lassen: fehler@, spaeter@, stumm@.
+// Verhalten je Empfänger, damit sich Ausfälle gezielt auslösen lassen: fehler@, spaeter@, stumm@. `abweisen`: So viele
+// Verbindungen bricht er vor der Begrüssung ab.
 import { createServer } from "node:net";
 
 const hex = (s) => s.replace(/=([0-9A-F]{2})/gi, (_, z) => String.fromCharCode(parseInt(z, 16)));
@@ -27,8 +28,9 @@ function lesen(roh, to) {
 }
 
 export async function mailserver(port = 8025) {
-  const mails = [], versuche = new Map(), offen = new Set(), stand = { mails, versuche, passwortFalsch: false };
+  const mails = [], versuche = new Map(), offen = new Set(), stand = { mails, versuche, passwortFalsch: false, abweisen: 0 };
   const server = createServer((socket) => {
+    if (stand.abweisen > 0) { stand.abweisen--; return socket.on("error", () => {}).destroy(); }
     offen.add(socket);
     socket.on("close", () => offen.delete(socket)).on("error", () => {}).setEncoding("latin1");
     let puffer = "", an = [], daten = false, anmelden = false;

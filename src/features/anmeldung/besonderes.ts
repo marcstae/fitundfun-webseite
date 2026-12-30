@@ -1,6 +1,5 @@
+import { mehrzahl } from "../../lib/utils.ts";
 import { ganzeWoche, type Person } from "./personen.ts";
-
-const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
 
 /** Was die Lagerleitung nicht übersehen darf. Alles Übliche bleibt still. */
 export function besonderes(personen: Person[], lager: { von: string; bis: string }): string[] {

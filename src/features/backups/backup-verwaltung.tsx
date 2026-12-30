@@ -237,7 +237,7 @@ export function BackupVerwaltung({ neueres }: { neueres: [art: string, erstellt:
             {stand.wiederhergestellt ? (
               <div>
                 <dt className="font-bold text-ink">Zuletzt wiederhergestellt</dt>
-                <dd className="text-muted">{quelle ? `${alterUnbekannt(quelle.name) ? "Hochgeladen am" : "Stand vom"} ${datumText(quelle.datum)} · ${backupArt(quelle.name)}` : stand.wiederhergestellt}</dd>
+                <dd className="text-muted">{quelle ? `${alterUnbekannt(quelle.name) ? "Dazugekommen am" : "Stand vom"} ${datumText(quelle.datum)} · ${backupArt(quelle.name)}` : stand.wiederhergestellt}</dd>
               </div>
             ) : null}
           </dl>
@@ -307,7 +307,7 @@ export function BackupVerwaltung({ neueres }: { neueres: [art: string, erstellt:
             <DialogTitle>Backup wiederherstellen?</DialogTitle>
             {ziel ? (
               <DialogDescription className="mt-1">
-                {alterUnbekannt(ziel.name) ? "Hochgeladen am" : "Stand vom"} {datumText(ziel.datum)} ({backupArt(ziel.name)}, {groesseText(ziel.groesse)}).
+                {alterUnbekannt(ziel.name) ? "Dazugekommen am" : "Stand vom"} {datumText(ziel.datum)} ({backupArt(ziel.name)}, {groesseText(ziel.groesse)}).
               </DialogDescription>
             ) : null}
           </DialogHeader>

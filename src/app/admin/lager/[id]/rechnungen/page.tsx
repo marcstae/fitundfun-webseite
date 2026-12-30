@@ -6,7 +6,7 @@ import { offenePost, zuPruefen } from "@/features/anmeldung/queries";
 import { kontoFehlt } from "@/features/planung/stand";
 import { AlleSenden, BezahltHaken, EntwuerfeNachfuehren } from "@/features/rechnung/knoepfe";
 import { rechnungenLaden } from "@/features/rechnung/queries";
-import { formatTag, zuerichTag } from "@/lib/datum";
+import { formatTag, formatZeitpunkt, zuerichTag } from "@/lib/datum";
 import { lagerPfad, schrittPfad } from "@/lib/pfade";
 import { cn } from "@/lib/utils";
 import { BEREICHE } from "../../../bereiche";
@@ -65,7 +65,7 @@ export default async function RechnungenPage({ params }: { params: Promise<{ id:
 function Reihe({ e: { r, a, fehlt, geaendert }, ersetzt }: { e: Eintrag; ersetzt: boolean }) {
   const storniert = r.status === "storniert", verschickt = r.status === "gesendet" || r.status === "bezahlt";
   const hinweise = storniert ? [] : [fehlt, geaendert ? "Anmeldung oder Preise seither geändert" : "", verschickt && a?.status === "storniert" ? "Anmeldung storniert" : ""].filter(Boolean);
-  const text = r.status === "gesendet" ? (r.total > 0 ? `zahlbar bis ${formatTag(r.frist)}` : r.total ? "Guthaben" : "nichts zu bezahlen") : r.bezahlt ? `bezahlt am ${formatTag(r.bezahlt)}` : storniert && !ersetzt ? "keine gültige Rechnung" : "";
+  const text = r.status === "gesendet" ? (r.total > 0 ? `zahlbar bis ${formatTag(r.frist)}` : r.total ? "Guthaben" : "nichts zu bezahlen") : r.bezahlt ? `bezahlt am ${formatZeitpunkt(r.bezahlt)}` : storniert && !ersetzt ? "keine gültige Rechnung" : "";
   const gratis = r.zeilen.filter((z) => z.gratis).map((z) => `${z.name} gratis (${z.gratis})`);
   return (
     <li className="flex items-center">

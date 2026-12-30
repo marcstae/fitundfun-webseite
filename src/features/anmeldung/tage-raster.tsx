@@ -4,11 +4,12 @@ import * as React from "react";
 import { Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { rappenText } from "@/features/planung/tarife";
+import { wochentag } from "@/lib/datum";
 import { cn } from "@/lib/utils";
 import type { Eingabe } from "./person-felder";
 import { aufenthaltText, ausRaster, PREISART, rasterAus, rasterUmschalten, skitage, tage, type Fehler, type Preisart, type Raster } from "./personen";
 
-const WOCHENTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], LANG = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+const LANG = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 const REIHEN = { da: "Tagsüber da", nacht: "Schläft im Haus", piste: "Skipass" } as const;
 
 /**
@@ -31,16 +32,16 @@ export function TageRaster({ pfad, person: p, setze, lager, fehler }: { pfad: st
           <p className="text-sm font-semibold text-ink" aria-hidden>{REIHEN[art]}</p>
           <div className="mt-1 grid gap-1" style={{ gridTemplateColumns: `repeat(${woche.length}, minmax(0, 1fr))` }}>
             {woche.map((tag, i) => {
-              const an = raster[art].includes(tag), wochentag = new Date(tag).getUTCDay(), geht = moeglich(art, tag, i);
+              const an = raster[art].includes(tag), nummer = new Date(tag).getUTCDay(), geht = moeglich(art, tag, i);
               // Die letzte Nacht gibt es nicht: Dort ist Abreise.
               if (art === "nacht" && i === woche.length - 1) return <span key={tag} />;
               return (
                 <label key={tag} className="min-w-0">
                   <input type="checkbox" id={art === "da" && !i ? `${pfad}.anreise` : undefined} className="peer sr-only" checked={an} disabled={!geht}
-                    aria-label={`${REIHEN[art]}, ${LANG[wochentag]}${art === "nacht" ? ` auf ${LANG[(wochentag + 1) % 7]}` : ""}`} onChange={() => setze(ausRaster(rasterUmschalten(raster, art, tag)))} />
+                    aria-label={`${REIHEN[art]}, ${LANG[nummer]}${art === "nacht" ? ` auf ${LANG[(nummer + 1) % 7]}` : ""}`} onChange={() => setze(ausRaster(rasterUmschalten(raster, art, tag)))} />
                   <span className={cn("flex h-12 cursor-pointer flex-col items-center justify-center rounded-lg border text-xs font-bold transition peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-disabled:cursor-default peer-disabled:border-transparent peer-disabled:text-muted/50",
                     an ? "border-accent bg-accent text-white" : "border-ink/15 bg-white text-muted")}>
-                    {WOCHENTAG[wochentag]}{an ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : <span aria-hidden>–</span>}
+                    {wochentag(tag)}{an ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : <span aria-hidden>–</span>}
                   </span>
                 </label>
               );

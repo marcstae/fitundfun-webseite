@@ -1,8 +1,6 @@
+import { wochentag as kurz } from "../../lib/datum.ts";
 import { stufeFuer, stufenText, type Tarife } from "../planung/tarife.ts";
 import { alterAm, aufPiste, istDa, NIVEAU, schlaeft, skitage, SPORT, tage, type Person } from "./personen.ts";
-
-const TAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
-const kurz = (tag: string) => TAG[new Date(tag).getUTCDay()];
 
 const NIVEAUS = Object.keys(NIVEAU) as (keyof typeof NIVEAU)[];
 const voll = (p: Person) => `${p.vorname} ${p.nachname}`;
@@ -24,9 +22,9 @@ export function zusammenzug(personen: Person[], lager: { von: string; bis: strin
   return {
     personen: personen.length,
     /** Übernachtungen je Nacht, damit Teilwochen in der Küchen- und Bettenplanung stimmen. */
-    naechte: tage(lager.von, lager.bis).slice(0, -1).map((tag) => ({ tag: kurz(tag), anzahl: personen.filter((p) => schlaeft(p, tag)).length })),
+    naechte: woche.slice(0, -1).map((tag) => ({ tag: kurz(tag), anzahl: personen.filter((p) => schlaeft(p, tag)).length })),
     /** Wer an einem Tag da ist, aber weder davor noch danach im Haus schläft: Die Küche muss trotzdem mit ihm rechnen. */
-    tagesgaeste: tage(lager.von, lager.bis).map((tag, i, woche) => ({ tag: kurz(tag), anzahl: personen.filter((p) => istDa(p, tag) && !schlaeft(p, tag) && !(i && schlaeft(p, woche[i - 1]))).length })).filter((t) => t.anzahl),
+    tagesgaeste: woche.map((tag, i) => ({ tag: genau(tag), anzahl: personen.filter((p) => istDa(p, tag) && !schlaeft(p, tag) && !(i && schlaeft(p, woche[i - 1]))).length })).filter((t) => t.anzahl),
     skipaesse: [...skipaesse.values()].sort((a, b) => b.anzahl - a.anzahl || b.tage - a.tage || a.stufe.localeCompare(b.stufe)),
     /** Ski und Snowboard je Niveau, in der Reihenfolge von NIVEAU. */
     gruppen: (["ski", "snowboard"] as const).map((sport) => ({ sport: SPORT[sport], niveaus: NIVEAUS.map((n) => ({ name: NIVEAU[n], anzahl: personen.filter((p) => p.sport === sport && p.niveau === n).length })) })),

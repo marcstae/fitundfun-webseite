@@ -1,4 +1,5 @@
-import { alterAm, ganzeWoche, naechte, skitage, type Kontakt, type Person, type Preisart } from "../anmeldung/personen.ts";
+import { alterAm, ganzeWoche, jahre, naechte, skitage, type Kontakt, type Person, type Preisart } from "../anmeldung/personen.ts";
+import { mehrzahl } from "../../lib/utils.ts";
 import { nachtpreis, rappenText, stufeFuer, stufenText, type Tarife } from "../planung/tarife.ts";
 
 /** Betrag in Rappen und wie er zustande kommt, etwa «6 Tage». null = Preis fehlt noch. */
@@ -7,13 +8,13 @@ export interface Zeile { name: string; kategorie: string; lager: Betrag; skipass
 export interface Zusatz { text: string; rappen: number }
 export interface Adresse { name: string; strasse: string; plz: string; ort: string }
 
-const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
-
 export const summe = (zeilen: Zeile[], zusatz: Zusatz[]) =>
   zeilen.reduce((s, z) => s + (z.lager.rappen ?? 0) + (z.skipass.rappen ?? 0) + (z.kurtaxe.rappen ?? 0), 0) + zusatz.reduce((s, z) => s + z.rappen, 0);
 
 export const fehltPreis = (zeilen: Zeile[]) => zeilen.some((z) => z.lager.rappen === null || z.skipass.rappen === null || z.kurtaxe.rappen === null);
 
+/** Ein Gratis-Skipass kostet auch kein Depot. Ein fehlender Preis (null) kommt noch und zählt mit. */
+export const mitDepot = (z: Zeile) => !!z.skipass.text && z.skipass.rappen !== 0;
 /** Einmal je Skipass, den jemand bezahlt. */
 export const kartendepot = (paesse: number, depot: number | null): Zusatz[] => (paesse && depot ? [{ text: `Kartendepot, ${paesse} × ${(depot / 100).toFixed(2)}`, rappen: paesse * depot }] : []);
 /**
@@ -45,13 +46,13 @@ export function vorschlag(personen: Person[], lager: { von: string; bis: string 
     const teil = !n ? 0 : nacht === null ? null : Math.min(n * nacht, kost?.woche ?? Infinity);
     return {
       name: `${p.vorname} ${p.nachname}`,
-      kategorie: kost ? stufenText(kost) : `${alter} Jahre`,
+      kategorie: kost ? stufenText(kost) : jahre(alter),
       lager: { rappen: preis("lager", ganz ? kost?.woche ?? null : teil), text: ganz ? "ganze Woche" : uebernachtung },
       skipass: { rappen: preis("skipass", p.pause?.length && skipass ? null : skipass), text: tage ? mehrzahl(tage, "Tag", "Tage") : "" },
       kurtaxe: { rappen: preis("kurtaxe", !n ? 0 : taxe?.nacht == null ? null : taxe.nacht * n), text: uebernachtung },
     };
   });
-  return { zeilen, zusatz: kartendepot(personen.filter((p) => skitage(p)).length, tarife.kartendepot) };
+  return { zeilen, zusatz: kartendepot(zeilen.filter(mitDepot).length, tarife.kartendepot) };
 }
 
 export const adresseAus = (k: Kontakt): Adresse => ({ name: `${k.vorname} ${k.nachname}`, strasse: k.strasse, plz: k.plz, ort: k.ort });

@@ -5,10 +5,12 @@ import { KONTAKT_MAIL } from "../post/mail.ts";
 import { franken } from "../planung/tarife.ts";
 import { summe, type Adresse, type Betrag, type Zeile, type Zusatz } from "./rechnen.ts";
 
+/** Buchstaben, die sich nicht in Grundbuchstabe und Zeichen zerlegen lassen. */
+const ERSATZ: Record<string, string> = { đ: "d", Đ: "D", ł: "l", Ł: "L", ı: "i", œ: "oe", Œ: "OE", "’": "'", "‘": "'", "–": "-", "—": "-" };
 /** Die Schrift im Zahlteil kennt nur westeuropäische Zeichen: Petrović wird dort zu Petrovic. */
-const latein = (s: string) => [...s].map((z) => (z.charCodeAt(0) < 256 ? z : z.normalize("NFD").replace(/[^\x20-\xff]/g, ""))).join("");
+export const latein = (s: string) => [...s].map((z) => ERSATZ[z] ?? (z.charCodeAt(0) < 256 ? z : z.normalize("NFD").replace(/[^\x20-\xff]/g, ""))).join("");
 
-export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, total, konto, grundlage }: {
+export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, total, konto, grundlage, ausland = false }: {
   lager: { titel: string; zeitraum: string };
   nummer: string;
   datum: string;
@@ -22,6 +24,8 @@ export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, t
   grundlage: string;
   /** Rechnungssteller und Konto. Nur nötig, wenn etwas zu bezahlen ist. */
   konto: (Adresse & { iban: string }) | null;
+  /** Die Adresse ist wohl nicht in der Schweiz. */
+  ausland?: boolean;
 }) {
   const pdf = pdfDokument({ titel: "Rechnung", lager: lager.titel, zeitraum: lager.zeitraum });
   pdf.titelzeile(`Nr. ${nummer} vom ${formatTag(datum).replace(/^\S+ /, "")} ${datum.slice(0, 4)}`, [an.name, an.strasse, `${an.plz} ${an.ort}`]);
@@ -44,7 +48,7 @@ export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, t
   ]), { hoehe: 30 }); // damit eine Familie mit fünf Personen auf eine Seite passt
   pdf.summen(zusatz.map((z) => [z.text, franken(z.rappen)]), ["Total", `CHF ${franken(total)}`]);
   pdf.abstand(8);
-  if (konto) pdf.stichwort("Rechnung von", [konto.name, konto.strasse, `${konto.plz} ${konto.ort}`, KONTAKT_MAIL].filter((t) => t.trim()).join(", "));
+  if (konto && total > 0) pdf.stichwort("Rechnung von", [konto.name, konto.strasse, `${konto.plz} ${konto.ort}`, KONTAKT_MAIL].filter((t) => t.trim()).join(", "));
   pdf.stichwort("Grundlage", grundlage);
 
   // Bei Total 0 oder Guthaben gibt es nichts einzuzahlen.
@@ -56,8 +60,10 @@ export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, t
       return { name: latein(a.name).slice(0, 70), address: latein(strasse!).slice(0, 70), buildingNumber: nr, zip: a.plz, city: latein(a.ort).slice(0, 35), country: "CH" };
     };
     const qr = new SwissQRBill({
-      amount: total / 100, currency: "CHF", creditor: { ...teil(konto), account: konto.iban }, // Das Land steht nirgends. Ohne vierstellige PLZ ist es nicht die Schweiz, dann bleibt das Feld zum Ausfüllen leer.
-      debtor: an.name && an.strasse && /^\d{4}$/.test(an.plz) && an.ort ? teil(an) : undefined,
+      amount: total / 100, currency: "CHF", creditor: { ...teil(konto), account: konto.iban },
+      // Nach dem Land fragt niemand. Ohne vierstellige PLZ und mit einer aus Liechtenstein (9485 bis 9498) ist es nicht die Schweiz, dann
+      // bleibt das Feld zum Ausfüllen leer.
+      debtor: !ausland && an.name && an.strasse && /^(?!94(8[5-9]|9[0-8]))\d{4}$/.test(an.plz) && an.ort ? teil(an) : undefined,
       message: latein(`Rechnung ${nummer}, ${lager.titel}`).slice(0, 140),
     }, { separate: true });
     if (pdf.y > pdf.doc.page.height - 298 - 12) pdf.seite();

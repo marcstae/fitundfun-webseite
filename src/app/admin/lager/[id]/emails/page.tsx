@@ -6,7 +6,7 @@ import { offenePost } from "@/features/anmeldung/queries";
 import { planungLaden } from "@/features/planung/queries";
 import { GRUPPEN } from "@/features/rundmail/empfaenger";
 import { adressenListe, rundmailsListe } from "@/features/rundmail/queries";
-import { formatTag } from "@/lib/datum";
+import { formatZeitpunkt } from "@/lib/datum";
 import { lagerPfad } from "@/lib/pfade";
 import { BEREICHE } from "../../../bereiche";
 import { lagerTitel } from "../../../titel";
@@ -35,7 +35,7 @@ export default async function EmailsPage({ params }: { params: Promise<{ id: str
                 <Link href={lagerPfad(lager.id, "emails", m.id)} className="flex items-center gap-4 px-5 py-4 transition hover:bg-accent/5">
                   <span className="min-w-0 flex-1">
                     <span className="block wrap-anywhere font-bold text-ink">{m.betreff}</span>
-                    <span className="block text-sm text-muted">{m.status === "entwurf" ? `Entwurf an ${GRUPPEN[m.gruppe]}` : `${formatTag(m.gesendet)}, ${m.anzahl} Empfänger`}</span>
+                    <span className="block text-sm text-muted">{m.status === "entwurf" ? `Entwurf an ${GRUPPEN[m.gruppe]}` : `${formatZeitpunkt(m.gesendet)}, ${m.anzahl} Empfänger`}</span>
                     {probleme ? <span className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-red-800"><TriangleAlert className="size-4 shrink-0" aria-hidden /> {probleme} nicht angekommen</span> : null}
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />

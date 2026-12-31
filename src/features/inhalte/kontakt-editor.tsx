@@ -4,7 +4,8 @@ import * as React from "react";
 import { toast } from "sonner";
 import { DirtySaveBar, useFormular, useSaveAction } from "@/components/edit/save-dialog";
 import { geaendert } from "@/lib/cockpit";
-import { KONTAKT_TITEL, notfallKontakt, NOTFALL_STANDARD, telefonGueltig } from "./inhaltsseiten";
+import { KONTAKT_TITEL, notfallKontakt, NOTFALL_STANDARD } from "./inhaltsseiten";
+import { telefonGueltig } from "@/lib/telefon";
 import type { SeiteRecord } from "@/lib/pb-types";
 import { Block, Feld, seiteSpeichern } from "./inhaltsseiten-editor";
 

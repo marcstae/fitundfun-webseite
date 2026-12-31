@@ -51,5 +51,6 @@ echo "== PocketBase-Log nach dem Backup-Test"; if grep -iE "error|exception|pani
 testlauf "Saisons (Knöpfe, Zahlen, Herkunft, Regionen, Aufbewahrung, Löschen)" saison-test node tests/saisons.mjs
 testlauf "Grafiken (Kennzahlen, 48 Stunden, Langzeit, Saisonkurven, Heatmap, Geräte, Dokumente)" grafik-test node tests/grafiken.mjs
 testlauf "Hinweise (Safari, beliebte Dokumente, Mobilfunk-IP, Raten, Sperre, Ausland, Darstellung)" hinweise-test node tests/hinweise.mjs
+testlauf "Anmeldung (Zeitraum, Zugriff, Doppelte, Mailversand, Cockpit, Formular am Handy)" anmeldung-test node tests/anmeldung.mjs
 echo "== Ergebnis: $([ $fehler = 0 ] && echo ALLES GRÜN || echo FEHLER)"
 exit $fehler

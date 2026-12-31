@@ -13,7 +13,10 @@ const buttonVariants = cva(
         outline:
           "border border-ink/15 bg-transparent text-ink hover:bg-ink/5",
         ghost: "text-ink hover:bg-ink/5",
+        // Grün: zusagen oder abschliessen. Rot: stornieren oder löschen. Blau bleibt für alles andere.
+        success: "bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:ring-emerald-700",
         danger: "bg-red-600 text-white hover:bg-red-700",
+        dangerOutline: "border border-red-300 bg-white text-red-700 hover:border-red-600 hover:bg-red-50 focus-visible:ring-red-600",
         subtle: "bg-ink/5 text-ink hover:bg-ink/10",
       },
       size: {

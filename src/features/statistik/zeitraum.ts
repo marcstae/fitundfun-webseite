@@ -1,10 +1,10 @@
+import { zuerichTag } from "../../lib/datum.ts";
+
 const DATUM = new Intl.DateTimeFormat("de-CH", { day: "numeric", month: "short", timeZone: "UTC" });
 /** «8. Dez.» für einen Tag YYYY-MM-DD. */
 export const kurzDatum = (tag: string) => DATUM.format(new Date(`${tag}T00:00:00Z`));
 
-const TAG = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" });
-/** Kalendertag in der Schweiz als YYYY-MM-DD. */
-export const zuerichTag = (datum = new Date()) => TAG.format(datum);
+export { zuerichTag };
 
 export function tagPlus(tag: string, tage: number): string {
   const d = new Date(`${tag}T00:00:00Z`);
@@ -99,7 +99,7 @@ export function vergleichsZeitraum(z: Zeitraum): Zeitraum & { label: string } {
   if (saison) {
     const vor = Number(saison[1]) - 1;
     const von = `${vor}-10-01`;
-    return { key: `saison-${vor}`, von, bis: tagPlus(von, tageZwischen(z.von, z.bis)), label: `Vorsaison ${saisonName(vor)}` };
+    return { key: `saison-${vor}`, von, bis: [tagPlus(von, tageZwischen(z.von, z.bis)), `${vor + 1}-09-30`].sort()[0], label: `Vorsaison ${saisonName(vor)}` };
   }
   const laenge = tageZwischen(z.von, z.bis) + 1;
   return { key: "vorher", von: tagPlus(z.von, -laenge), bis: tagPlus(z.von, -1), label: laenge === 1 ? "Vortag" : `${laenge} Tage davor` };

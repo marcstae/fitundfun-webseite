@@ -1,5 +1,5 @@
 import type { KontaktRecord, SeiteRecord } from "../../lib/pb-types.ts";
-import { telefonLink } from "../../lib/telefon.ts";
+import { telefonGueltig } from "../../lib/telefon.ts";
 import { isValidHttpUrl } from "../../lib/url.ts";
 
 /**
@@ -33,12 +33,12 @@ const ICON_KEYS = Object.keys(ICONS) as IconKey[];
 /** bild: Kennung des eigenen Fotos. Die Datei in seiten.bilder heisst «<bild>_<zufällig>.jpg». */
 export type Eintrag = { icon: IconKey; titel: string; text: string; bild?: string };
 
-/** Illustrationen für Hinweise ohne eigenes Foto. */
+/** Fotos des Ferienheims Albin und unseres Küchenteams für Hinweise ohne eigenes Foto, mit Zustimmung des Hausbesitzers. Daneben liegt jeweils eine `.avif`. */
 export const MOTIVE: Partial<Record<IconKey, string>> = {
-  auto: "/lagerhaus/ankunft.webp",
-  essen: "/lagerhaus/lunch.webp",
-  bett: "/lagerhaus/dachzimmer.webp",
-  spiel: "/lagerhaus/spielraum.webp",
+  auto: "/lagerhaus/haus.webp",
+  essen: "/lagerhaus/kuechenteam.webp",
+  bett: "/lagerhaus/zimmer.webp",
+  spiel: "/lagerhaus/spielzimmer.webp",
 };
 
 /** Dateiname des eigenen Fotos, sobald es gespeichert ist. */
@@ -158,11 +158,6 @@ export const NOTFALL_STANDARD = {
   telefon: "+41 81 920 14 34",
 };
 export type NotfallKontakt = typeof NOTFALL_STANDARD;
-
-/** Auch Kurzwahlen zulassen. Entscheidend ist, was im Anruf-Link übrig bleibt. */
-export function telefonGueltig(telefon: string) {
-  return /^\+?[\d\s()/.-]+$/.test(telefon) && /^\+?\d{3,}$/.test(telefonLink(telefon));
-}
 
 /** Nie gespeichert: bisherige Pistenrettung. Leere oder ungültige Nummer: keine Notfall-Karte. */
 export function notfallKontakt(daten: unknown): NotfallKontakt {

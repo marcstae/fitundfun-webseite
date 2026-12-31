@@ -23,3 +23,18 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
+
+  # Basis-Images der Website, von PocketBase und der Testseite. PocketBase selbst kennt Dependabot nicht.
+  - package-ecosystem: docker
+    directories: ["/", "/pb"]
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7

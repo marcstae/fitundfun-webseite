@@ -26,12 +26,18 @@ main() {
   cd "$(dirname "$0")/.."
   set -a; . ./.env; set +a
   : "${DEPLOY_BACKUP_DIR:?in .env setzen: Ordner für die Kopie von pb_data vor jedem Deploy}"
-  local daten="${PB_DATA_DIR:-./pb_data}" alt neu ziel
+  local daten="${PB_DATA_DIR:-./pb_data}" alt neu ziel zustand
 
   # Der Tag «deployed» zeigt auf den Code, der läuft. HEAD kann nach einem abgebrochenen Lauf schon weiter sein.
   alt=$(git rev-parse --short refs/tags/deployed 2>/dev/null) ||
     { echo "Tag «deployed» fehlt: einmal «git tag deployed <laufender Commit>» setzen." >&2; exit 1; }
   git pull --ff-only
+  # Von live.sh: Nur dieser Stand ist geprüft. Kam inzwischen noch ein Merge dazu, nichts bauen.
+  [ -z "${ERWARTET:-}" ] || [ "$(git rev-parse 'HEAD^{tree}')" = "$ERWARTET" ] ||
+    { echo "main ist seit der Prüfung weiter. Nichts gebaut, nichts geändert." >&2; exit 1; }
+  # Docker liest die Dateien im Arbeitsverzeichnis, auch solche ausserhalb des letzten Commits.
+  zustand=$(git status --porcelain -unormal)
+  [ -z "$zustand" ] || { echo "Lokale Änderungen auf dem Server. Nichts gebaut. Bitte git status prüfen." >&2; exit 1; }
   neu=$(git rev-parse --short HEAD)
   echo "Deploy $alt -> $neu"
 
@@ -64,12 +70,18 @@ main() {
 
   # Datenstand: die Kopie (pb stand still, also exakt vorher) gegen jetzt; Statistik ausgenommen. Erst nach dem
   # Start, damit pb nicht länger steht. Die Ausgabe zu vorher nennt auch die Schreibzugriffe der letzten Stunde.
+  # Was seit der Kopie dazukam, eine Anmeldung oder eine verschickte Mail, ist kein Fehler.
   local vorher nachher
   vorher=$(mktemp) nachher=$(mktemp)
   trap "rm -f '$vorher' '$nachher'" EXIT # auch bei Abbruch (Bash führt EXIT auch bei INT/TERM aus)
   local vergleich=0
   if python3 scripts/datenstand.py "$ziel" "$vorher" && python3 scripts/datenstand.py "$daten" "$nachher" >/dev/null; then
     diff "$vorher" "$nachher" || vergleich=$?
+    # Nur neue Zeilen: Eine Migration hat Sammlungen oder Felder ergänzt, alles Bisherige ist unverändert.
+    if [ "$vergleich" = 1 ] && [ -z "$(diff "$vorher" "$nachher" | grep '^<')" ]; then
+      echo "Nur Neues dazugekommen, alles Bisherige unverändert"
+      vergleich=0
+    fi
   else
     vergleich=2
   fi
@@ -81,7 +93,7 @@ main() {
     echo "$neu läuft, Datenvergleich fehlgeschlagen oder abweichend. Kopien behalten. Vor weiterem Deploy prüfen (docs/betrieb.md)." >&2
     exit "$vergleich"
   fi
-  echo "Datenstand unverändert"
+  echo "Datenstand in Ordnung"
   aufraeumen "$DEPLOY_BACKUP_DIR" "${DEPLOY_BACKUP_BEHALTEN:-5}"
   echo "Fertig: $neu läuft, Cache neu aufgebaut."
 }

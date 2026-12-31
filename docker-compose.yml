@@ -1,4 +1,5 @@
-name: fitundfun-webseite
+# STACK trennt die Testseite von der echten (compose.test.yml): eigene Container und eigene Images.
+name: ${STACK:-fitundfun}-webseite
 
 x-logging: &logging
   driver: json-file
@@ -9,8 +10,8 @@ x-logging: &logging
 services:
   pb:
     build: ./pb
-    image: fitundfun-webseite-pb
-    container_name: fitundfun-pb
+    image: ${STACK:-fitundfun}-webseite-pb
+    container_name: ${STACK:-fitundfun}-pb
     restart: unless-stopped
     # su-exec gibt Rechte ab (setuid als root), das bleibt erlaubt; neue Rechte per setuid-Binary nicht.
     security_opt: ["no-new-privileges:true"]
@@ -41,7 +42,7 @@ services:
       FAMILY_ACCESS_EMAIL: ${FAMILY_ACCESS_EMAIL:-familie@fitundfun.local}
       FAMILY_ACCESS_SECRET: ${FAMILY_ACCESS_SECRET:?FAMILY_ACCESS_SECRET ist erforderlich}
       # Schlüssel, mit dem nur die Website Statistik-Ereignisse schreiben darf (statistik.pb.js).
-      REVALIDATE_SECRET: ${REVALIDATE_SECRET}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?REVALIDATE_SECRET ist erforderlich}
 
   web:
     build:
@@ -50,8 +51,8 @@ services:
         # Werden beim Build eingebacken; fehlen sie, bricht der Build ab, statt still localhost zu nehmen.
         - NEXT_PUBLIC_PB_URL=${NEXT_PUBLIC_PB_URL:?NEXT_PUBLIC_PB_URL ist erforderlich}
         - SITE_URL=${SITE_URL:?SITE_URL ist erforderlich}
-    image: fitundfun-webseite-web
-    container_name: fitundfun-web
+    image: ${STACK:-fitundfun}-webseite-web
+    container_name: ${STACK:-fitundfun}-web
     restart: unless-stopped
     # Node läuft als Benutzer nextjs auf Port 3000 und braucht keine Linux-Capabilities.
     security_opt: ["no-new-privileges:true"]
@@ -67,7 +68,12 @@ services:
       # Serverseitige Aufrufe direkt im Compose-Netz, unabhängig von DNS/HTTPS der öffentlichen URL.
       PB_INTERNAL_URL: http://pb:8090
       SITE_URL: ${SITE_URL:?SITE_URL ist erforderlich}
-      REVALIDATE_SECRET: ${REVALIDATE_SECRET}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?REVALIDATE_SECRET ist erforderlich}
       FAMILY_ACCESS_EMAIL: ${FAMILY_ACCESS_EMAIL:-familie@fitundfun.local}
       FAMILY_ACCESS_SECRET: ${FAMILY_ACCESS_SECRET:?FAMILY_ACCESS_SECRET ist erforderlich}
+      # Mailversand (src/features/post). Ohne beide Werte bleibt alles im Ausgangskorb des Cockpits.
+      SMTP2GO_URL: ${SMTP2GO_URL:-smtps://mail.smtp2go.com:465}
+      SMTP2GO_BENUTZER: ${SMTP2GO_BENUTZER:-}
+      SMTP2GO_PASSWORT: ${SMTP2GO_PASSWORT:-}
+      MAIL_NUR_AN: ${MAIL_NUR_AN:-}
       TZ: Europe/Zurich

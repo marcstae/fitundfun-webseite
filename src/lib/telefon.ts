@@ -30,3 +30,8 @@ export function telefonLink(roh: string): string {
   if (roh.trim().startsWith("+")) return `+${ziffern}`;
   return ziffern.startsWith("00") ? `+${ziffern.slice(2)}` : ziffern;
 }
+
+/** Auch Kurzwahlen zulassen. Entscheidend ist, was im Anruf-Link übrig bleibt. */
+export function telefonGueltig(telefon: string) {
+  return /^\+?[\d\s()/.-]+$/.test(telefon) && /^\+?\d{3,}$/.test(telefonLink(telefon));
+}

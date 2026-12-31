@@ -1,7 +1,7 @@
 import { Download, Lock, LockOpen } from "lucide-react";
 import { documentHref } from "./links";
 import type { DokumentRecord } from "@/lib/pb-types";
-import { FamilyUnlock } from "@/features/auth/family-unlock";
+import { FamilyUnlock } from "@/features/familie/family-unlock";
 import { cn } from "@/lib/utils";
 
 export function DokumentListe({ jahr, dokumente, locked, weiterId }: {

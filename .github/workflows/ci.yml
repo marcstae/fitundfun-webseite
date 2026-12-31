@@ -39,6 +39,8 @@ jobs:
       - run: npm test
       - name: Aufräumen alter Deploy-Kopien (scripts/deploy.sh)
         run: bash tests/deploy-aufraeumen.sh
+      - name: Weg von der Testseite zur echten Seite (scripts/live.sh)
+        run: bash tests/live.sh
       # Ohne PocketBase und Secrets, wie beim Docker-Build auf dem Server.
       - run: npm run build
       - name: PocketBase wie im Produktivcontainer

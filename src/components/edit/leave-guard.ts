@@ -16,7 +16,11 @@ function beforeUnload(event: Event) {
 // Capture-Phase auf document läuft vor den React-Handlern.
 function onClick(event: MouseEvent) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (!(event.target as Element | null)?.closest?.('a[href]:not([target="_blank"]), [data-leave-guard]')) return;
+  const ziel = (event.target as Element | null)?.closest?.('a[href]:not([target="_blank"]), [data-leave-guard]');
+  // Ein Link im Textfeld wird bearbeitet, nicht geöffnet.
+  if (!ziel || (ziel as HTMLElement).isContentEditable) return;
+  // Die Seite ist schon offen: nichts zu verlassen. Next.js behielte das Formular, aber der Schutz wäre danach aus.
+  if ((ziel as HTMLAnchorElement).href === window.location.href) return event.preventDefault();
   if (window.confirm(VERWERFEN)) verlassen = true;
   else {
     event.preventDefault();
@@ -59,4 +63,18 @@ export function formularOffen() {
     // back() mit dem neuen Zwischeneintrag kollidieren und einmal unnötig nachfragen.
     if (!verlassen && window.history.state?.leaveGuard) window.history.back();
   };
+}
+
+/** Vor dem Zuklappen eines Formulars auf derselben Seite: fragt nur, wenn etwas verloren ginge. */
+export const verlassenErlaubt = () => !offeneFormulare || window.confirm(VERWERFEN);
+
+/**
+ * Nach dem Speichern auf eine andere Seite: direkt nach `alsGespeichert` aufrufen. Das Abmelden oben geht im Verlauf
+ * einen Schritt zurück, und Next.js verwirft dabei einen laufenden Wechsel. Darum erst danach wechseln.
+ */
+export function danachWechseln(wechseln: () => void) {
+  // Ohne ungespeicherte Änderungen räumt niemand auf, auch wenn im Verlauf noch ein alter Eintrag steht.
+  // Und nach «Verwerfen» auch nicht, etwa wenn ein Link nur das Mailprogramm geöffnet hat.
+  if (!offeneFormulare || verlassen || !window.history.state?.leaveGuard) return wechseln();
+  window.addEventListener("popstate", () => setTimeout(wechseln), { once: true });
 }

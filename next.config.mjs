@@ -19,6 +19,8 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  // Lesen eigene Dateien (Schriftmasse), die beim Bündeln verloren gingen.
+  serverExternalPackages: ["pdfkit", "swissqrbill"],
   poweredByHeader: false,
   // Testseiten (*.e2e.tsx) nur im Browser-Test von CI, nie im normalen Build.
   ...(process.env.E2E === "1" ? { pageExtensions: ["e2e.tsx", "tsx", "ts", "jsx", "js"] } : {}),
@@ -35,6 +37,8 @@ const nextConfig = {
           { key: "Content-Security-Policy", value: csp },
         ],
       },
+      // Wer ein Bild ersetzt, gibt ihm einen neuen Namen: Browser und Cloudflare behalten das alte eine Woche.
+      { source: "/lagerhaus/:bild+", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
     ];
   },
 };

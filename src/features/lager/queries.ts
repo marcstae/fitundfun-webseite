@@ -7,26 +7,16 @@ export async function lagerListe() {
   return pb.collection("lager").getFullList<LagerRecord>({ sort: "-jahr" });
 }
 
-export async function uebersicht() {
-  const pb = await editorPB();
-  const [lager, dokumente, fotoalben, passwort] = await Promise.all([
-    lagerListe(),
-    pb.collection("dokumente").getFullList<Pick<DokumentRecord, "lager">>({ fields: "lager" }),
-    pb.collection("fotoalben").getFullList<Pick<FotoalbumRecord, "lager">>({ fields: "lager" }),
-    pb.collection("lagerpasswort").getList(1, 1, { filter: 'password_hash != ""', fields: "id" }),
-  ]);
-  return { lager, dokumente, fotoalben, lagerpasswortGesetzt: passwort.items.length > 0 };
-}
-
 export async function lagerBearbeiten(id: string) {
   const pb = await editorPB();
   if (!/^[a-z0-9]{15}$/.test(id)) return null;
   const filter = pb.filter("lager = {:id}", { id });
   const [lager, dokumente, albums] = await Promise.all([
-    pb.collection("lager").getOne<LagerRecord>(id),
+    pb.collection("lager").getFullList<LagerRecord>({ filter: pb.filter("id = {:id}", { id }) }).then(([l]) => l),
     pb.collection("dokumente").getFullList<DokumentRecord>({ filter, sort: "sort,name" }),
     pb.collection("fotoalben").getList<FotoalbumRecord>(1, 1, { filter }),
   ]);
+  if (!lager) return null;
   const { bilder } = await archivfotos(pb, lager, true);
   return { lager, dokumente, fotoalbum: albums.items[0] ?? null, fotos: bilder };
 }

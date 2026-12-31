@@ -66,6 +66,7 @@ onBootstrap((e) => {
     zugang.set("cookie_version", Number($security.randomStringWithAlphabet(15, "123456789")));
     $app.save(zugang);
   }
+  require(`${__hooks}/post.js`).anhalten("unklar", "Backup eingespielt: vielleicht schon verschickt");
   $os.remove(marke);
   if (name) $app.store().set("fitundfun_wiederhergestellt", name);
   console.log("fitundfun: Nach der Wiederherstellung alle Familien abgemeldet");
@@ -95,7 +96,7 @@ onBootstrap((e) => {
 
 routerAdd("GET", "/api/backup", (e) => {
   const b = require(`${__hooks}/backup.js`);
-  b.nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const settings = $app.settings();
   const fsys = $app.newBackupsFilesystem();
   try {
@@ -122,7 +123,7 @@ routerAdd("GET", "/api/backup", (e) => {
 
 routerAdd("POST", "/api/backup", (e) => {
   const b = require(`${__hooks}/backup.js`);
-  b.nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   // Zufallsendung: zwei Klicks in derselben Sekunde (zwei Fenster) überschreiben einander nicht.
   const name = `manuell_${b.zeitstempel()}_${$security.randomStringWithAlphabet(4, "abcdefghijkmnpqrstuvwxyz23456789")}.zip`;
   b.sichern(name);
@@ -130,7 +131,7 @@ routerAdd("POST", "/api/backup", (e) => {
 }, $apis.requireAuth("users"));
 
 routerAdd("PUT", "/api/backup/zeitplan", (e) => {
-  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const { cron, behalten } = e.requestInfo().body;
   // Nur, was das Cockpit anbietet: aus, täglich oder wöchentlich zu einer Uhrzeit.
   const erlaubt = /^([0-9]|[1-5][0-9]) ([0-9]|1[0-9]|2[0-3]) \* \* (\*|[0-6])$/;
@@ -154,7 +155,7 @@ routerAdd("GET", "/api/backup/{name}", (e) => {
   try {
     konto = $app.findAuthRecordByToken(e.request.url.query().get("token"), "file");
   } catch {}
-  b.nurCockpit(konto);
+  require(`${__hooks}/zugang.js`).nurCockpit(konto);
   const name = b.backupName(e.request.pathValue("name"));
   const fsys = $app.newBackupsFilesystem();
   try {
@@ -170,7 +171,7 @@ routerAdd("GET", "/api/backup/{name}", (e) => {
 
 routerAdd("DELETE", "/api/backup/{name}", (e) => {
   const b = require(`${__hooks}/backup.js`);
-  b.nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const name = b.backupName(e.request.pathValue("name"));
   if ($app.store().get("@activeBackup") === name) throw new BadRequestError("Dieses Backup wird gerade verwendet.");
   const fsys = $app.newBackupsFilesystem();
@@ -187,7 +188,7 @@ routerAdd("DELETE", "/api/backup/{name}", (e) => {
 // Body gelesen wird. Über Cloudflare kommen trotzdem höchstens 100 MB durch.
 routerAdd("POST", "/api/backup/hochladen", (e) => {
   const b = require(`${__hooks}/backup.js`);
-  b.nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   let datei = null;
   try {
     datei = e.findUploadedFiles("datei")[0];
@@ -206,7 +207,7 @@ routerAdd("POST", "/api/backup/hochladen", (e) => {
 
 routerAdd("POST", "/api/backup/{name}/wiederherstellen", (e) => {
   const b = require(`${__hooks}/backup.js`);
-  b.nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const name = b.backupName(e.request.pathValue("name"));
   const fsys = $app.newBackupsFilesystem();
   try {

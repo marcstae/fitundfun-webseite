@@ -1,72 +1,94 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { uebersicht } from "@/features/lager/queries";
-import type { LagerRecord } from "@/lib/pb-types";
-import { fokusLager } from "@/features/lager/auswahl";
-import { FokusKarte } from "@/features/lager/fokus-karte";
+import { ChevronRight } from "lucide-react";
+import { offenePost } from "@/features/anmeldung/queries";
+import { naechstesJahr } from "@/features/lager/auswahl";
+import { NeuesLagerButton } from "@/features/lager/neues-lager-wizard";
+import { lagerBearbeiten } from "@/features/lager/queries";
+import { lageLaden, lagerMitPlanung } from "@/features/planung/queries";
+import { schritte } from "@/features/planung/stand";
+import { rechnungenLaden } from "@/features/rechnung/queries";
+import { rundmailsListe } from "@/features/rundmail/queries";
+import { franken } from "@/features/planung/tarife";
+import { formatZeitpunkt, formatZeitraum, tageBis } from "@/lib/datum";
+import { lagerPfad } from "@/lib/pfade";
+import { mehrzahl as zahl } from "@/lib/utils";
+import { BEREICHE, type Bereich } from "./bereiche";
+import { LagerMarke } from "./marke";
 
+/** Je Lager, an dem gerade gearbeitet wird, immer dieselben Zeilen: eine je Bereich, mit Stand und dem, was offen ist. */
 export default async function AdminDashboard() {
-  const data = await uebersicht();
-  const anzahl = (status: LagerRecord["status"]) => data.lager.filter((l) => l.status === status).length;
-  const fokus = fokusLager(data.lager, new Date().getFullYear());
-
+  const alle = await lagerMitPlanung();
+  // Ein Lager im Archiv zeigt sich nur noch, solange bei den Rechnungen etwas offen ist.
+  const inArbeit = alle.filter((e) => e.lager.status !== "archiviert" || e.planung).map((e) => e.lager)
+    .sort((a, b) => Number(b.status === "veroeffentlicht") - Number(a.status === "veroeffentlicht") || a.jahr - b.jahr);
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">Cockpit</p>
-      <h1 className="camp-display mt-2 text-4xl text-ink sm:text-5xl">Übersicht</h1>
-      <p className="mt-3 max-w-2xl text-sm font-semibold leading-relaxed text-muted">
-        Welches Lager in Vorbereitung ist, welches auf der Website aktiv ist und was noch fehlt.
-      </p>
-
-      {!data.lagerpasswortGesetzt ? (
-        <Link
-          href="/admin/konto"
-          className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-900"
-        >
-          <span>Noch kein Lagerpasswort gesetzt – geschützte Dokumente sind für Teilnehmende noch nicht erreichbar.</span>
-          <ArrowRight className="size-4 shrink-0" />
-        </Link>
-      ) : null}
-
-      <div className="mt-6 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-4">
-        <Stat label="Lager im Entwurf" value={anzahl("entwurf")} />
-        <Stat label="Aktuelle aktive Lager" value={anzahl("veroeffentlicht")} />
-        <Stat label="Vergangene archivierte Lager" value={anzahl("archiviert")} />
-      </div>
-
-      <h2 className="mt-8 text-xs font-bold uppercase tracking-[0.18em] text-muted">Im Fokus</h2>
-      <div className="mt-3 grid gap-4 lg:grid-cols-2">
-        <FokusKarte
-          art="Im Entwurf"
-          farbe="bg-amber-100 text-amber-900"
-          lager={fokus.entwurf}
-          weitere={fokus.weitereEntwuerfe}
-          data={data}
-          leer={
-            <>
-              Zurzeit ist kein Lager in Vorbereitung. Neue Lager legst du im Tab{" "}
-              <Link href="/admin/lager" className="font-bold text-accent hover:underline">Lager</Link> an.
-            </>
-          }
-        />
-        <FokusKarte
-          art="Aktiv auf der Website"
-          farbe="bg-emerald-100 text-emerald-800"
-          lager={fokus.aktiv}
-          data={data}
-          hinweis="Es ist immer nur ein Lager aktiv. Wird ein Entwurf veröffentlicht, wird dieses Lager automatisch archiviert."
-          leer="Kein Lager veröffentlicht. Startseite und Menü zeigen deshalb kein aktuelles Lager."
-        />
-      </div>
+      <h1 className="camp-display text-4xl text-ink sm:text-5xl">Übersicht</h1>
+      <div className="mt-6 grid grid-cols-1 items-start gap-5 xl:has-[>:nth-child(2)]:grid-cols-2">{inArbeit.map((l) => <Lagerkarte key={l.id} id={l.id} />)}</div>
+      {inArbeit.some((l) => l.status === "entwurf") ? null : (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[1.5rem] border border-dashed border-ink/15 bg-white px-5 py-4 sm:px-7">
+          <p className="font-semibold text-muted">Zurzeit ist kein Lager in Vorbereitung.</p>
+          <NeuesLagerButton nextJahr={naechstesJahr(alle.map((e) => e.lager))} />
+        </div>
+      )}
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+async function Lagerkarte({ id }: { id: string }) {
+  const [daten, inhalt, rechnungsdaten, rundmails] = await Promise.all([lageLaden(id), lagerBearbeiten(id), rechnungenLaden(id), rundmailsListe(id)]);
+  if (!daten || !inhalt || !rechnungsdaten) return null;
+  const { lager, stand, lage } = daten, { anmeldungen, rechnungen, eintraege, zuPruefen } = rechnungsdaten, archiv = lager.status === "archiviert";
+  const post = await Promise.all([offenePost("anmeldungen", anmeldungen), offenePost("rechnungen", rechnungen), offenePost("rundmails", rundmails)]);
+  const verschieden = (l: { bezug: string }[]) => new Set(l.map((m) => m.bezug)).size;
+  const aktiv = anmeldungen.filter((a) => a.status === "angemeldet"), personen = aktiv.reduce((s, a) => s + a.personen.length, 0);
+  const offen = schritte({ ...lage, lager, angemeldet: aktiv.length, fotos: "", dokumente: inhalt.dokumente.length }).filter((s) => s.art === "offen");
+  const verschickt = rechnungen.filter((r) => r.status === "gesendet" || r.status === "bezahlt"), summe = (l: typeof rechnungen) => franken(l.reduce((s, r) => s + r.total, 0));
+  const bereit = eintraege.filter((e) => e.geprueft).length, ueberfaellig = verschickt.filter((r) => r.status === "gesendet" && r.total > 0 && r.frist < lage.heute && !post[1].some((m) => m.bezug === r.id)).length;
+  const letzte = rundmails.find((m) => m.status !== "entwurf"), entwuerfe = rundmails.filter((m) => m.status === "entwurf").length;
+  /** Je Bereich sein Stand und was zu tun ist, mit denselben Worten wie auf der Seite dahinter. */
+  const zeilen: Record<Bereich, { text: string; offen: [number, string][] }> = {
+    "": { text: offen.length ? offen.map((s) => s.titel).join(", ") : "Alles Nötige ist eingetragen", offen: [[offen.length, "offen"]] },
+    dokumente: { text: inhalt.dokumente.length ? zahl(inhalt.dokumente.length, "Dokument", "Dokumente") : "Noch keine Dokumente", offen: [] },
+    anmeldungen: {
+      text: [aktiv.length && `${zahl(aktiv.length, "Anmeldung", "Anmeldungen")}, ${zahl(personen, "Person", "Personen")}.`, stand.art === "fehlt" ? !aktiv.length && "Noch nicht möglich" : stand.text].filter(Boolean).join(" "),
+      offen: [[aktiv.filter((a) => !a.bestaetigt).length, "zu bestätigen"], [verschieden(post[0]), "Mail nicht angekommen"]],
+    },
+    rechnungen: {
+      text: verschickt.length ? `CHF ${summe(verschickt.filter((r) => r.status === "bezahlt"))} von ${summe(verschickt)} bezahlt` : "Noch keine verschickt",
+      offen: [[zuPruefen, "zu prüfen"], [bereit, "bereit zum Senden"], [verschieden(post[1]), "Mail nicht angekommen"], [ueberfaellig, "überfällig"]],
+    },
+    emails: {
+      text: [letzte ? `Zuletzt «${letzte.betreff}» am ${formatZeitpunkt(letzte.gesendet)}` : "Noch keine verschickt", entwuerfe && zahl(entwuerfe, "Entwurf", "Entwürfe")].filter(Boolean).join(", "),
+      offen: [[post[2].length, "nicht angekommen"]],
+    },
+  };
+  const sichtbar = (Object.keys(BEREICHE) as Bereich[]).filter((b) => !archiv || (b === "rechnungen" && zeilen[b].offen.some(([n]) => n)));
+  if (!sichtbar.length) return null;
+  const tage = lager.datum_von ? tageBis(lager.datum_von) : 0;
   return (
-    <div className="min-w-0 rounded-2xl border border-ink/10 bg-white p-3 sm:p-5">
-      <span className="camp-display text-2xl text-ink sm:text-3xl">{value}</span>
-      <span className="mt-1 block text-xs font-bold leading-snug text-muted sm:text-sm">{label}</span>
-    </div>
+    <section aria-label={`Lager ${lager.jahr}`} className="overflow-hidden rounded-[1.5rem] border border-ink/10 bg-white">
+      <div className="flex items-start justify-between gap-4 px-5 py-4 sm:px-7">
+        <div className="min-w-0">
+          <h2 className="font-display text-2xl text-ink">Lager {lager.jahr}</h2>
+          <p className="text-sm font-semibold text-muted">{lager.datum_von && lager.datum_bis ? `${formatZeitraum(lager.datum_von, lager.datum_bis)}${tage > 0 ? `, in ${zahl(tage, "Tag", "Tagen")}` : ""}` : "Noch ohne Datum"}</p>
+        </div>
+        <LagerMarke status={lager.status} className="mt-1 shrink-0" />
+      </div>
+      {sichtbar.map((b) => {
+        const { titel, icon: Icon } = BEREICHE[b];
+        return (
+          <Link key={b} href={b ? lagerPfad(id, b) : lagerPfad(id)} className="flex min-h-16 items-center gap-4 border-t border-ink/[0.07] px-5 py-3 transition hover:bg-accent/5 sm:px-7">
+            <Icon className="size-5 shrink-0 text-accent" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-ink">{titel}</span>
+              <span className="block wrap-anywhere text-sm text-muted">{zeilen[b].text}</span>
+              <span className="mt-1.5 flex flex-wrap gap-1.5 empty:hidden">{zeilen[b].offen.filter(([n]) => n).map(([n, was]) => <span key={was} className="rounded-full bg-amber-200 px-2.5 py-1 text-xs font-bold text-amber-950">{n} {was}</span>)}</span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+          </Link>
+        );
+      })}
+    </section>
   );
 }

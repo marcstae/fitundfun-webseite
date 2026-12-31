@@ -13,6 +13,11 @@ for sig in (signal.SIGHUP, signal.SIGTERM):
 # per Wörterbuch umkehrbar. Zusammen mit dem gesalzenen password_hash ist die Prüfsumme es nicht.
 GANZE_ZEILE = {"lagerpasswort"}
 
+# Anmeldungen kommen auch während eines Deploys herein, und wartende Mails gehen hinaus. Darum hier eine Prüfsumme je
+# Eintrag und Feld: Neues ergibt nur neue Zeilen, jede Änderung an Bisherigem fällt auf. Ausgenommen sind die Felder, die
+# sich beim Versand ändern. Dafür steht jede verschickte Mail einzeln da: Aus «gesendet» darf nicht wieder «wartend» werden.
+LAUFEND = {"anmeldungen": (), "post": ("status", "versuche", "naechster", "fehler", "gesendet", "updated")}
+
 quelle, ausgabe = sys.argv[1], sys.argv[2]
 tmp = tempfile.mkdtemp(prefix="fitundfun-check-")
 os.chmod(tmp, 0o700)
@@ -34,7 +39,8 @@ try:
     # Statistik und «gesehen» (Migration 41) ändern sich laufend durch Besuche und Cockpit: nicht vergleichen.
     namen = [r[0] for r in db.execute("select name from _collections where type != 'view' and name not in ('statistik', 'statistik_gesehen') order by name")]
     for n in namen:
-        zeilen.append(f"zeilen {n} {db.execute(f'select count(*) from [{n}]').fetchone()[0]}")
+        if n not in LAUFEND:
+            zeilen.append(f"zeilen {n} {db.execute(f'select count(*) from [{n}]').fetchone()[0]}")
     # Dokumente: Anzahl je Lager (Fremdschlüssel lager), soweit vorhanden.
     for n in ("dokumente", "dokumente_intern"):
         if n in namen:
@@ -51,6 +57,13 @@ try:
             for row in db.execute(f"select {', '.join('[' + c + ']' for c in sorted(spalten))} from [{n}] order by id"):
                 h.update(repr(row).encode())
             zeilen.append(f"inhalt {n} {h.hexdigest()[:16]}")
+            continue
+        if n in LAUFEND:
+            for c in spalten:
+                if c not in LAUFEND[n]:
+                    zeilen += [f"inhalt {n}.{c} {i} {hashlib.sha256(repr(wert).encode()).hexdigest()[:16]}" for i, wert in db.execute(f"select id, [{c}] from [{n}]")]
+            if n == "post":
+                zeilen += [f"verschickt {i}" for (i,) in db.execute("select id from post where status = 'gesendet'")]
             continue
         for c in spalten:
             h = hashlib.sha256()

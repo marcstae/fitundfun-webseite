@@ -1,17 +1,5 @@
 // Hilfen für backup.pb.js. PocketBase führt jeden Hook isoliert aus, gemeinsamer Code geht nur per require().
 
-/** Dieselbe Regel wie das Cockpit: Lagerleitung mit eigenem Passwort. */
-function nurCockpit(konto) {
-  if (
-    !konto ||
-    konto.collection().name !== "users" ||
-    konto.get("rolle") !== "editor" ||
-    konto.get("muss_passwort_aendern")
-  ) {
-    throw new ForbiddenError("Nur für die Lagerleitung.");
-  }
-}
-
 const ZIP = /\.zip$/i;
 
 /**
@@ -48,4 +36,4 @@ function sichern(name) {
  */
 const marke = () => `${$app.dataDir()}/backups/.wiederhergestellt`;
 
-module.exports = { nurCockpit, ZIP, backupName, zeitstempel, sichern, marke };
+module.exports = { ZIP, backupName, zeitstempel, sichern, marke };

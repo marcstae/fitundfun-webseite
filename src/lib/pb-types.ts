@@ -15,8 +15,6 @@ export interface LagerRecord {
   aktivitaeten: string[] | null;
   status: LagerPublikationsstatus;
   quelle_url: string;
-  created: string;
-  updated: string;
 }
 
 export interface DokumentRecord {
@@ -34,8 +32,6 @@ export interface FotoalbumRecord {
   id: string;
   lager: string;
   url: string;
-  created: string;
-  updated: string;
 }
 
 export interface Archivfoto {
@@ -51,8 +47,6 @@ export interface SeiteRecord {
   bilder: string[];
   /** Bausteine der Inhaltsseiten, geprüft in features/inhalte/inhaltsseiten.ts. */
   daten?: unknown;
-  created: string;
-  updated: string;
 }
 
 export interface LinkRecord {
@@ -60,8 +54,6 @@ export interface LinkRecord {
   titel: string;
   url: string;
   sort: number;
-  created: string;
-  updated: string;
 }
 
 export interface KontaktgruppeRecord {
@@ -81,8 +73,6 @@ export interface KontaktRecord {
   email_geschuetzt?: boolean;
   telefon_geschuetzt?: boolean;
   sort: number;
-  created: string;
-  updated: string;
 }
 
 export interface EinstellungenRecord {
@@ -97,14 +87,10 @@ export interface EinstellungenRecord {
   akzentfarbe_dunkel?: string;
   /** Abgeschlossene Saisons, die die Statistik behält ("1", "2", "5", "unbegrenzt"); leer = 2. */
   statistik_aufbewahrung?: string;
-  created: string;
-  updated: string;
 }
 
 export interface LagerpasswortRecord {
   id: string;
   password_hash: string;
   cookie_version: number;
-  created: string;
-  updated: string;
 }

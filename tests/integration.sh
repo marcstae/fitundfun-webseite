@@ -15,6 +15,7 @@ E2E_EDITOR_EMAIL=test-cockpit@example.invalid E2E_EDITOR_PASSWORT="$(cat "$S/ed-
   node tests/website.mjs http://localhost:3100
 if [ "${E2E:-}" = 1 ]; then node tests/schutz.mjs http://localhost:3100; fi
 node tests/cockpit.mjs
+node tests/anmeldung.mjs
 
 # Von aussen (api.fitund.fun) gibt PocketBase nur Dateien heraus, intern bleibt alles erreichbar.
 aussen() { curl -s --path-as-is -o /dev/null -w "%{http_code}" -H "Host: $1" "${@:3}" "http://127.0.0.1:8091$2"; }
@@ -64,6 +65,8 @@ echo "✔ Nach einem Neustart bleibt die neue Lagerseite ohne PocketBase verfüg
 db="$S/pb_data/data.db"
 marke="$S/pb_data/backups/.wiederhergestellt"
 touch "$marke"
+# Wartende Post aus einem Backup ging vielleicht längst hinaus: nicht nochmals senden.
+sqlite3 -cmd ".timeout 10000" "$db" "insert into post (id,an,betreff,html,text,status,created,updated) values ('backuppost00001','a@example.ch','x','x','x','wartend','2027-01-01 00:00:00.000Z','2027-01-01 00:00:00.000Z')"
 kennung=$(sqlite3 "$db" "select cookie_version from lagerpasswort")
 sqlite3 "$db" "create trigger schreibfehler before update on lagerpasswort begin select raise(abort,'Test-Schreibfehler'); end;"
 start=( "${PB_BIN:-.pb-local/pocketbase}" migrate up --dir "$S/pb_data" --hooksDir pb/pb_hooks --migrationsDir pb/pb_migrations )
@@ -73,5 +76,15 @@ test -f "$marke"
 sqlite3 "$db" "drop trigger schreibfehler"
 "${start[@]}"
 test ! -e "$marke"
+test "$(sqlite3 "$db" "select status from post where id='backuppost00001'")" = unklar
 test "$kennung" != "$(sqlite3 "$db" "select cookie_version from lagerpasswort")"
 echo "✔ Bei Schreibfehler startet PocketBase erst, wenn die alten Freischaltungen ungültig sind"
+
+# Kopie der echten Daten auf der Testseite (scripts/testseite.sh legt die Markierung an): keine Nachtbackups, keine wartende Post.
+sqlite3 -cmd ".timeout 10000" "$db" "update _params set value=json_set(value,'$.backups.cron','0 3 * * *') where id='settings'; update post set status='wartend' where id='backuppost00001'"
+touch "$S/pb_data/.testkopie"
+"${start[@]}"
+test ! -e "$S/pb_data/.testkopie"
+test "$(sqlite3 "$db" "select status from post where id='backuppost00001'")" = fehler
+test "$(sqlite3 "$db" "select json_extract(value,'$.backups.cron') from _params where id='settings'")" = ""
+echo "✔ Eine Kopie der echten Daten verschickt auf der Testseite nichts"

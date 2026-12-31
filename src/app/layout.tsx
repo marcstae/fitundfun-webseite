@@ -88,6 +88,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Besucherstatistik ohne Cookies (Cockpit «Statistik»); zählt nur, wo REVALIDATE_SECRET gesetzt ist.
             Umami ist seit 2026-12-08 abgelöst, seine Daten sind übernommen. */}
         <StatistikBeacon />
+        {process.env.TESTSEITE === "1" ? <p className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-amber-300 px-3 py-1 text-xs font-bold text-ink shadow">Testseite</p> : null}
       </body>
     </html>
   );

@@ -126,7 +126,7 @@ export function LagerhausEditor({ seite: initial }: { seite: SeiteRecord | null 
         <EintragListe name="Kurzfakt" eintraege={haus.fakten} onChange={(v) => setHaus("fakten", v)} />
       </Block>
 
-      <Block titel="Abschnitt mit Infos" text="Einträge mit Titel und Text lassen sich aufklappen und zeigen dann ihr Foto. Ohne eigenes Foto erscheint bei Anreise, Essen, Bett und Spiele eine Illustration.">
+      <Block titel="Abschnitt mit Infos" text="Einträge mit Titel und Text lassen sich aufklappen und zeigen dann ihr Foto. Ohne eigenes Foto erscheint bei Anreise, Essen, Bett und Spiele ein Foto des Hauses.">
         <Feld id="lh-infos-titel" label="Überschrift" hinweis="Leer lassen, um die Überschrift auszublenden." value={haus.infosTitel} onChange={(v) => setHaus("infosTitel", v)} />
         <EintragListe
           name="Info"
@@ -139,7 +139,7 @@ export function LagerhausEditor({ seite: initial }: { seite: SeiteRecord | null 
                 disabled={saving}
                 neu={info.bild ? fotos[info.bild] : undefined}
                 gespeichert={seite && datei ? publicFileUrl("seiten", seite.id, datei) : ""}
-                illustration={MOTIVE[info.icon]}
+                standard={MOTIVE[info.icon]}
                 onChange={(foto) => {
                   const bild = foto ? "foto" + Date.now() : undefined;
                   if (bild && foto) setFotos((f) => ({ ...f, [bild]: foto }));
@@ -179,10 +179,10 @@ async function verkleinert(foto: File, name: string) {
   }
 }
 
-function Fotofeld({ neu, gespeichert, illustration, disabled, onChange }: {
+function Fotofeld({ neu, gespeichert, standard, disabled, onChange }: {
   neu?: File;
   gespeichert: string;
-  illustration?: string;
+  standard?: string;
   disabled: boolean;
   onChange: (foto: File | null) => void;
 }) {
@@ -194,8 +194,8 @@ function Fotofeld({ neu, gespeichert, illustration, disabled, onChange }: {
           accept={BILDFORMATE}
           formats="ein Bild (JPG, PNG oder WebP)"
           maxSizeMB={25}
-          currentName={eigenes ? "Eigenes Foto" : illustration ? "Illustration" : null}
-          preview={eigenes || illustration}
+          currentName={eigenes ? "Eigenes Foto" : standard ? "Foto des Hauses" : null}
+          preview={eigenes || standard}
           label="Foto wählen"
           hint="JPG, PNG oder WebP hierher ziehen oder"
           onFile={onChange}

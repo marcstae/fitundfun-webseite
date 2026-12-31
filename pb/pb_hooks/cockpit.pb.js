@@ -18,10 +18,10 @@ onRecordUpdateRequest((e) => {
 
 onRecordUpdateRequest((e) => {
   require(`${__hooks}/cockpit.js`).standPruefen(e);
-}, "dokumente", "kontakte", "links", "kontaktgruppen", "seiten", "einstellungen");
+}, "dokumente", "kontakte", "links", "kontaktgruppen", "seiten", "einstellungen", "lagerplanung", "adressen", "rundmails");
 
 routerAdd("GET", "/api/cockpit/lagerpasswort", (e) => {
-  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const [record] = $app.findRecordsByFilter("lagerpasswort", "id != ''", "", 1, 0);
   const wert = record?.getString("passwort");
   let passwort = "";
@@ -39,7 +39,7 @@ routerAdd("GET", "/api/cockpit/lagerpasswort", (e) => {
 
 // Mehrere Formulare können ohne ID geöffnet sein. Nur die jeweils gesendeten Felder übernehmen.
 onRecordCreateRequest((e) => {
-  if (!e.hasSuperuserAuth()) require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  if (!e.hasSuperuserAuth()) require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const body = e.requestInfo().body;
   let record;
   $app.runInTransaction((tx) => {
@@ -85,7 +85,7 @@ onRecordValidate((e) => {
 }, "kontakte", "seiten");
 
 routerAdd("POST", "/api/cockpit/sortieren", (e) => {
-  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const { sammlung, ids } = e.requestInfo().body;
   if (!["dokumente", "links", "kontakte", "kontaktgruppen"].includes(sammlung) ||
       !Array.isArray(ids) || !ids.length || ids.length > 500 || new Set(ids).size !== ids.length ||
@@ -109,7 +109,7 @@ routerAdd("POST", "/api/cockpit/sortieren", (e) => {
 }, $apis.requireAuth("users"));
 
 routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
-  require(`${__hooks}/backup.js`).nurCockpit(e.auth);
+  require(`${__hooks}/zugang.js`).nurCockpit(e.auth);
   const id = e.request.pathValue("id");
   const daten = e.requestInfo().body;
   if (!/^[a-z0-9]{15}$/.test(id) || typeof daten.fotoUrl !== "string" ||
@@ -131,8 +131,14 @@ routerAdd("POST", "/api/cockpit/lager/{id}", (e) => {
       lager.set(feld, daten[feld]);
     }
     lagerPruefen(lager, daten);
+    // An- und Abreise, Alter und Rechnungen beziehen sich darauf.
+    if (!lager.getString("datum_von") && aktuell.datum_von && tx.countRecords("anmeldungen", $dbx.hashExp({ lager: id }))) {
+      throw new ApiError(409, "Für dieses Lager gibt es Anmeldungen. Das Datum lässt sich ändern, aber nicht leeren.");
+    }
     if (daten.status === "veroeffentlicht") {
       for (const alt of tx.findRecordsByFilter("lager", 'status = "veroeffentlicht" && id != {:id}', "", 0, 0, { id })) {
+        // Ins Archiv kommt nur das Lager, vor dem die Rückfrage gewarnt hat.
+        if (alt.id !== daten.verdraengt) throw new ApiError(409, `Inzwischen ist das Lager ${alt.getInt("jahr")} veröffentlicht. Bitte die Seite neu laden und nochmals entscheiden.`);
         alt.set("status", "archiviert");
         tx.save(alt);
       }

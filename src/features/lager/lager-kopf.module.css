@@ -106,6 +106,12 @@
   color: #a9330a;
 }
 
+.aktion {
+  padding: 14px var(--rand);
+  border-top: 1px solid rgb(16 38 65 / 7%);
+  background: white;
+}
+
 .leiste a:hover .detail { text-decoration: underline; }
 .leiste a:focus-visible { outline-offset: 0; }
 

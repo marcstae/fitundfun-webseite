@@ -53,7 +53,7 @@ export function AccountSettings({ initial }: { initial: { gesetzt: boolean; pass
         <AdminPasswortFormular />
       </section>
 
-      <section className="rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-8">
+      <section id="lagerpasswort" className="scroll-mt-4 rounded-[1.5rem] border border-ink/10 bg-white p-5 sm:p-8">
         <KeyRound className="size-7 text-accent" />
         <h2 className="mt-4 font-display text-2xl text-ink">Lagerpasswort</h2>
         <p className="mt-2 text-sm font-semibold leading-relaxed text-muted">

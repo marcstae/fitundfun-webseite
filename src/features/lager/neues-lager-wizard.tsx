@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { lagerzeitFehler } from "@/lib/datum";
 import { cockpit } from "@/lib/cockpit";
+import { lagerPfad } from "@/lib/pfade";
 import { Button } from "@/components/ui/button";
 import { SaveDialog, useSaveAction } from "@/components/edit/save-dialog";
 import { Input } from "@/components/ui/input";
@@ -51,7 +52,7 @@ export function NeuesLagerButton({ nextJahr }: { nextJahr: number }) {
       setJahr(String(nextJahr));
       setVon("");
       setBis("");
-      router.push(`/admin/lager/${createdId}`);
+      router.push(lagerPfad(createdId));
     }
   };
 

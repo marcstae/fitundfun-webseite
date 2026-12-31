@@ -1,0 +1,26 @@
+# Testseite (test.fitund.fun) neben der echten Seite, siehe docs/betrieb.md. Start nur über scripts/testseite.sh.
+# Caddy ist der einzige Zugang, auch für die Dateien von PocketBase unter /medien.
+services:
+  pb:
+    ports: !reset []
+  web:
+    ports: !reset []
+    environment:
+      TESTSEITE: "1"
+  tor:
+    image: caddy:2.11-alpine
+    container_name: ${STACK:?}-tor
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [web, pb]
+    ports:
+      - "127.0.0.1:${TEST_PORT:?}:8080"
+      - "172.17.0.1:${TEST_PORT:?}:8080"
+    volumes:
+      - ./scripts/testseite.Caddyfile:/etc/caddy/Caddyfile:ro
+
+networks:
+  default:
+    ipam:
+      # Fester kleiner Bereich: Dockers Vorrat an Standardnetzen ist auf dem Server aufgebraucht.
+      config: [{ subnet: 10.93.43.0/28 }]

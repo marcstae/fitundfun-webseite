@@ -5,6 +5,13 @@ export function hatFotoarchiv(lager: Pick<LagerRecord, "status" | "jahr">) {
   return lager.status === "archiviert" && lager.jahr <= 2022;
 }
 
+/** Jahr für «Neues Lager anlegen»: das nächste, das es noch nicht gibt. */
+export function naechstesJahr(lager: Pick<LagerRecord, "jahr">[], heute = new Date().getFullYear()) {
+  let jahr = heute + 1;
+  while (jahr < 2100 && lager.some((l) => l.jahr === jahr)) jahr++;
+  return jahr;
+}
+
 export function pickNeustesFotoalbum(
   fotoalben: FotoalbumRecord[],
   lager: LagerRecord[]
@@ -14,23 +21,6 @@ export function pickNeustesFotoalbum(
     jahre.get(album.lager) || 0;
   const fotoalbum = fotoalben
     .filter((album) => jahrVon(album) > 0)
-    .sort(
-      (a, b) => jahrVon(b) - jahrVon(a) || b.updated.localeCompare(a.updated)
-    )[0];
+    .sort((a, b) => jahrVon(b) - jahrVon(a))[0]; // je Jahr ein Lager, je Lager ein Album
   return fotoalbum ? { fotoalbum, jahr: jahrVon(fotoalbum) } : null;
-}
-
-/**
- * Admin-Übersicht: welches Lager im Entwurf und welches aktive Lager im Fokus steht.
- * Aktiv: das veröffentlichte Lager (die DB erlaubt nur eines, siehe Migration 14).
- * Entwurf: von mehreren der nächste anstehende (frühestes Jahr ab heute), sonst der neueste.
- */
-export function fokusLager(lager: LagerRecord[], jahrHeute: number) {
-  const entwuerfe = lager.filter((l) => l.status === "entwurf").sort((a, b) => b.jahr - a.jahr);
-  const entwurf = entwuerfe.findLast((l) => l.jahr >= jahrHeute) ?? entwuerfe[0] ?? null;
-  return {
-    aktiv: lager.find((l) => l.status === "veroeffentlicht") ?? null,
-    entwurf,
-    weitereEntwuerfe: entwuerfe.filter((l) => l !== entwurf),
-  };
 }

@@ -224,6 +224,10 @@ assert.equal((await senden("lager/" + entwurf, daten)).status, 400);
 assert.equal(aktiv(), alt);
 assert.ok(album() === altesAlbum);
 daten.jahr = Number(sql("select jahr from lager where status='entwurf' and id='" + entwurf + "'"));
+// Zwei Tabs veröffentlichen nacheinander: Der zweite warnte vor einem anderen Lager, als jetzt ins Archiv käme.
+for (const verdraengt of [undefined, "", entwurf]) assert.equal((await senden("lager/" + entwurf, { ...daten, verdraengt })).status, 409);
+assert.deepEqual([aktiv(), album()], [alt, altesAlbum]);
+daten.verdraengt = alt.split("|")[0];
 assert.equal((await senden("lager/" + entwurf, daten)).status, 200);
 assert.equal(aktiv(), entwurf + "|" + daten.jahr);
 assert.equal(album(), daten.fotoUrl);
@@ -249,6 +253,22 @@ assert.equal((await speichern({ teilnehmer: 81 })).status, 200);
 assert.equal((await speichern({ titel: "Aus altem Tab" })).status, 409);
 assert.equal(sql("select titel,teilnehmer from lager where status='veroeffentlicht'"), "Vom Desktop|81");
 console.log("✔ Regeln für neue und bestehende Lager, disjunkte Änderungen und Konflikte");
+
+// Anmeldezeitraum, Preise und Konto teilen sich einen Eintrag je Lager, speichern aber einzeln (planung/abschnitte.tsx).
+const leer = { anmeldung_ab: "", anmeldung_bis: "", mail_an: "", tarife: null, konto: null, zahlbar_bis: "" };
+const angelegt = await senden("lagerplanung", { lager: entwurf, anmeldung_ab: "2027-11-01", anmeldung_bis: "2027-12-19", mail_an: "leitung@example.ch" });
+assert.equal(angelegt.status, 200);
+const { id: planung } = await angelegt.json();
+const doppelt = await senden("lagerplanung", { lager: entwurf, tarife: {} });
+assert.deepEqual([doppelt.status, (await doppelt.json()).data.lager.code], [400, "validation_not_unique"], "zweites Fenster: erkennbar, nicht mit einem Tippfehler verwechselt");
+const planungAendern = async (felder, vorher = leer) => (await aendern("lagerplanung/" + planung, { ...felder, vorher: JSON.stringify(vorher) })).status;
+assert.equal(await planungAendern({ tarife: { kartendepot: 500 } }), 200, "beim Öffnen gab es den Eintrag noch nicht");
+assert.equal(await planungAendern({ konto: { name: "Lager Beispiel" }, zahlbar_bis: "2028-01-15" }), 200);
+assert.equal(await planungAendern({ tarife: { kartendepot: 900 } }), 409, "dieselben Preise wurden inzwischen gespeichert");
+const { anmeldung_ab, mail_an, tarife, konto, zahlbar_bis } = await lesen("lagerplanung", planung);
+assert.deepEqual({ anmeldung_ab, mail_an, tarife, konto, zahlbar_bis }, { anmeldung_ab: "2027-11-01", mail_an: "leitung@example.ch", tarife: { kartendepot: 500 }, konto: { name: "Lager Beispiel" }, zahlbar_bis: "2028-01-15" });
+assert.equal((await fetch(`${P}/api/collections/lagerplanung/records/${planung}`, { method: "DELETE", headers: { Authorization: lies("su-token") } })).status, 204);
+console.log("✔ Abschnitte der Planung speichern einzeln, ohne einander zu überschreiben");
 
 // Ohne Statistik ist der älteste Eintrag unbekannt, und die Warnung vor dem Löschen fehlte.
 const aufbewahrung = async () => (await (await fetch(W + "/admin/statistik", { headers })).text()).includes('id="statistik-aufbewahrung"');

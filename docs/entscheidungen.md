@@ -10,8 +10,8 @@ Format: **Datum** · **Entscheid** · **Begründung** · **Folgen** (was man des
 ### E-01 Dokumente statt Verkauf
 - **Datum:** 2026-11-12
 - **Entscheid:** Die Website dient dazu, die Dokumente des Lagers schnell an alle Familien zu bringen. Sie wirbt und verkauft nicht.
-- **Begründung:** Das Lager ist nur auf Einladung. Preise stehen im Anmeldeformular. Rund 80 % der Besuche kommen vom Handy.
-- **Folgen:** Keine Preise auf der Seite und keine Preisfelder im Cockpit. Die Dokumente des aktuellen Lagers stehen zuerst und sind auf dem Handy mit wenigen Tipps erreichbar. Der Ton ist schlicht und freundlich, ohne Werbesprache.
+- **Begründung:** Das Lager ist nur auf Einladung. Preise stehen im Lagerbeschrieb. Rund 80 % der Besuche kommen vom Handy.
+- **Folgen:** Keine Preise auf der Website, auch nicht im Anmeldeformular. Seit E-43 stehen Tarife im Cockpit, sichtbar nur für die Lagerleitung. Die Dokumente des aktuellen Lagers stehen zuerst und sind auf dem Handy mit wenigen Tipps erreichbar. Der Ton ist schlicht und freundlich, ohne Werbesprache.
 
 ### E-02 Dokument-Links sind dauerhaft
 - **Datum:** 2026-11-12
@@ -53,7 +53,7 @@ Den Nachimport der Galerien und weiteren Archivunterlagen regelt E-36.
   - **Gewählt:**
     - Startseite mit Video, Datum, Titel und zwei Knöpfen
     - Handy-Menü mit Fusszeile unten (Abstand oben siehe E-27)
-    - Admin-Navigation mit festen Gruppen «Inhalte» und «Verwaltung»
+    - Admin-Navigation mit festen Gruppen nach Aufgabe: «Lagerbetrieb», «Website» und «Verwaltung» (seit E-42), auf dem Handy zum Aufklappen. Seit E-50 stehen statt «Lagerbetrieb» die Lager selbst im Menü
 
 ### E-06 Eigene Statistik statt Umami, ohne Cookie-Banner
 - **Datum:** 2026-12-08
@@ -134,6 +134,8 @@ Aufbau und Zeiträume der Übersicht sind seit dem 21. Dezember 2026 in E-33 bes
 - **Nachtrag 2026-12-11:** Google sah trotzdem 403. Grund war Cloudflares «AI Crawler and Agent access policies» mit «Training: Block»: Cloudflare zählt Googlebot, BingBot und Applebot auch zu den Training-Crawlern. «Training» steht jetzt auf «Allow (do not block)» (wie bei `geissbergyogis.ch`). KI-Crawler und Archive sperrt weiterhin die eigene Firewall-Regel. `robots.txt` bittet Google mit `Google-Extended: Disallow`, die Seite nicht für das Training von Gemini zu nutzen; die Suche bleibt. Die KI-Antworten in der Google-Suche lassen sich davon nicht trennen. Die Zone `marcstaeuble.ch` erlaubt weiterhin ganz Europa, ihre anderen Dienste sind davon betroffen.
 
 ### E-15 DNSSEC und Mail-Schutz
+Seit E-42 verschickt die Domain Mails über SMTP2GO und empfängt sie über Cloudflare Email Routing. SPF erlaubt darum zusätzlich Cloudflare. DMARC bleibt streng, die eigenen Mails bestehen über die DKIM-Signatur von SMTP2GO.
+
 - **Datum:** 2026-12-08
 - **Entscheid:**
   - **DNSSEC:** in Cloudflare signiert, DS-Eintrag beim Registrar Porkbun.
@@ -262,6 +264,8 @@ Am 14. Dezember 2026 haben wir die Website und das Cockpit in sechs [Fachbereich
 
 Die Routen unter `src/app` lesen Parameter, steuern Navigation und setzen Seiten zusammen. Die Fachbereiche kapseln die Datenabfragen für diese Seiten. Nur gemeinsam verwendete Komponenten gehören nach `src/components`, technische Hilfsfunktionen nach `src/lib`. ESLint verhindert Importe aus den Fachbereichen und Routen in den gemeinsamen Code, aus den Routen in die Fachbereiche und direkte PocketBase-Importe in TSX-Dateien.
 
+Seit dem 28. Dezember 2026 gibt es zwölf Fachbereiche. Welcher welchen verwenden darf, steht in `FACHBEREICHE` in `eslint.config.mjs`. Kreise sind damit ausgeschlossen, ein neuer Bereich muss zuerst eingetragen werden.
+
 `npm test` findet alle `*.test.ts` unter `src`. Die Tests mit PocketBase und Browser bleiben unter `tests/`, weil sie mehrere Bereiche zusammen prüfen.
 
 ### E-22 Nach einem Webserver-Neustart den aktuellen Stand lesen
@@ -386,7 +390,7 @@ Jedes Bild hat einen eigenen geschützten Datensatz. Die Website prüft bei jede
 
 Beim [Abgleich mit Jimdo](https://github.com/marcstae/fitundfun-webseite/issues/25) passten alle 110 unterschiedlichen Downloads bytegenau zum Bestand. Ein Download von 2026 und ein Foto von 2009 kamen doppelt vor. Für 2007 bis 2010 bleiben 255 einzelne Fotos. Die 51 Bilder ohne Jahresangabe ordnen wir aufgrund der abgebildeten Urkunden und des Uploads im November 2015 dem Lager 2015 zu. Die beiden Picasa-Links von 2011 und 2012 führten auf Fehlerseiten. Aus drei Teilnehmerlisten, zwei Blogbeiträgen samt Kommentaren und einem Rückblick auf die frühere Seite entstanden sechs geschützte Dokumente.
 
-Unter **Inhalte → Lagerarchiv** bearbeitet die Lagerleitung Überschriften, Einleitung und Kartentexte von `/lager`. Die Zeitspanne ergibt sich aus den Lagern. Eine Beschreibung beim einzelnen Jahr hat Vorrang vor dem allgemeinen Kartentext.
+Unter **Website → Lagerarchiv** bearbeitet die Lagerleitung Überschriften, Einleitung und Kartentexte von `/lager`. Die Zeitspanne ergibt sich aus den Lagern. Eine Beschreibung beim einzelnen Jahr hat Vorrang vor dem allgemeinen Kartentext.
 
 ### E-37 Lint-Prüfung parallel ausführen
 
@@ -406,7 +410,7 @@ Seit dem 21. Dezember 2026 prüft die [CI](../.github/workflows/ci.yml) mit [`np
 
 ### E-39 Lagerhaus im Stil der übrigen Seiten
 
-Adresse auf dem Plakat und Hausbild sind durch E-40 abgelöst.
+Adresse auf dem Plakat und Hausbild sind durch E-40 abgelöst, Höhe der Karte und Laden der Bilder durch E-49.
 
 Am 28. Dezember 2026 wurde für `/lagerhaus` die breite Variante gewählt (E-05). Das Winterplakat steht jetzt in einer Karte wie der Lagerpass. Kurzfakten und Hinweise sehen aus wie die Dokumentenliste. Farben, Schriftgrössen, Knöpfe und Kopfzeile entsprechen den übrigen Seiten, die Sonderregeln für das Lagerhaus fallen weg. Die Kurzfakten verwenden dieselben Symbole wie das Cockpit. Nicht gewählt wurde eine schmale Spalte wie auf den Jahresseiten.
 
@@ -424,16 +428,176 @@ Am 28. Dezember 2026 wurden die neuen Karten gewählt (E-05). Text auf einem Bil
 
 Nicht gewählt wurde ein Pass mit weissem Abschnitt rechts und den Infos als Seitenspalte. Countdown und Schnee standen dort verloren im Leeren, der Weg zum Lagerhaus weit weg vom Datum. Grundlage sind Beobachtungen der Nielsen Norman Group: [Nähe](https://www.nngroup.com/articles/gestalt-proximity/) und [gemeinsame Fläche](https://www.nngroup.com/articles/common-region/) zeigen Zusammengehörigkeit, [rechte Spalten](https://www.nngroup.com/articles/fight-right-rail-blindness/) werden oft übersehen, und [gestreckte Handylayouts](https://www.nngroup.com/articles/content-dispersion/) kosten am Desktop Zeit.
 
-**Lagerhaus:** Die Adresse steht nicht mehr auf dem Plakat. Sie bleibt im Cockpit, weil der Google-Maps-Link sie braucht. Das Hausbild entfällt. Dafür kann jeder Hinweis unter «Gut zu wissen» ein eigenes Foto haben. Ohne Foto zeigen Anreise, Essen, Bett und Spiele weiterhin ihre Illustration, andere Symbole kein Bild.
+**Lagerhaus:** Die Adresse steht nicht mehr auf dem Plakat. Sie bleibt im Cockpit, weil der Google-Maps-Link sie braucht. Das Hausbild entfällt. Dafür kann jeder Hinweis unter «Gut zu wissen» ein eigenes Foto haben. Ohne Foto zeigen Anreise, Essen, Bett und Spiele weiterhin ihre Illustration (seit E-49 ein Foto des Hauses), andere Symbole kein Bild.
 
 Das Cockpit verkleinert Fotos im Browser auf 1600 px und speichert sie als JPEG. Dabei fallen Aufnahmeort und Kameradaten weg. Ein Hinweis merkt sich sein Foto über eine Kennung, mit der auch der Dateiname in `seiten.bilder` beginnt. So bleibt es beim Umsortieren am richtigen Ort. Beim Speichern löscht das Cockpit Dateien, die kein Hinweis mehr verwendet, beim ersten Mal auch das frühere Hausbild.
 
-Fotos mit Personen gehören ins Cockpit und nicht ins öffentliche Repo. Screenshots aus Google Street View verwenden wir nicht. Google erlaubt auf Websites [nur die eingebettete Ansicht](https://about.google/brand-resource-center/products-and-services/geo-guidelines/).
+Fotos mit Personen gehören ins Cockpit und nicht ins öffentliche Repo. Einzige Ausnahme ist das Foto des Küchenteams mit Einwilligung der drei Personen (E-49). Screenshots aus Google Street View verwenden wir nicht. Google erlaubt auf Websites [nur die eingebettete Ansicht](https://about.google/brand-resource-center/products-and-services/geo-guidelines/).
+
+### E-41 Testseite neben der echten Website
+
+Am 28. Dezember 2026 kam `test.fitund.fun` dazu. Neues wird dort ausprobiert, bevor ein Pull Request entsteht. Die Testseite läuft auf demselben Server mit eigenem Ordner, eigenen Daten, Schlüsseln und Containern. `scripts/testseite.sh` spielt auf Wunsch das neueste echte Backup ein.
+
+Der Zugang ist auf die Schweiz beschränkt. Das Browser-Passwort davor entfiel am 28. Dezember 2026, damit die Lagerleitung ohne Umweg testen kann. Geschützte Dokumente, Anmeldung und Cockpit verlangen wie auf der echten Seite ihr eigenes Passwort. PocketBase ist von aussen nicht erreichbar, Dateien liefert Caddy über dieselbe Adresse aus. Beim Einspielen werden Nachtbackups und wartende Mails der Kopie abgeschaltet. Mails gehen nur an Adressen aus `MAIL_NUR_AN`, alle anderen werden an die erste davon umgeleitet. Ohne Eintrag wird nichts verschickt.
+
+Der Stand kommt per SSH auf den Server und nicht über GitHub, weil das Repo öffentlich ist.
+
+### E-42 Online-Anmeldung
+
+Bisher füllten die Familien ein Dokument aus, und die Lagerleitung tippte es ab. Jetzt melden sie sich hinter dem Lagerpasswort auf der Seite des Lagers an. Das Formular ist fürs iPhone gebaut und hat drei Schritte: Kontakt, Personen, Absenden. Eingaben bleiben bis zum Absenden auf dem Gerät.
+
+**Der Knopf gehört zum Lagerpass.** Er steht dort unten, blau wie die übrigen Knöpfe auf hellem Grund, mit der Frist im Knopf. Auf dem Handy füllt er die Breite. Das Orange der Startseite wurde verglichen und verworfen. So folgen die Dokumente weiterhin direkt auf den Pass (E-25). Ersetzt wurde ein blauer Balken über die ganze Breite, der zwischen Pass und Dokumenten wie ein Fremdkörper wirkte. Ausserhalb des Anmeldezeitraums sieht der Pass aus wie vorher.
+
+**Zuerst speichern, dann senden.** Anmeldung, PDF und Mails entstehen in einer Transaktion. Alle Mails liegen im Ausgangskorb `post`. Ist SMTP2GO nicht erreichbar, folgt später ein neuer Versuch. Bleibt offen, ob eine Mail ankam, wird sie nicht automatisch wiederholt. Die Lagerleitung sendet sie nochmals oder hakt sie als angekommen ab. Jedes Formular hat eine eigene Kennung, darum zählt ein Doppelklick einmal. Verschickt wird per SMTP mit einem eigenen Benutzer statt über die Schnittstelle von SMTP2GO. So braucht es keinen API-Schlüssel, und ein anderer Anbieter wäre nur eine Adresse in der `.env` (`SMTP2GO_URL`).
+
+**Schreiben nur über den Webserver.** PocketBase war beim Entscheid öffentlich erreichbar, seit E-53 gibt es nach aussen nur Dateien heraus. Anmeldungen, Rechnungen und Mails lassen sich deshalb weder mit dem Familienkonto noch ohne Konto lesen oder anlegen. Tarife und Konto liegen in `lagerplanung`, weil `lager` öffentlich lesbar ist.
+
+**Eingegangen ist noch nicht zugesagt.** Nach dem Absenden bekommt die Familie eine Mail, dass die Anmeldung eingegangen ist. Definitiv dabei ist sie erst, wenn die Lagerleitung im Cockpit bestätigt. Dann folgt die zweite Mail. Bestätigen geht nur auf der Seite der einzelnen Anmeldung, danach folgt gleich die nächste. Wurde die Anmeldung oder der Lagerzeitraum geändert, während die Seite offen war, geht keine Zusage hinaus. Passen gebuchte Tage nicht mehr ins Lager, muss die Lagerleitung die Kürzung beim Speichern bestätigen. Ein Knopf für alle zusammen wurde verworfen, weil niemand die Anmeldungen dann anschaut. Wer storniert und wieder angemeldet wird, braucht eine neue Zusage. Beim Stornieren entfallen die ausstehenden Versandaufträge zur Anmeldung und zu ihren Rechnungen. Eine offene Rechnung, die die Familie nie bekommen hat, wird ebenfalls storniert. Eine bereits verbuchte Zahlung bleibt erhalten. Eine Rechnung entsteht erst mit der Bestätigung (E-43).
+
+**Das PDF ist die Unterlage der Lagerleitung.** Format wie bei den bisherigen Dokumenten: Anmeldung quer, Rechnung hoch. Es hat eine Zeile je Person und zeigt die Lagerwoche als Kästchen: Ausgefüllt heisst anwesend, mit Kreuz mit Skipass, ein Strich heisst nicht da. Ein leeres Kästchen läse sich wie «nicht da». Alles bleibt auch schwarz-weiss gedruckt lesbar. Das Original bleibt bei Korrekturen erhalten. Dokumente enthalten Angaben und keine Anleitungen.
+
+**Löschfristen.** 60 Tage nach dem Lager verschwinden Allergien, PDFs und die Mails zur Anmeldung, nach zwei Jahren die ganze Anmeldung. Backups enthalten sie bis zum Ablauf ihrer eigenen Aufbewahrung.
+
+**Antworten gehen an die Adresse auf `fitund.fun`.** In keiner Mail an die Familien steht eine private Adresse. Wohin Antworten gelangen, entscheidet allein die Weiterleitung bei Cloudflare. Wechselt die Zuständigkeit, ändert sich nur diese Regel.
+
+Die Bilder stecken in der Mail, weil die Ländersperre aus E-14 Bildabrufe der Mailanbieter blockieren kann.
+
+### E-43 Rechnungen: Das Cockpit schlägt vor, die Lagerleitung gibt frei
+
+Mit der Bestätigung einer Anmeldung entsteht von selbst ein Entwurf, seit dem 29. Dezember 2026 auch ohne Knopf. Ändern sich Preise, Frist oder Anmeldung, zieht er nach. Hat die Lagerleitung einen Betrag selbst geändert, bleibt er stehen, und ein Hinweis steht daneben. Erstellt und nachgeführt wird beim Öffnen der Rechnungen, die Übersicht zählt schon vorher mit.
+
+**Verschickt wird nur, was einzeln geprüft ist.** Jede Rechnung braucht ein «Geprüft», danach folgt gleich die nächste. Erst wenn keine mehr offen ist, lassen sich alle zusammen senden. Die Freigabe gilt genau für das, was auf dem Bildschirm stand: Ändert sich danach etwas, auch das Konto, der Zahlteil, das Lagerdatum, die Zusage oder die E-Mail-Adresse, muss sie nochmals angeschaut werden. «Alle senden» verschickt nur die Rechnungen, die gerade in der Liste standen. Die Sperre sitzt auch in der Datenbank ([`rechnung.pb.js`](../pb/pb_hooks/rechnung.pb.js)). Was gilt, steht an einer Stelle: [`lage.ts`](../src/features/rechnung/lage.ts).
+
+Braucht eine Familie keine Rechnung, kommt der Entwurf mit «Keine Rechnung» zu den stornierten. Von selbst entsteht je Zusage nur eine Rechnung, jede weitere ist ein Entscheid. Sagt eine Familie ab und kommt doch, entsteht mit der neuen Zusage wieder ein Entwurf.
+
+Die Lagerleitung kann jeden Betrag ändern. Nach dem Versand ist die Rechnung unveränderlich, eine Korrektur läuft über Storno und eine neue Rechnung. Die Nummer entsteht erst beim Senden, damit gelöschte Entwürfe keine Lücke hinterlassen. Speichert jemand, während das PDF entsteht, geht nichts hinaus: PDF, Mail und gespeicherte Beträge sind immer dieselbe Fassung. Bricht das Senden nach der Nummer ab, behält der Entwurf sie.
+
+Diese Annahmen sind mit der Lagerleitung noch zu bestätigen:
+- Es zählt das Alter am ersten Lagertag.
+- Eine Teilwoche kostet Nächte mal Nachtpreis, höchstens die Wochenpauschale. Ohne eigenen Nachtpreis gilt ein Siebtel der Woche, auf 10 Franken aufgerundet. In den bisherigen Lagerbeschrieben steht nie ein Preis pro Nacht, die Formel trifft die einzige bekannte Rechnung. Darum lässt sich der Preis je Altersstufe überschreiben.
+- Wer nur tagsüber da ist, zahlt weder Lagerkosten noch Kurtaxe, ausser es ist ein eigener Preis abgemacht.
+- Fehlt ein Preis, bleibt er offen und die Rechnung lässt sich nicht senden.
+- Ein Gratis-Skipass kostet auch kein Kartendepot, etwa bei kleinen Kindern oder Leitern (Annahme vom 30. Dezember 2026). Verlangt die Bergbahn das Depot trotzdem, trägt es die Lagerleitung als «Betrag» ein.
+- Wird das Lager verschoben, bleiben die Tage der Anmeldungen stehen. Liegen sie ausserhalb, steht das bei jeder betroffenen Anmeldung, und ihre Rechnung wartet, bis die Lagerleitung die Tage geprüft hat.
+
+Auf der Rechnung stehen zusätzlich der Rechnungssteller mit Kontakt, «Zahlbar bis» und die Grundlage (Datum der Anmeldung und Lagerbeschrieb). Laut Recherche vom 28. Dezember 2026 schreibt das Gesetz ohne Mehrwertsteuerpflicht nichts davon vor. Es zeigt aber, wer fordert und worauf die Forderung beruht. Bewusst fehlen Unterschrift, Mahngebühr und jeder Hinweis auf Mehrwertsteuer. Der Rechnungssteller ist der Inhaber des Kontos, das unter «Einrichten» steht. Ist nichts zu bezahlen, fehlt er.
+
+Beträge sind ganze Rappen. Der Einzahlungsschein braucht eine normale IBAN, keine QR-IBAN. «Bezahlt» wird von Hand abgehakt, einen Bankabgleich gibt es nicht.
+
+### E-44 Rundmails und Adressen
+
+Einladungen und Erinnerungen verschickt das Cockpit. Jede Person bekommt eine eigene Mail und sieht die Adressen der anderen nicht. Dokumente sind Links statt Anhänge, damit auch eine spätere Fassung stimmt (E-02).
+
+Empfänger sind alle, die Angemeldeten oder die noch nicht Angemeldeten. Ändert sich die Liste zwischen Prüfen und Senden, fragt das Cockpit nach. Wer im Adressbuch inaktiv ist, bekommt keine Einladungen mehr, aber weiterhin Mails zur eigenen Anmeldung.
+
+Der Gratis-Tarif von SMTP2GO erlaubt 200 Mails am Tag und 1000 im Monat. Rundmails hören deshalb bei 180 auf und laufen am nächsten Tag weiter. So bleibt Platz für Bestätigungen und Rechnungen.
+
+Nicht gebaut sind Rückmeldungen über unzustellbare Mails. «Verschickt» heisst, dass SMTP2GO die Mail angenommen hat.
+
+### E-45 Gestaltung der Mails
+
+Am 28. Dezember 2026 wurde die Textliste durch Bausteine ersetzt. Oben stehen wie auf den PDFs das Brigels-Logo, der Name des Lagers und das Datum. Danach kommt das Wichtigste und dann je Person oder Thema ein eigenes Feld. Die Angaben stehen in jedem Feld am gleichen Platz, so vergleicht man, ohne zu lesen. Farbe trägt Bedeutung: Blau heisst eingegangen, Grün bestätigt, Orange ist für Allergien reserviert.
+
+**Dunkelmodus:** Viele lesen auf dem iPhone im Dunkelmodus. Proton und Gmail rechnen die Farben selbst um. Weiss wird zum Hintergrund der App, eine hellblaue Fläche dagegen zu kräftigem Blau. Darum ist die Mail randlos weiss, Felder sind fast weiss, und Warnungen haben einen Rand statt einer Fläche. Ein Test hält das fest. Das schwarze Logo sitzt auf einem weissen Schild, das man nur im Dunkeln sieht. Nicht gewählt wurden ein farbiger Rahmen und das Bild des Lagerpasses im Kopf: Der Rahmen wirkte im Dunkeln fremd, das Bild machte die Mail schwerer.
+
+**Mail an die Lagerleitung:** Oben steht, wer kommt («Familie Muster» und alle Vornamen), was zu beachten ist und der Knopf zum Bestätigen. Einzelheiten und Kontakt folgen darunter.
+
+Symbole stehen immer neben einem Wort. Sie sind PNG, weil Outlook kein SVG zeigt, und kommen mit `node scripts/mailbilder.mjs` aus derselben Sammlung wie im Cockpit. Ohne Bilder bleibt jede Mail verständlich, dazu gibt es immer eine Fassung als reinen Text. Neue Mails setzen die Bausteine aus `src/features/post/mail.ts` zusammen.
+
+Anrede ist «Hoi Familie …», wenn mindestens zwei Angemeldete den Nachnamen der Kontaktperson teilen, auch als Teil eines Doppelnamens. Sonst ist es ihr Vorname. Meldet ein Elternteil nur die Kinder an, heisst es «Lina und Ben sind dabei» statt «Ihr seid dabei». Die Regeln stammen aus den Namensformen der Teilnehmerlisten 2009 bis 2026 und sind mit erfundenen Namen getestet. Die Mails stehen für Andreas allein, deshalb kein «wir».
+
+Grundlage sind Empfehlungen zu [Gruppierung und Weissraum](https://www.braze.com/resources/articles/order-confirmation-email), zur [Reihenfolge in Bestätigungsmails](https://moosend.com/blog/transactional-email-best-practices/) und zu [blockierten Bildern](https://www.litmus.com/blog/the-ultimate-guide-to-email-image-blocking).
+
+### E-46 Adressvorschläge von swisstopo
+
+Beim Tippen der Strasse schlägt das Formular Adressen aus dem amtlichen Verzeichnis vor (seit dem 28. Dezember 2026). Ein Tipp füllt Strasse, Postleitzahl und Ort aus. Gewählt wurde die Suche von [geo.admin.ch](https://docs.geo.admin.ch/access-data/search.html) statt Google Maps: amtliche Daten, kostenlos, ohne Schlüssel und ohne Konto.
+
+Die Abfrage läuft über unseren Server. swisstopo sieht deshalb die getippte Strasse, aber weder Gerät noch Person. Gespeichert wird nichts. Die [Nutzungsbedingungen](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste) verlangen eine Quellenangabe: «© swisstopo» steht winzig in der Ecke der offenen Liste, sonst nirgends. Die Textsuche liefert höchstens 50 Treffer (für Hausnummern siehe E-54). Darum fragt der Server zusätzlich gezielt nach dem Kanton, aus dem die Anfrage kommt, und stellt die getippte Hausnummer voran.
+
+Es bleibt ein Vorschlag. Adressen im Ausland oder in Neubauten tippt man einfach fertig, ebenso wenn der Dienst ausfällt. Füllt das iPhone die Adresse selbst aus und steht sie genau so im Verzeichnis, bleibt das Feld still. Sonst erscheinen Vorschläge. Als angemessen gelten laut Betreiber im Schnitt 20 Anfragen pro Minute, davon sind wir weit entfernt.
+
+### E-47 Cockpit: Zuerst die Aufgabe, dann die Zahlen
+
+Unter «Anmeldungen» steht zuoberst, was zu tun ist, seit E-50 nur noch nach dem Satz zum Stand der Anmeldung. Eine Anmeldung öffnet sich zum Lesen und nicht als Formular, unten stehen die drei möglichen Schritte. Die Zahlen fürs Lager waren vorher vier Textkästen. Jetzt sind es vier Zahlen, und ein Tipp öffnet genau ein Thema in der Form, die man dafür braucht: Personen pro Nacht als Balken, Skipässe als Bestellliste, Gruppen nach Niveau als Feld, Allergien mit Namen.
+
+**Farben der Knöpfe im Lagerbetrieb:** Grün sagt zu oder schliesst ab (Bestätigen, Bezahlt). Rot storniert oder löscht. Blau ist alles andere, auch Senden. Gelb markiert, was auf die Lagerleitung wartet.
+
+**Excel-Version:** Die Nummer steigt nur, wenn sich der Inhalt der Liste seit dem letzten Download geändert hat. Sie steht auf dem Knopf und im Dateinamen.
+
+### E-48 Freigabe durch den Merge, ohne CI beim Entwickeln
+
+Seit dem 28. Dezember 2026 läuft die CI nur noch bei der Freigabe. Änderungen kommen in ein bis zwei Minuten direkt auf die Testseite. `scripts/live.sh` macht aus dem Stand, der dort gefallen hat, den Pull Request und nach dem Merge den Deploy.
+
+Die Prüfungen im Skript stellen sicher, dass nichts Ungetestetes live geht. Verglichen wird der Inhalt aller Dateien, nicht der Name des Zweigs. Ist `main` inzwischen weiter, muss der gemeinsame Stand nochmals auf die Testseite. Pro Freigabe gibt es einen Pull Request, denn nur der Gesamtstand wurde getestet.
+
+**Verworfen:** ein Deploy aus GitHub Actions. Das Repo ist öffentlich, und GitHub bräuchte Zugang zum Heimserver. Auch das fertige Image der Testseite lässt sich nicht übernehmen, weil die Adresse der Website fest eingebaut ist.
+
+### E-49 Lagerhaus: niedrigere Karte, echte Fotos, schneller Wechsel
+
+Am 29. Dezember 2026 gewünscht: Die Karte war zu hoch, und beim Öffnen eines Hinweises erschien kurz das Foto des ersten.
+
+**Karte:** Das Plakat ist jetzt so hoch wie das Bild im Lagerpass. Auf dem Handy steht das Haus unter dem Namen und braucht darum etwas mehr Platz. Ab 640 px stehen Name und Haus nebeneinander.
+
+**Fotos:** Anreise, Essen, Bett und Spiele zeigen statt der Illustrationen Fotos von der [Website des Ferienheims Albin](https://www.ferienheim-albin.ch/unser-haus), mit Zustimmung des Hausbesitzers. Beim Lunch steht das eigene Küchenteam. Sein Foto wurde links und oben mit KI erweitert, damit die drei in jedem Ausschnitt mittig stehen. Die Personen selbst sind unverändert, dort liegen die Originalpixel. Alle drei sind einverstanden, dass das Foto auf der Website und im öffentlichen Repo steht (bestätigt am 30. Dezember 2026). Ein eigenes Foto aus dem Cockpit geht weiterhin vor. Das Plakat bleibt eine Illustration.
+
+**Laden:** Alle vier Fotos laden im Voraus, mit tiefer Priorität hinter dem Plakat. Bis eines da ist, deckt eine helle Fläche das Bild darunter zu. Die Dateien in `public/lagerhaus` sind fertig verkleinert, als AVIF und für ältere Geräte als WebP. Der Server rechnet nichts mehr um, das kostete nach jedem Deploy beim ersten Aufruf bis zu einer halben Sekunde je Bild. Auf einem simulierten Handy kostet die Seite mit allen Fotos 625 statt 860 KB. Browser behalten die Bilder eine Woche, darum bekommt ein ersetztes Bild einen neuen Namen.
+
+### E-50 Cockpit: Ein Lager, ein Ort
+
+Seit dem 29. Dezember 2026. Das Cockpit war nach Funktionen gegliedert, die Lagerleitung denkt aber in Lagern. Um die Anmeldung fürs nächste Lager zu öffnen, brauchte es drei Orte, und «Einstellungen» öffnete dabei das laufende Lager.
+
+**Aufbau:** Im Menü stehen die Lager, an denen gearbeitet wird. Jedes hat die Reiter Einrichten, Dokumente, Anmeldungen, Rechnungen und «E-Mail an Familien», und alles liegt unter `/admin/lager/<id>`. Kein Bereich wählt von sich aus ein Lager. Ein Eintrag öffnet sich nur unter seinem eigenen Lager. Was für alle gilt, etwa das Adressbuch, steht unter «Verwaltung». `/admin/anmeldungen/<id>` bleibt als Kurzlink für die Mails und führt auch nach dem Login ans Ziel.
+
+**Übersicht:** Jedes Lager hat dieselben fünf Zeilen, in derselben Reihenfolge und mit denselben Namen wie die Reiter. Jede sagt, wie es steht und was offen ist, und führt zum Reiter, der gleich heisst. Direkte Sprünge zu einzelnen Aufgaben gab es zuerst. Sie führten bei jedem Lager woandershin, und das verwirrte.
+
+**Listen** bei Anmeldungen und Rechnungen sind nach Stand gruppiert. Zuoberst steht, was zu tun ist, und jeder Eintrag steht genau einmal da. Die Farben bedeuten überall dasselbe ([`gruppe.tsx`](../src/app/admin/gruppe.tsx)). Die Zahlen fürs Lager haben eine eigene Ansicht, weil sie sonst die Liste zerreissen.
+
+**Einrichten ist eine Liste.** Jeder Abschnitt zeigt seinen Stand und klappt an Ort und Stelle auf. Offen ist immer nur einer, damit klar ist, was «Speichern» sichert. Gelb heisst offen, gestrichelt heisst nicht nötig. Preise und Konto vom letzten Lager sind Vorschläge und gelten erst nach dem Speichern. Das Lagerpasswort gilt für alle Lager und steht unter «Konto». In der Liste erscheint es nur, wenn keines gesetzt ist.
+
+**Veröffentlichen** wird erst zur Aufgabe, wenn das laufende Lager vorbei ist, weil dieses dabei ins Archiv kommt. Früher geht es auch, nach einer Warnung.
+
+**Eine Regel:** [`stand.ts`](../src/features/planung/stand.ts) sagt als einzige Stelle, ob die Anmeldung offen ist, was fehlt und wie das heisst. Website, Formular, Übersicht, Einrichten und Rundmails fragen dort. Ein Lager ohne Anmeldezeitraum hat keine Online-Anmeldung und wird auch nicht daran erinnert.
+
+**Nicht gewählt:** Nur ein Verweis von der Lagerseite auf die Einstellungen, weil alles verstreut bliebe. Ein Umschalter für das ganze Cockpit, weil man leicht übersieht, welches Lager gerade gewählt ist ([versteckte Zustände](https://www.nngroup.com/articles/modes/)). Weitere Grundlagen: [Aufgabenlisten von GOV.UK](https://design-system.service.gov.uk/patterns/complete-multiple-tasks/), [klare Menünamen](https://www.nngroup.com/articles/category-names-suck/) und [Aufbau nach Objekten](https://alistapart.com/article/object-oriented-ux/).
+
+**Preis:** Vom Menü zu den Anmeldungen sind es zwei Klicks statt einem, von der Übersicht weiterhin einer. Auf dem Handy lassen sich die Reiter seitlich schieben.
+
+### E-51 Ausnahmen bei einer Anmeldung
+
+Seit dem 29. Dezember 2026. Das Formular der Familien kennt An- und Abreise, mindestens eine Nacht und einen Skipass am Stück. Das genügt fast immer und bleibt darum einfach. Den Rest trägt die Lagerleitung im Cockpit nach.
+
+**Jeder Tag einzeln:** «Tagsüber da», «Schläft im Haus» und «Skipass» lassen sich je Tag antippen. So gehen auch Tagesbesuche, auswärts schlafen, zwischendurch weg und einzelne Pistentage. Gespeichert wird nur, was vom Üblichen abweicht. Wer wann da ist, schläft und fährt, weiss allein [`personen.ts`](../src/features/anmeldung/personen.ts). Ansicht, PDF, Mail, Excel, Küchenzahlen und Rechnung fragen dort.
+
+**Eigener Preis:** Je Person lassen sich Lager, Skipass und Kurtaxe überschreiben. Er gehört zur Anmeldung und nicht zur Rechnung, damit er auch nach einer Korrektur gilt. Leer heisst berechnet, 0 heisst gratis.
+
+**Skipass mit Lücken:** Skipässe gelten nur am Stück. Was jemand zahlt, der dazwischen einen Tag aussetzt, weiss der Tarif nicht. Der Preis bleibt darum offen, und die Lagerleitung trägt ihn ein.
+
+**Nur im Cockpit:** Schickt jemand über das Formular einen Preis oder eine Ausnahme mit, fällt sie weg.
+
+**Preise eintragen:** Die Jüngsten stehen zuoberst. Eingegeben wird nur, bis zu welchem Alter eine Stufe gilt, die nächste schliesst von selbst an. In den bisherigen Lagerbeschrieben schliessen die Stufen lückenlos aneinander an, einzig der Tarif für Lernende und Studierende mit Ausweis gilt daneben und behält eigene Grenzen.
+
+### E-52 Leiter und Küche kommen gratis
+
+Seit dem 29. Dezember 2026. Wer eine Ski- oder Boardgruppe leitet oder in der Küche hilft, bezahlt nichts.
+
+**In der Anmeldung nur ein Hinweis:** «Potenzieller Ski- / Board-Leiter» heisst es wörtlich wie im bisherigen Anmeldeformular. Das Häkchen ändert keinen Preis, denn ob jemand wirklich leitet, entscheidet die Lagerleitung erst später.
+
+**Entschieden wird beim Prüfen der Rechnung.** «Gratis» setzt alle Beträge einer Person auf 0, auch ihr Kartendepot. Ein Grund ist Pflicht und steht auch auf der Rechnung. Einzelne Beträge lassen sich danach wieder eintragen, etwa wenn jemand den Skipass selbst bezahlt. «Doch nicht gratis» holt die berechneten Preise zurück. Auch beim Ändern eines einzelnen Skipasspreises folgt das automatische Depot dem Preis. Manuell geänderte oder gelöschte Depotzeilen bleiben in der Hand der Lagerleitung.
+
+**Rechnung über 0 Franken:** Sie lässt sich verschicken wie jede andere und ist damit erledigt. Wer keine verschicken will, wählt «Keine Rechnung».
+
+**Nicht gebaut:** Rollen mit eigenen Preisen, weil der Entscheid ohnehin je Person fällt. Sackgeld, weil es die Lagerleitung bar auszahlt.
 
 ### E-53 PocketBase gibt nach aussen nur Dateien heraus
 
-Seit dem 29. Dezember 2026. Die Nummern 41 bis 52 gehören zur Online-Anmeldung.
+Seit dem 29. Dezember 2026.
 
 **Nur Dateien:** Unter `api.fitund.fun` sind einzig Dateien und die Statusabfrage erreichbar. Browser brauchen dort nichts anderes, denn Website und Cockpit sprechen intern mit PocketBase. Die Sperre erkennt interne Aufrufe am Hostnamen und lässt unbekannte Namen nicht durch. Sie steht im Code und nicht bei Cloudflare, damit ein Test sie prüft.
 
 **Grenzen zählen je Anschluss:** Bei IPv6 wählt jedes Gerät seine Adresse in einem grossen Netz selbst. Gezählt wird darum das Netz (/56).
+
+### E-54 Hausnummern bei der Anmeldung
+
+Seit dem 31. Dezember 2026 öffnet ein Leerschlag nach dem Strassennamen die Liste der Hausnummern. Dasselbe gilt, wenn jemand einen Vorschlag ohne Nummer wählt. Dann steht auch die PLZ fest. Wer «1» tippt, kann weiter «10» oder «12a» wählen. Bereits vorhandene Treffer grenzt das Formular sofort ein.
+
+Bei häufigen Namen wie «Bahnhofstrasse» enthält die Textsuche aus E-46 oft nur Strassen ohne Nummer. Darum fragt die Website die Eingänge direkt im [amtlichen Gebäudeadressverzeichnis](https://docs.geo.admin.ch/access-data/find-features.html) ab. Bei bekannter PLZ sucht sie zuerst die Strasse im passenden Ort. Die Zahl der Treffer pro Abfrage ist begrenzt. Bei weiteren Ziffern sucht die Website gezielt nach der Nummer. Freie Eingabe und automatisches Ausfüllen bleiben möglich.

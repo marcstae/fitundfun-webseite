@@ -20,6 +20,9 @@ const EINZELN = {
   kontakte: ["name", "gruppe"],
   dokumente: ["name"],
   seiten: ["titel", "inhalt", "bilder"],
+  lagerplanung: ["anmeldung_ab", "anmeldung_bis", "mail_an", "tarife", "konto", "zahlbar_bis"],
+  adressen: ["name", "email", "aktiv", "notiz"],
+  rundmails: ["betreff", "inhalt", "knopf", "dokumente", "gruppe", "ohne"],
   einstellungen: ["hero_titel", "hero_willkommen", "hero_video", "hero_poster", "akzentfarbe", "akzentfarbe_dunkel", "statistik_aufbewahrung"],
 };
 // Bei diesen Feldern hängt der Schutz vom Stand aller zugehörigen Angaben ab.
@@ -47,6 +50,8 @@ function standPruefen(e) {
   e.app.runInTransaction((tx) => {
     const aktuell = JSON.parse(JSON.stringify(tx.findRecordById(name, e.record.id)));
     for (const feld of felder) vergleichen(vorher, aktuell, feld);
+    // Die Regel der Sammlung galt vor der Sperre: Inzwischen kann die Rundmail hinausgegangen sein.
+    if (name === "rundmails" && aktuell.status !== "entwurf") throw new ApiError(409, GEAENDERT);
     if (name === "seiten" && "daten" in body) {
       // Hausname und Fussnote z. B. teilen sich eine JSON-Spalte, sind aber unabhängig bearbeitbar.
       const delta = JSON.parse(e.record.getString("daten") || "null");

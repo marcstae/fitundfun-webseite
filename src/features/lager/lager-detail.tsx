@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Images, Lock, MapPin } from "lucide-react";
 import { getLinks, getSeite } from "@/features/inhalte/oeffentlich";
-import { getDokumenteForLager } from "@/features/dokumente/queries";
+import { getDokumenteForLager } from "./inhalte";
 import { lagerhausInhalt, mapsUrl } from "@/features/inhalte/inhaltsseiten";
 import { getSchneehoehe } from "./schnee";
 import { getPistenbericht } from "./pisten";
@@ -10,7 +10,7 @@ import { sanitizeRichText } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 import type { LagerRecord } from "@/lib/pb-types";
 import { YoutubeClickToPlay } from "@/components/youtube-click-to-play";
-import { FamilyUnlock } from "@/features/auth/family-unlock";
+import { FamilyUnlock } from "@/features/familie/family-unlock";
 import { DokumentListe } from "@/features/dokumente/dokument-liste";
 import { LagerKopf } from "./lager-kopf";
 import { Fotogalerie } from "./fotogalerie";
@@ -18,8 +18,10 @@ import { Fotogalerie } from "./fotogalerie";
 // Links auf geschützte Dokumente (aus Mails), die nach dem Freischalten geöffnet werden.
 const WEITER = /^\/api\/download\/dokumente(?:_intern)?\/[a-z0-9]+\/[^/?#]+$/;
 
-export async function LagerDetail({ lager, weiter, fotos }: {
+export async function LagerDetail({ lager, weiter, fotos, aktion }: {
   lager: LagerRecord;
+  /** Steht unten im Lagerpass, etwa der Knopf zur Anmeldung. */
+  aktion?: React.ReactNode;
   weiter?: string;
   fotos?: string;
 }) {
@@ -57,7 +59,7 @@ export async function LagerDetail({ lager, weiter, fotos }: {
         </div>
       ) : null}
 
-      <LagerKopf lager={lager} haus={{ name: haus.name, url: mapsUrl(haus) }} schnee={schnee} pisten={pisten} />
+      <LagerKopf lager={lager} haus={{ name: haus.name, url: mapsUrl(haus) }} schnee={schnee} pisten={pisten} aktion={aktion} />
 
       {/* Am Desktop zuerst, was zum Lager gehört: Dokumente und Fotos, darunter Infos und Links nebeneinander. */}
       <div className="mx-auto flex max-w-2xl flex-col gap-8 px-3 pt-3 sm:gap-10 sm:px-6 lg:grid lg:max-w-6xl lg:grid-cols-2 lg:gap-x-6 lg:px-8 lg:pt-8">

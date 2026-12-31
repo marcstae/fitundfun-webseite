@@ -8,10 +8,9 @@ import { Button, ICON_BUTTON } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SaveDialog, SortierPfeile, useReihenfolge, useSaveAction } from "@/components/edit/save-dialog";
-import { telefonAnzeige } from "@/lib/telefon";
+import { telefonAnzeige, telefonGueltig } from "@/lib/telefon";
 import type { KontaktgruppeRecord, KontaktRecord } from "@/lib/pb-types";
 import { GruppenManager } from "./gruppen-manager";
-import { telefonGueltig } from "./inhaltsseiten";
 import { Block } from "./inhaltsseiten-editor";
 
 /** Kontakte und Gruppen teilen sich den Stand: Gruppennamen in der einen, Anzahl Kontakte in der anderen Liste. */

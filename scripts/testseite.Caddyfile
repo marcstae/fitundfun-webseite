@@ -1,0 +1,23 @@
+{
+	admin off
+	auto_https off
+	# Cloudflare steht davor und meldet https. Sonst setzte Caddy http, und Cookies wären nicht «secure».
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:8080 {
+	header X-Robots-Tag "noindex, nofollow"
+	handle_path /medien/* {
+		# Nur Dateien, keine andere Schnittstelle von PocketBase. route: in dieser Reihenfolge.
+		route {
+			@datei path /api/files/*
+			reverse_proxy @datei pb:8090
+			respond 404
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

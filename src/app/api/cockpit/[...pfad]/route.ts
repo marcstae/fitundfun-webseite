@@ -3,6 +3,24 @@ import { istEditor, sitzungskonto } from "@/features/auth/sitzung";
 import { pbRequest, PB_INTERNAL_URL } from "@/lib/pb";
 import { siteUrl } from "@/lib/site";
 
+// Was das Cockpit darf: Methoden auf die Sammlung (anlegen) und auf einen Eintrag. Ein neuer Bereich braucht
+// hier nur eine Zeile, die Regeln der Sammlung in PocketBase gelten zusätzlich.
+const SAMMLUNGEN = new Map<string, [liste: string, eintrag: string]>(Object.entries({
+  adressen: ["POST", "PATCH DELETE"],
+  archivfotos: ["POST", "DELETE"],
+  dokumente: ["POST", "PATCH DELETE"],
+  einstellungen: ["POST", "PATCH"],
+  kontakte: ["POST", "PATCH DELETE"],
+  kontaktgruppen: ["POST", "PATCH DELETE"],
+  lager: ["POST", "DELETE"],
+  lagerplanung: ["POST", "PATCH"],
+  links: ["POST", "PATCH DELETE"],
+  rundmails: ["POST", "PATCH DELETE"],
+  seiten: ["POST", "PATCH"],
+}));
+// Eigene Schnittstellen in cockpit.pb.js, die mehrere Einträge in einer Transaktion ändern.
+const EIGENE = new Set(["POST sortieren", "POST lager/id"]);
+
 type Kontext = { params: Promise<{ pfad: string[] }> };
 
 // Nur die vom Cockpit benötigten Operationen. Weder Zielhost noch Header vom Browser übernehmen.
@@ -34,16 +52,10 @@ async function cockpit(req: Request, { params }: Kontext) {
     if (datei && methode === "GET") ziel += "?token=" + encodeURIComponent(await pb.files.getToken());
   } else {
     if (pfad.length > 2 || (pfad.length === 2 && !/^[a-z0-9]{15}$/.test(id))) return new Response(null, { status: 400 });
-    if (art === "sortieren" && !id && methode === "POST") ziel = "/api/cockpit/sortieren";
-    else if (art === "lager" && id && methode === "POST") ziel = "/api/cockpit/lager/" + id;
-    else if (art === "archivfotos" && ((!id && methode === "POST") || (id && methode === "DELETE"))) {
-      ziel = "/api/collections/archivfotos/records" + (id ? "/" + id : "");
-    }
-    else if (["kontakte", "kontaktgruppen", "links", "dokumente", "seiten", "einstellungen", "lager"].includes(art)
-        && ((!id && methode === "POST") || (id && methode === "PATCH" && art !== "lager") ||
-          (id && methode === "DELETE" && !["seiten", "einstellungen"].includes(art)))) {
-      ziel = "/api/collections/" + art + "/records" + (id ? "/" + id : "");
-    } else return new Response(null, { status: 404 });
+    const eigene = EIGENE.has(`${methode} ${art}${id ? "/id" : ""}`);
+    const [liste, eintrag] = SAMMLUNGEN.get(art) ?? ["", ""];
+    if (!eigene && !(id ? eintrag : liste).split(" ").includes(methode)) return new Response(null, { status: 404 });
+    ziel = (eigene ? "/api/cockpit/" + art : "/api/collections/" + art + "/records") + (id ? "/" + id : "");
   }
 
   // Uploads und Backup-Zips durchreichen, ohne sie im Node-Prozess zu puffern.

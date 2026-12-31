@@ -3,14 +3,6 @@
 
 const FELDER = ["tag", "typ", "pfad", "sammlung", "dokument", "herkunft", "geraet", "system", "land", "region", "besucher", "ip", "ua", "ort", "asn", "host"];
 
-/** Schreiben darf nur die Website (Next.js, intern über pb:8090), mit REVALIDATE_SECRET als Schlüssel. */
-function nurWebsite(e) {
-  const schluessel = $os.getenv("REVALIDATE_SECRET");
-  if (schluessel.length < 16 || !$security.equal(e.request.header.get("X-Statistik-Schluessel"), schluessel)) {
-    throw new ForbiddenError("Nicht erlaubt.");
-  }
-}
-
 /** Nur bekannte Felder übernehmen; die Feldregeln aus Migration 35 prüfen die Werte. */
 function speichern(daten) {
   const record = new Record($app.findCollectionByNameOrId("statistik"));
@@ -380,4 +372,4 @@ function salzAufraeumen() {
   if (ips.rowsAffected()) console.log(`fitundfun: IP-Adressen vor Saison ${laufende} gelöscht:`, ips.rowsAffected());
 }
 
-module.exports = { nurWebsite, speichern, auswerten, besucher, besuche, hinweisDaten, aufraeumen, salz, salzAufraeumen };
+module.exports = { speichern, auswerten, besucher, besuche, hinweisDaten, aufraeumen, salz, salzAufraeumen };

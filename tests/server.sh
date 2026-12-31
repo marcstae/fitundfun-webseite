@@ -114,10 +114,10 @@ pruefe "Schutzwechsel zählt Personen pro Dokument über beide Linkformen" "[('d
 K=$(cat $S/rev-secret)
 salz() { curl -s -o $S/salz.json -w "%{http_code}" "$P/api/statistik/salz?saison=$1" "${@:2}"; }
 pruefe "Salz ohne Schlüssel → 403" 403 "$(salz 2026)"
-pruefe "Salz mit falschem Schlüssel → 403" 403 "$(salz 2026 -H 'X-Statistik-Schluessel: falsch-falsch-falsch-123')"
-pruefe "Salz mit ungültiger Saison → 400" 400 "$(salz abc -H "X-Statistik-Schluessel: $K")"
-pruefe "Salz der laufenden Saison → 200" 200 "$(salz 2026 -H "X-Statistik-Schluessel: $K")"
-S1=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["wert"])' $S/salz.json); salz 2026 -H "X-Statistik-Schluessel: $K" >/dev/null
+pruefe "Salz mit falschem Schlüssel → 403" 403 "$(salz 2026 -H 'X-Website-Schluessel: falsch-falsch-falsch-123')"
+pruefe "Salz mit ungültiger Saison → 400" 400 "$(salz abc -H "X-Website-Schluessel: $K")"
+pruefe "Salz der laufenden Saison → 200" 200 "$(salz 2026 -H "X-Website-Schluessel: $K")"
+S1=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["wert"])' $S/salz.json); salz 2026 -H "X-Website-Schluessel: $K" >/dev/null
 pruefe "Salz bleibt gleich (zweite Abfrage)" "$S1" "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["wert"])' $S/salz.json)"
 pruefe "Genau ein Salz für 2026 gespeichert" 1 "$(sqlite3 $S/pb_data/data.db "select count(*) from statistik_salz where saison = 2026")"
 pruefe "Salz geht nicht über die normale API (ohne Regeln)" 403 "$(curl -s -o /dev/null -w "%{http_code}" "$P/api/collections/statistik_salz/records" -H "Authorization: $ET")"

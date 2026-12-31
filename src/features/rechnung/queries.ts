@@ -2,11 +2,10 @@ import "server-only";
 import { cache } from "react";
 import { editorPB } from "@/features/auth/admin-auth";
 import { lagerAngaben } from "@/features/anmeldung/annehmen";
-import { anmeldungenListe, type Anmeldung, type Postzeile } from "@/features/anmeldung/queries";
+import { anmeldungenListe, POST_FELDER, type Anmeldung, type Postzeile } from "@/features/anmeldung/queries";
 import { planungLaden } from "@/features/planung/queries";
 import type { Lagerplanung } from "@/features/planung/tarife";
 import { formatTag, zuerichTag } from "@/lib/datum";
-import { telefonLink } from "@/lib/telefon";
 import type { LagerRecord } from "@/lib/pb-types";
 import { rechnungslage, rechnungsstand, type Rechnung } from "./lage";
 import { rechnungPdf } from "./rechnung-pdf";
@@ -29,7 +28,7 @@ export async function rechnungLaden(id: string) {
     const [lager, planungen, post, anmeldung, frueher] = await Promise.all([
       pb.collection("lager").getOne<LagerRecord>(rechnung.lager),
       pb.collection("lagerplanung").getFullList<Lagerplanung>({ filter: pb.filter("lager = {:id}", { id: rechnung.lager }) }),
-      pb.collection("post").getFullList<Postzeile>({ filter: pb.filter("bezug = {:id}", { id }), sort: "created", fields: "id,an,betreff,status,fehler,gesendet,created,bezug" }),
+      pb.collection("post").getFullList<Postzeile>({ filter: pb.filter("bezug = {:id}", { id }), sort: "created", fields: POST_FELDER }),
       rechnung.anmeldung ? pb.collection("anmeldungen").getOne<Anmeldung>(rechnung.anmeldung) : null,
       pb.collection("rechnungen").getFullList<Rechnung>({ filter: pb.filter('anmeldung = {:a} && anmeldung != "" && status = "storniert" && gesendet != ""', { a: rechnung.anmeldung }), sort: "-nummer" }),
     ]);
@@ -42,13 +41,10 @@ export async function rechnungLaden(id: string) {
 }
 export type Rechnungsdaten = NonNullable<Awaited<ReturnType<typeof rechnungLaden>>>;
 
-/** Österreich hat wie die Schweiz vierstellige Postleitzahlen, und nach dem Land fragt das Formular nicht. */
-const imAusland = (telefon: string) => /^\+(?!41)/.test(telefonLink(telefon));
-
 export function pdfErzeugen({ rechnung: r, lager, planung, anmeldung }: Rechnungsdaten, nummer: string) {
   const tag = anmeldung && zuerichTag(new Date(anmeldung.created));
   const grundlage = `${tag ? `Anmeldung vom ${formatTag(tag).replace(/^\S+ /, "")} ${tag.slice(0, 4)} und ` : ""}Lagerbeschrieb ${lager.jahr}`;
-  return rechnungPdf({ lager: lagerAngaben(lager), nummer, datum: zuerichTag(), frist: r.frist, an: r.an, zeilen: r.zeilen, zusatz: r.zusatz, total: r.total, konto: planung?.konto ?? null, grundlage, ausland: imAusland(anmeldung?.kontakt.telefon ?? "") });
+  return rechnungPdf({ lager: lagerAngaben(lager), nummer, datum: zuerichTag(), frist: r.frist, an: r.an, zeilen: r.zeilen, zusatz: r.zusatz, total: r.total, konto: planung?.konto ?? null, grundlage, telefon: anmeldung?.kontakt.telefon });
 }
 
 /**

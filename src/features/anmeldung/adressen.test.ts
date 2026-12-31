@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { vorschlaege } from "./adressen.ts";
+import { hausnummern, vorschlaege } from "./adressen.ts";
 
 const antwort = (...labels: unknown[]) => ({ results: labels.map((label) => ({ attrs: { label } })) });
 const kurz = (gesucht: string, ...labels: unknown[]) => vorschlaege(antwort(...labels), gesucht).map((v) => `${v.strasse}|${v.plz}|${v.ort}`);
@@ -30,4 +30,19 @@ test("Die getippte Hausnummer zählt mehr als der Kanton", () => {
   const daten = { results: [["2", "zh"], ["12", "be"], ["12a", "zh"], ["12", "zh"]].map(([nr, k]) => ({ attrs: { label: `Dorfstrasse ${nr} <b>8000 ${k}${nr}</b>`, detail: `x ch ${k}` } })) };
   assert.deepEqual(vorschlaege(daten, "dorfstr 12", "ZH").map((v) => v.ort), ["zh12", "be12", "zh2", "zh12a"]);
   assert.deepEqual(vorschlaege(daten, "dorfstr 12a", "ZH")[0].ort, "zh12a");
+});
+
+test("Nach dem Leerzeichen alle Eingänge in Zahlenfolge, mit der ersten Ziffer auch die längeren Nummern", () => {
+  const eingang = (adr_number: unknown) => ({ attributes: { stn_label: "Mühlegasse", adr_number, zip_label: "8001 Zürich" } });
+  const results = [
+    ...antwort("Mühlegasse # <b>8001 Zürich</b>", "Mühlegasse 1 <b>8001 Zürich</b>").results,
+    ...Array.from({ length: 45 }, (_, i) => eingang(String(45 - i))), eingang("12a"), eingang("1a.1"), eingang(null), null,
+  ];
+  const liste = vorschlaege({ results }, "Mühlegasse ");
+  const nummern = (suche: string) => hausnummern(liste, suche).map((v) => v.strasse.split(" ")[1]);
+  assert.equal(nummern("Mühlegasse ").length, 46);
+  assert.deepEqual(nummern("muhlegasse 1"), ["1", "10", "11", "12", "12a", "13", "14", "15", "16", "17", "18", "19"]);
+  assert.deepEqual(nummern("Mühlegasse 12 A"), ["12a"]);
+  assert.deepEqual(nummern("Mühlegasse 92"), []);
+  assert.deepEqual(hausnummern(liste, "Mühlegasse 45"), [{ strasse: "Mühlegasse 45", plz: "8001", ort: "Zürich" }]);
 });

@@ -29,7 +29,7 @@ DEPLOY_BACKUP_DIR=./kopien
 DEPLOY_BACKUP_BEHALTEN=1
 PB_DATA_DIR=./pb_data
 REVALIDATE_SECRET=test
-git() { echo abc123; }
+git() { if [ "$1" = status ]; then echo "${ZUSTAND:-}"; else echo abc123; fi; }
 docker() { if [ "$2" = up ]; then echo neu > pb_data/data.db; fi; }
 python3() { cp "$2/data.db" "$3"; }
 curl() { cat > cache-erneuert; }
@@ -50,6 +50,10 @@ echo "✔ deploy: neue Sammlungen und Felder sind kein Fehler"
 rm -rf "$T/cache-erneuert" "$T"/kopien/pre-abc123-*
 if ERWARTET=anderer bash "$T/scripts/deploy.sh" > "$T/lauf.log" 2>&1; then echo "✘ deploy: ungeprüfter Stand ausgerollt"; exit 1; fi
 grep -q 'Nichts gebaut' "$T/lauf.log" && [ ! -e "$T/cache-erneuert" ] || { cat "$T/lauf.log"; exit 1; }
+for datei in ' M src/datei.ts' '?? pb/pb_hooks/lokal.js'; do
+  if ZUSTAND="$datei" ERWARTET=abc123 bash "$T/scripts/deploy.sh" > "$T/lauf.log" 2>&1; then exit 1; fi
+  grep -q 'Lokale Änderungen' "$T/lauf.log" && [ ! -e "$T/cache-erneuert" ] || { cat "$T/lauf.log"; exit 1; }
+done
 ERWARTET=abc123 bash "$T/scripts/deploy.sh" > "$T/lauf.log" 2>&1 || { cat "$T/lauf.log"; exit 1; }
 echo "✔ deploy: nur der Stand, den live.sh geprüft hat"
 

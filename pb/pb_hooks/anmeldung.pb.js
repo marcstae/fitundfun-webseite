@@ -62,10 +62,12 @@ routerAdd("PUT", "/api/anmeldung/{id}", (e) => {
 // die die Lagerleitung vor sich hatte: Zugesagt wird nur, was sie gesehen hat.
 routerAdd("POST", "/api/anmeldung/{id}/bestaetigen", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
-  const { stand, mail } = e.requestInfo().body;
+  const { stand, zeitraum, mail } = e.requestInfo().body;
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("anmeldungen", e.request.pathValue("id"));
     if (record.getString("updated") !== stand) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    const lager = tx.findRecordById("lager", record.getString("lager"));
+    if (lager.getString("datum_von") + lager.getString("datum_bis") !== zeitraum) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     if (record.getString("status") !== "angemeldet" || record.getString("bestaetigt")) throw new ApiError(409, "Schon bestätigt oder storniert.");
     record.set("bestaetigt", new Date());
     tx.save(record);
@@ -87,7 +89,7 @@ routerAdd("POST", "/api/anmeldung/{id}/status", (e) => {
     if (status !== "storniert") return;
     const { zuruecknehmen } = require(`${__hooks}/post.js`);
     zuruecknehmen(tx, "anmeldungen", record.id);
-    for (const rechnung of tx.findRecordsByFilter("rechnungen", 'anmeldung = {:id} && status = "gesendet"', "", 0, 0, { id: record.id })) {
+    for (const rechnung of tx.findRecordsByFilter("rechnungen", 'anmeldung = {:id} && (status = "gesendet" || status = "bezahlt")', "", 0, 0, { id: record.id })) {
       zuruecknehmen(tx, "rechnungen", rechnung.id);
     }
   });

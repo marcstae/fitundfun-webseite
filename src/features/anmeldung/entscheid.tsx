@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { bestaetigen, statusSetzen } from "./actions";
 
 /** Was mit der Anmeldung geschieht. Nach dem Bestätigen folgt gleich die nächste, die noch wartet. */
-export function Entscheid({ id, stand, status, bestaetigt, email, weiter: ziel }: {
-  id: string; stand: string; status: "angemeldet" | "storniert"; bestaetigt: boolean; email: string; /** Seite nach dem Entscheid: die nächste, die wartet, sonst die Liste. */ weiter: string;
+export function Entscheid({ id, stand, zeitraum, status, bestaetigt, email, weiter: ziel }: {
+  id: string; stand: string; zeitraum: string; status: "angemeldet" | "storniert"; bestaetigt: boolean; email: string; /** Seite nach dem Entscheid: die nächste, die wartet, sonst die Liste. */ weiter: string;
 }) {
   const { laeuft, los } = useAktion();
   const router = useRouter();
@@ -25,7 +25,7 @@ export function Entscheid({ id, stand, status, bestaetigt, email, weiter: ziel }
   return wartet ? (
     <Entscheidleiste hinweis={<>Zusage geht an <span className="font-semibold text-ink">{email}</span></>}>
       {knoepfe}
-      <Button variant="success" className={LEISTE_HAUPTKNOPF} disabled={laeuft} onClick={() => los(() => bestaetigen(id, stand), undefined, weiter)}><Check /> Bestätigen</Button>
+      <Button variant="success" className={LEISTE_HAUPTKNOPF} disabled={laeuft || !zeitraum} onClick={() => los(() => bestaetigen(id, stand, zeitraum), undefined, weiter)}><Check /> Bestätigen</Button>
     </Entscheidleiste>
   ) : <div className="flex flex-wrap gap-2">{knoepfe}</div>;
 }

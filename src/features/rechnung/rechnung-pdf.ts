@@ -3,14 +3,14 @@ import { formatTag } from "../../lib/datum.ts";
 import { pdfDokument } from "../../lib/pdf/dokument.ts";
 import { KONTAKT_MAIL } from "../post/mail.ts";
 import { franken } from "../planung/tarife.ts";
-import { summe, type Adresse, type Betrag, type Zeile, type Zusatz } from "./rechnen.ts";
+import { summe, zahlbarDurch, type Adresse, type Betrag, type Zeile, type Zusatz } from "./rechnen.ts";
 
 /** Buchstaben, die sich nicht in Grundbuchstabe und Zeichen zerlegen lassen. */
 const ERSATZ: Record<string, string> = { đ: "d", Đ: "D", ł: "l", Ł: "L", ı: "i", œ: "oe", Œ: "OE", "’": "'", "‘": "'", "–": "-", "—": "-" };
 /** Die Schrift im Zahlteil kennt nur westeuropäische Zeichen: Petrović wird dort zu Petrovic. */
 export const latein = (s: string) => [...s].map((z) => ERSATZ[z] ?? (z.charCodeAt(0) < 256 ? z : z.normalize("NFD").replace(/[^\x20-\xff]/g, ""))).join("");
 
-export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, total, konto, grundlage, ausland = false }: {
+export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, total, konto, grundlage, telefon = "" }: {
   lager: { titel: string; zeitraum: string };
   nummer: string;
   datum: string;
@@ -24,8 +24,7 @@ export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, t
   grundlage: string;
   /** Rechnungssteller und Konto. Nur nötig, wenn etwas zu bezahlen ist. */
   konto: (Adresse & { iban: string }) | null;
-  /** Die Adresse ist wohl nicht in der Schweiz. */
-  ausland?: boolean;
+  telefon?: string;
 }) {
   const pdf = pdfDokument({ titel: "Rechnung", lager: lager.titel, zeitraum: lager.zeitraum });
   pdf.titelzeile(`Nr. ${nummer} vom ${formatTag(datum).replace(/^\S+ /, "")} ${datum.slice(0, 4)}`, [an.name, an.strasse, `${an.plz} ${an.ort}`]);
@@ -61,9 +60,7 @@ export function rechnungPdf({ lager, nummer, datum, frist, an, zeilen, zusatz, t
     };
     const qr = new SwissQRBill({
       amount: total / 100, currency: "CHF", creditor: { ...teil(konto), account: konto.iban },
-      // Nach dem Land fragt niemand. Ohne vierstellige PLZ und mit einer aus Liechtenstein (9485 bis 9498) ist es nicht die Schweiz, dann
-      // bleibt das Feld zum Ausfüllen leer.
-      debtor: !ausland && an.name && an.strasse && /^(?!94(8[5-9]|9[0-8]))\d{4}$/.test(an.plz) && an.ort ? teil(an) : undefined,
+      debtor: zahlbarDurch(an, telefon) ? teil(an) : undefined,
       message: latein(`Rechnung ${nummer}, ${lager.titel}`).slice(0, 140),
     }, { separate: true });
     if (pdf.y > pdf.doc.page.height - 298 - 12) pdf.seite();

@@ -4,12 +4,13 @@ import * as React from "react";
 import { MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import type { Vorschlag } from "./adressen";
+import { hausnummern, type Vorschlag } from "./adressen";
 import type { Kontakt } from "./personen";
 
 /** Strasse mit Vorschlägen aus dem amtlichen Verzeichnis. Wer nichts auswählt, tippt einfach weiter. */
 export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string; kontakt: Kontakt; setKontakt: (kontakt: Kontakt) => void } & Omit<React.ComponentProps<typeof Input>, "onChange" | "value">) {
-  const [liste, setListe] = React.useState<Vorschlag[]>([]);
+  const [treffer, setListe] = React.useState<Vorschlag[]>([]);
+  const liste = hausnummern(treffer, kontakt.strasse);
   const [aktiv, setAktiv] = React.useState(-1);
   const feld = React.useRef<HTMLInputElement>(null);
   const suche = React.useRef<{ uhr?: ReturnType<typeof setTimeout>; ab?: AbortController; nr: number; gezeigt: number }>({ nr: 0, gezeigt: 0 });
@@ -21,37 +22,44 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
   const neuester = React.useRef(kontakt);
   React.useEffect(() => { neuester.current = kontakt; }, [kontakt]);
 
-  const suchen = (strasse: string, mitOrt: boolean) => {
+  const suchen = (strasse: string, suchPlz?: string, ersetzt = false) => {
     // Laufende Abfragen und die bisherige Liste bleiben: Eine Antwort dauert länger als der nächste Buchstabe,
     // sonst sähe man beim Tippen nie Vorschläge.
     clearTimeout(suche.current.uhr);
-    if (strasse.trim().length < 3) return zu();
+    setAktiv(-1);
+    if (strasse.trim().length < 3 || strasse.length > 100) return zu();
     const plzVorher = kontakt.plz;
+    const q = strasse.trimStart().replace(/\s+/g, " ");
     suche.current.uhr = setTimeout(async () => {
       if (document.activeElement !== feld.current) return;
-      const { plz, ort } = neuester.current, ab = (suche.current.ab ??= new AbortController()), nr = ++suche.current.nr;
-      const q = mitOrt || plz !== plzVorher ? `${strasse.trim()} ${plz} ${ort}`.trim() : strasse.trim();
+      const { plz } = neuester.current, ab = (suche.current.ab ??= new AbortController()), nr = ++suche.current.nr;
       try {
-        const antwort = await fetch("/api/adresse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q }), signal: ab.signal });
+        const antwort = await fetch("/api/adresse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q, plz: plz !== plzVorher ? plz : suchPlz }), signal: ab.signal });
         const neu = antwort.ok ? ((await antwort.json()) as Vorschlag[]) : [];
         if (ab.signal.aborted || nr < suche.current.gezeigt || document.activeElement !== feld.current) return;
         suche.current.gezeigt = nr;
-        // Steht genau diese Adresse schon da, ist sie richtig, und es gibt nichts vorzuschlagen.
-        if (neu.some((v) => v.strasse === strasse.trim() && v.plz === plz)) return zeige([]);
+        // Nur nach dem automatischen Ausfüllen schliessen. Wer «1» tippt, möchte vielleicht «12».
+        if ((ersetzt || plz !== plzVorher) && !q.endsWith(" ") && neu.some((v) => v.strasse === q && v.plz === plz)) return zeige([]);
         zeige(neu);
-        // Auf dem Handy verdeckt die Tastatur die untere Hälfte: Feld nach oben, damit die Vorschläge sichtbar sind.
-        if (neu.length && matchMedia("(pointer: coarse)").matches) feld.current?.scrollIntoView({ block: "start", behavior: "smooth" });
       } catch { if (!ab.signal.aborted && nr === suche.current.nr) zeige([]); /* ohne Vorschläge weitertippen */ }
-    }, 200);
+    }, q.endsWith(" ") ? 0 : 120);
   };
   const waehlen = (v: Vorschlag) => {
     zu();
     setKontakt({ ...kontakt, ...v });
     feld.current?.focus();
+    if (v.strasse.endsWith(" ")) suchen(v.strasse, v.plz);
   };
 
   const offen = liste.length > 0;
-  React.useEffect(() => { if (aktiv >= 0) document.getElementById(`${id}-${aktiv}`)?.scrollIntoView({ block: "nearest" }); }, [aktiv, id]);
+  // Auch nach der Wahl einer Strasse ohne Nummer muss die neue Liste über der iPhone-Tastatur Platz haben.
+  React.useEffect(() => {
+    if (offen && matchMedia("(pointer: coarse)").matches) feld.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [offen]);
+  React.useEffect(() => {
+    if (aktiv >= 0) document.getElementById(`${id}-${aktiv}`)?.scrollIntoView({ block: "nearest" });
+    else if (offen) document.getElementById(`${id}-liste`)?.scrollTo(0, 0);
+  }, [aktiv, id, offen, kontakt.strasse]);
   return (
     // Offen über der Fussleiste mit «Weiter»: Über der Tastatur bleibt auf dem Handy sonst Platz für nur drei Vorschläge.
     <div className={cn("relative", offen && "z-30")}>
@@ -63,7 +71,9 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
           setKontakt({ ...kontakt, strasse });
           // Bei jeder Änderung, nicht nur bei Tastendrücken: Wortvorschläge der Tastatur, Diktat und automatisches
           // Ausfüllen melden sich in Safari anders.
-          suchen(strasse, gleicheStrasse);
+          const ersetzt = (e.nativeEvent as InputEvent).inputType === "insertReplacementText" || strasse.length > kontakt.strasse.length + 1;
+          const ergaenzt = kontakt.strasse.length > 0 && strasse.startsWith(kontakt.strasse);
+          suchen(strasse, gleicheStrasse ? kontakt.plz : undefined, ersetzt && !ergaenzt);
         }}
         onKeyDown={(e) => {
           if (!offen) return;
@@ -83,8 +93,8 @@ export function StrasseFeld({ id, kontakt, setKontakt, ...props }: { id: string;
           </li>
         ))}
       </ul>
-      {/* swisstopo verlangt die Quellenangabe (E-46). In der Ecke wie auf einer Landkarte: braucht keinen Platz. */}
-      <span hidden={!offen} className="pointer-events-none absolute right-1.5 bottom-1 rounded bg-white/85 px-1 text-[0.625rem] leading-tight text-muted">© swisstopo</span>
+      {/* Neben der Feldbeschriftung bleibt die Quelle auch über der Tastatur sichtbar (E-46). */}
+      <span hidden={!offen} className="pointer-events-none absolute right-0 bottom-full mb-1.5 text-xs text-muted">© swisstopo</span>
       <p role="status" className="sr-only">{offen ? `${liste.length} ${liste.length === 1 ? "Vorschlag" : "Vorschläge"}` : ""}</p>
     </div>
   );

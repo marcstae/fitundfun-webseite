@@ -1,6 +1,6 @@
 import "server-only";
 import { editorPB } from "@/features/auth/admin-auth";
-import { anmeldungenListe, type Postzeile } from "@/features/anmeldung/queries";
+import { anmeldungenListe, POST_FELDER, type Postzeile } from "@/features/anmeldung/queries";
 import type { Lagerplanung } from "@/features/planung/tarife";
 import type { DokumentRecord, LagerRecord } from "@/lib/pb-types";
 import type { Adresse, Empfaenger } from "./empfaenger";
@@ -39,7 +39,7 @@ export async function rundmailLaden(id: string | null, lagerId?: string) {
       pb.collection("dokumente").getFullList<DokumentRecord>({ filter: pb.filter("lager = {:id}", { id: lager.id }), sort: "sort,name" }),
       adressenListe(),
       anmeldungenListe(lager.id),
-      id ? pb.collection("post").getFullList<Postzeile>({ filter: pb.filter("bezug = {:id}", { id }), sort: "an", fields: "id,an,betreff,status,fehler,gesendet,created,bezug" }) : [],
+      id ? pb.collection("post").getFullList<Postzeile>({ filter: pb.filter("bezug = {:id}", { id }), sort: "an", fields: POST_FELDER }) : [],
       pb.collection("post").getList(1, 1, { filter: pb.filter("gesendet > {:seit}", { seit: new Date(Date.now() - 86400000) }), fields: "id" }),
     ]);
     const angemeldete: Empfaenger[] = anmeldungen.filter((a) => a.status === "angemeldet").map((a) => ({ name: `${a.kontakt.vorname} ${a.kontakt.nachname}`, email: a.kontakt.email }));

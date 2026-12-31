@@ -44,7 +44,8 @@ export default async function AnmeldungPage({ params, searchParams }: { params: 
   // Nach dieser die nächste in der Reihe, am Schluss wieder von vorn mit den übersprungenen.
   const platz = offen.findIndex((x) => x.id === a.id), naechste = [...offen.slice(platz + 1), ...offen.slice(0, Math.max(0, platz))][0]?.id ?? null;
   const rechnung = (await rechnungenLaden(id))?.rechnungen.find((r) => r.anmeldung === a.id && r.status !== "storniert");
-  const entscheid = <Entscheid id={a.id} stand={a.updated} status={a.status} bestaetigt={!!a.bestaetigt} email={a.kontakt.email} weiter={naechste ? seite(naechste) : liste} />;
+  const passt = !a.personen.some((p) => ausserhalb(p, zeitraum));
+  const entscheid = <Entscheid id={a.id} stand={a.updated} zeitraum={passt ? lager.datum_von + lager.datum_bis : ""} status={a.status} bestaetigt={!!a.bestaetigt} email={a.kontakt.email} weiter={naechste ? seite(naechste) : liste} />;
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -67,7 +68,7 @@ export default async function AnmeldungPage({ params, searchParams }: { params: 
         <p className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold text-red-900"><TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
           <span>Vielleicht doppelt: {doppelt.map((x) => <Link key={x.id} href={seite(x.id)} className="mr-2 underline">{werKommt(x.kontakt, x.personen)}, {ZEIT.format(new Date(x.created))}</Link>)}</span></p>
       ) : null}
-      {a.status === "angemeldet" && a.personen.some((p) => ausserhalb(p, zeitraum)) ? (
+      {a.status === "angemeldet" && !passt ? (
         <p className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 font-semibold text-red-900"><TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
           <span>Der Lagerzeitraum wurde seit der Anmeldung geändert, die Tage passen nicht mehr. <Link href={`${seite(a.id)}?aendern=1`} className="underline">Tage prüfen</Link></span></p>
       ) : null}

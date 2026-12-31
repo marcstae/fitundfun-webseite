@@ -146,9 +146,9 @@ export async function alleSenden(lagerId: string, gesehen: [id: string, stand: s
 }
 
 /** `von`: der Stand auf dem Bildschirm. «Keine Rechnung» in einem alten Fenster darf nichts stornieren, was schon verschickt ist. */
-export async function statusSetzen(id: string, status: "gesendet" | "bezahlt" | "storniert", von: Rechnung["status"]): Promise<Antwort> {
+export async function statusSetzen(id: string, status: "gesendet" | "bezahlt" | "storniert", von: Rechnung["status"], stand?: string): Promise<Antwort> {
   await requireEditor();
-  const antwort = await ruf(`/${id}/status`, "POST", { status, von });
+  const antwort = await ruf(`/${id}/status`, "POST", { status, von, stand });
   neuLaden();
   return antwort.ok ? { ok: true, meldung: { gesendet: "Wieder offen", bezahlt: "Als bezahlt markiert", storniert: "Storniert" }[status] } : { ok: false, meldung: VERALTET };
 }

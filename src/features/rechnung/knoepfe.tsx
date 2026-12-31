@@ -42,7 +42,7 @@ export function EntwurfLeiste({ id, stand, gesehen, fuer, nummer, fehlt, gepruef
   const router = useRouter(), danach = () => router.push(weiter);
   return (
     <Entscheidleiste hinweis={fehlt ? <span className="font-semibold text-red-800">{fehlt}</span> : <>Geht an <span className="font-semibold text-ink">{email}</span></>}>
-      <Button variant="dangerOutline" className={LEISTE_KNOPF} disabled={laeuft} onClick={() => los(() => statusSetzen(id, "storniert", "entwurf"), `Braucht diese Familie keine Rechnung?\n\nDer Entwurf kommt zu «Storniert»${nummer ? `, die Nummer ${nummer} bleibt vergeben` : ""}. Dort lässt sich jederzeit eine neue erstellen.`, danach)}><Ban /> Keine Rechnung</Button>
+      <Button variant="dangerOutline" className={LEISTE_KNOPF} disabled={laeuft} onClick={() => los(() => statusSetzen(id, "storniert", "entwurf", stand), `Braucht diese Familie keine Rechnung?\n\nDer Entwurf kommt zu «Storniert»${nummer ? `, die Nummer ${nummer} bleibt vergeben` : ""}. Dort lässt sich jederzeit eine neue erstellen.`, danach)}><Ban /> Keine Rechnung</Button>
       {fehlt ? null : <Button asChild variant="outline" className={LEISTE_KNOPF}><a href={`/api/pdf/rechnungen/${id}`} target="_blank"><FileText /> PDF ansehen</a></Button>}
       {geprueft ? <Button className={LEISTE_HAUPTKNOPF} disabled={laeuft} onClick={() => los(() => senden(id, stand), `Rechnung an ${email} senden?`)}><Send /> Senden</Button>
         : <Button variant="success" className={LEISTE_HAUPTKNOPF} disabled={laeuft || !!fehlt} onClick={() => los(() => pruefen(id, stand, gesehen, fuer), undefined, danach)}><Check /> Geprüft</Button>}

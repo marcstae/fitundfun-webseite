@@ -7,7 +7,7 @@ import { telefonAnzeige } from "@/lib/telefon";
 import { absaetze, betreffZeile, GRUSS, knopfTeil, mailInhalt, marken, notiz, personenKarten, zeilen, type Mail, type PersonKarte } from "@/features/post/mail";
 import { anmeldungPdf } from "./anmeldung-pdf";
 import { besonderes } from "./besonderes";
-import { alterAm, anrede, aufenthaltText, aufzaehlen, jahre, LEITER, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
+import { alterAm, anrede, aufenthaltText, aufzaehlen, ausserhalb, jahre, LEITER, NIVEAU, pruefen, skitage, SPORT, werKommt, zusage, type Angaben, type Fehler, type Kontakt, type Person } from "./personen";
 
 export const lagerAngaben = (lager: LagerRecord) => ({
   jahr: lager.jahr, titel: "fit&fun Familienlager", zeitraum: formatZeitraum(lager.datum_von, lager.datum_bis),
@@ -124,8 +124,9 @@ export async function anmeldungAendern({ id, lager: record, roh, stand, eingang,
 }
 
 /** Definitive Zusage: Andreas hat die Fassung `stand` geprüft, die Familie ist dabei. */
-export async function anmeldungBestaetigen(record: LagerRecord, stand: string, { id, kontakt, personen }: { id: string; kontakt: Kontakt; personen: Person[] }): Promise<boolean> {
+export async function anmeldungBestaetigen(record: LagerRecord, stand: string, zeitraum: string, { id, kontakt, personen }: { id: string; kontakt: Kontakt; personen: Person[] }): Promise<boolean> {
   const lager = lagerAngaben(record), n = personen.length;
+  if (!lager.von || !lager.bis || zeitraum !== record.datum_von + record.datum_bis || personen.some((p) => ausserhalb(p, lager))) return false;
   const mail: Mail = {
     an: kontakt.email, betreff: betreffZeile(`Bestätigt: Lager ${lager.jahr}`),
     ...mailInhalt({
@@ -135,7 +136,7 @@ export async function anmeldungBestaetigen(record: LagerRecord, stand: string, {
       gruss: GRUSS,
     }),
   };
-  const antwort = await pbWebsite(`/api/anmeldung/${id}/bestaetigen`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand, mail }) });
+  const antwort = await pbWebsite(`/api/anmeldung/${id}/bestaetigen`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand, zeitraum, mail }) });
   if (!antwort.ok && antwort.status !== 409) throw new Error(`Anmeldung nicht bestätigt (${antwort.status}): ${await antwort.text()}`);
   return antwort.ok;
 }

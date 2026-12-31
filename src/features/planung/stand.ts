@@ -8,9 +8,11 @@ import { ibanFehler, type Konto, type Lagerplanung, type Tarife } from "./tarife
  */
 type Lager = Pick<LagerRecord, "status" | "datum_von" | "datum_bis">;
 
-/** Offen vom ersten bis und mit letztem Tag, Schweizer Zeit. */
+const mitNacht = (lager: Lager) => !!lager.datum_von && !!lager.datum_bis && lager.datum_von.slice(0, 10) < lager.datum_bis.slice(0, 10);
+
+/** Offen vom ersten bis und mit letztem Tag, Schweizer Zeit. Das Familienformular verlangt mindestens eine Nacht. */
 export const anmeldungOffen = (lager: Lager, { ab, bis }: { ab: string; bis: string }, heute: string) =>
-  lager.status === "veroeffentlicht" && !!lager.datum_von && !!lager.datum_bis && !!ab && !!bis && ab <= heute && heute <= bis;
+  lager.status === "veroeffentlicht" && mitNacht(lager) && !!ab && !!bis && ab <= heute && heute <= bis;
 
 const mitJahr = (tag: string, heute: string) => formatTag(tag) + (tag.slice(0, 4) === heute.slice(0, 4) ? "" : ` ${tag.slice(0, 4)}`);
 
@@ -23,6 +25,7 @@ export const wartetAuf = (jahr: number, alle: Pick<LagerRecord, "jahr" | "status
 
 /** Ein Zeitraum, der so nicht gemeint sein kann, meist ein Tippfehler im Jahr. */
 function zeitraumFehler(lager: Lager, ab: string, bis: string, heute: string): string {
+  if (ab && lager.datum_von && !mitNacht(lager)) return "Für die Online-Anmeldung braucht das Lager mindestens eine Nacht";
   if (bis && lager.datum_von && bis > lager.datum_von.slice(0, 10)) return "Der Anmeldezeitraum geht über den Lagerbeginn hinaus";
   return ab && lager.status === "entwurf" && bis < heute ? "Der Anmeldezeitraum ist schon vorbei" : "";
 }

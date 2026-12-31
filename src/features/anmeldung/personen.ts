@@ -68,7 +68,7 @@ export const schlaeft = (p: Aufenthalt, tag: string) => istDa(p, tag) && istDa(p
 export const aufPiste = (p: Skipass, tag: string) => !!p.skipass_von && p.skipass_von <= tag && tag <= p.skipass_bis && !p.pause?.includes(tag);
 export const naechte = (p: Aufenthalt) => tage(p.anreise, p.abreise).filter((tag) => schlaeft(p, tag)).length;
 export const skitage = (p: Skipass) => tage(p.skipass_von, p.skipass_bis).filter((tag) => aufPiste(p, tag)).length;
-export const ganzeWoche = (p: Aufenthalt, lager: { von: string; bis: string }) => p.anreise === lager.von && p.abreise === lager.bis && naechte(p) === tage(lager.von, lager.bis).length - 1;
+export const ganzeWoche = (p: Aufenthalt, lager: { von: string; bis: string }) => lager.von < lager.bis && p.anreise === lager.von && p.abreise === lager.bis && naechte(p) === tage(lager.von, lager.bis).length - 1;
 
 /** Der Lagerzeitraum wurde seit der Anmeldung geändert, und diese Person hätte Tage davor oder danach. */
 export const ausserhalb = (p: Pick<Person, "anreise" | "abreise">, lager: { von: string; bis: string }) => p.anreise < lager.von || p.abreise > lager.bis;
@@ -153,12 +153,13 @@ export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute
   const k = e.kontakt ?? {};
   const kontakt: Kontakt = {
     vorname: einzeilig(k.vorname), nachname: einzeilig(k.nachname), strasse: einzeilig(k.strasse), plz: einzeilig(k.plz, 10),
-    ort: einzeilig(k.ort), email: einzeilig(k.email, 120), telefon: einzeilig(k.telefon, 30),
+    ort: einzeilig(k.ort), email: typeof k.email === "string" ? k.email.trim() : "", telefon: einzeilig(k.telefon, 30),
   };
   const fehlt = { vorname: "Vorname fehlt", nachname: "Nachname fehlt", strasse: "Strasse fehlt", plz: "PLZ fehlt", ort: "Ort fehlt" };
   for (const [feld, meldung] of Object.entries(fehlt)) if (!kontakt[feld as keyof Kontakt]) fehler[`kontakt.${feld}`] = meldung;
   if (kontakt.plz && !/^[A-Za-z0-9 -]{4,10}$/.test(kontakt.plz)) fehler["kontakt.plz"] = "PLZ prüfen";
-  if (!EMAIL.test(kontakt.email)) fehler["kontakt.email"] = kontakt.email ? "E-Mail-Adresse prüfen" : "E-Mail-Adresse fehlt";
+  if (kontakt.email.length > 120) fehler["kontakt.email"] = "E-Mail-Adresse mit höchstens 120 Zeichen eingeben";
+  else if (!EMAIL.test(kontakt.email)) fehler["kontakt.email"] = kontakt.email ? "E-Mail-Adresse prüfen" : "E-Mail-Adresse fehlt";
   if (kontakt.telefon.replace(/\D/g, "").length < 9 || !/^\+?[\d\s()/.-]+$/.test(kontakt.telefon)) fehler["kontakt.telefon"] = kontakt.telefon ? "Nummer prüfen" : "Handynummer fehlt";
 
   const liste = Array.isArray(e.personen) ? e.personen : [];
@@ -197,7 +198,7 @@ export function pruefen(roh: unknown, lager: { von: string; bis: string }, heute
       }
       if (Object.keys(preis).length) person.preis = preis;
     }
-    if (!!person.skipass_von !== !!person.skipass_bis) melden("skipass_von", "Skipass-Tage wählen");
+    if ((p.skipass_von || p.skipass_bis) && (!person.skipass_von || !person.skipass_bis)) melden("skipass_von", "Skipass-Tage wählen");
     else if (person.skipass_von && person.skipass_bis < person.skipass_von) melden("skipass_von", "Letzter Tag liegt vor dem ersten");
     else if (tage(person.skipass_von, person.skipass_bis).some((t) => aufPiste(person, t) && !istDa(person, t))) melden("skipass_von", "Skipass liegt ausserhalb des Aufenthalts");
     return person;

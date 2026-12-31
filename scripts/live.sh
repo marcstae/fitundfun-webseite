@@ -38,7 +38,7 @@ vorbereiten() {
   neu=$(git diff --name-only --diff-filter=A origin/main HEAD -- pb/pb_migrations | wc -l | tr -d ' ')
   if [ "$neu" != 0 ]; then
     ja "$neu neue Migrationen auf dem neuesten echten Backup proben? Das ersetzt alle Testdaten." "${PROBE:-}"
-    ssh "$SERVER" "cd '$TEST' && bash scripts/testseite.sh daten" || halt "Die Probe ist gescheitert. Auf der echten Seite ist nichts passiert."
+    ssh "$SERVER" "$teststand && bash scripts/testseite.sh daten" || halt "Die Probe ist gescheitert. Stand der Testseite prüfen. Auf der echten Seite ist nichts passiert."
     echo "✔ Migrationen laufen auf den echten Daten"
   fi
 
@@ -64,6 +64,7 @@ ausrollen() {
   local schreibt
   schreibt=$(ssh "$SERVER" "cd '$ECHT' && set -a && . ./.env && set +a && python3 -" < scripts/schreibzugriffe.py) || halt "Schreibzugriffe nicht lesbar."
   [ -z "$schreibt" ] || { echo "$schreibt"; ja "In den letzten 15 Minuten wurde gespeichert. Trotzdem ausrollen?" "${TROTZDEM:-}"; }
+  ssh "$SERVER" "cd '$ECHT' && $sauber" || halt "Live-Ordner geändert oder nicht lesbar. Nichts gebaut. Bitte auf dem Server git status prüfen."
   # Losgelöst: Ein Abbruch der Verbindung trifft den Deploy nicht. Zuerst holen, damit schon das neue deploy.sh läuft.
   ssh "$SERVER" "cd '$ECHT' && log=\$(mktemp /tmp/fitundfun-deploy.XXXXXX) && { setsid nohup bash -c 'git pull -q --ff-only && [ \$(git rev-parse HEAD^{tree}) = $stand ] && ERWARTET=$stand bash scripts/deploy.sh; echo EXIT=\$?' > \"\$log\" 2>&1 < /dev/null & } && until grep -q '^EXIT=' \"\$log\"; do sleep 3; done; tail -n 12 \"\$log\"; grep -q '^EXIT=0' \"\$log\"" ||
     halt "Der Deploy meldet einen Fehler. Zuerst die Ausgabe oben und docs/betrieb.md «Deploy» lesen. Die Kopie erst einspielen, wenn klar ist, was seither dazukam: Neue Anmeldungen gingen dabei verloren."
@@ -75,10 +76,14 @@ ausrollen() {
 cd "$(git rev-parse --show-toplevel)"
 zweig=$(git branch --show-current)
 [ -n "$zweig" ] && [ "$zweig" != main ] || halt "Im Zweig aufrufen, der auf der Testseite läuft."
-[ -z "$(git status --porcelain)" ] || halt "Zuerst alles committen, sonst geht etwas anderes live, als du getestet hast."
+zustand=$(git status --porcelain -unormal)
+[ -z "$zustand" ] || halt "Zuerst alles committen, sonst geht etwas anderes live, als du getestet hast."
 git fetch -q origin main
 stand=$(git rev-parse 'HEAD^{tree}')
-[ "$(ssh "$SERVER" "cd '$TEST' && git rev-parse -q --verify 'laeuft^{tree}'")" = "$stand" ] ||
+sauber='zustand=$(git status --porcelain -unormal) && [ -z "$zustand" ]'
+# Nach einem fehlgeschlagenen Build kann «laeuft» noch stimmen, während «daten» schon andere Migrationen liest.
+teststand="cd '$TEST' && $sauber && [ \"\$(git rev-parse -q --verify 'laeuft^{tree}')\" = '$stand' ] && [ \"\$(git rev-parse 'HEAD^{tree}')\" = '$stand' ]"
+ssh "$SERVER" "$teststand" ||
   halt "Auf der Testseite läuft ein anderer Stand. Zuerst «SERVER=$SERVER bash scripts/testseite.sh deploy» und dort anschauen."
 echo "✔ Genau dieser Stand läuft auf der Testseite"
 if [ "$(git rev-parse 'origin/main^{tree}')" = "$stand" ]; then ausrollen; else vorbereiten; fi

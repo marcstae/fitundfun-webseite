@@ -41,16 +41,19 @@ export function RechnungEditor({ rechnung: r, gesperrt, berechnet, depot, leiter
   const zeilen: Zeile[] = r.zeilen.map((z, i) => ({ ...z, ...Object.fromEntries(ARTEN.map(([art]) => [art, { ...z[art], rappen: rappenAus(f.betraege[i][art]) ?? null }])), gratis: f.gratis[i]?.trim() || undefined, ohne_depot: f.ohneDepot[i] || undefined }));
   const zusatz = f.zusatz.map((z) => ({ text: z.text, rappen: mitVorzeichen(z.betrag) ?? 0 }));
 
-  /** Gratis heisst alles auf 0, auch das Kartendepot dieser Person. Einzelne Beträge lassen sich danach wieder eintragen. */
-  const setGratis = (i: number, grund: string | null) => {
-    const vorher = f.gratis[i], gratis = f.gratis.map((g, n) => (n === i ? grund : g)), z = r.zeilen[i];
-    if ((vorher === null) === (grund === null)) return setze({ gratis });
+  /** «Gratis» und einzelne Beträge ändern dasselbe Depot. Es zählt der aktuelle Formularwert. */
+  const setZeile = (i: number, betrag: Record<Art, string>, grund = f.gratis[i]) => {
+    const z = zeilen[i];
     const normal = berechnet[i]?.name === z.name ? berechnet[i] : berechnet.find((b) => b.name === z.name) ?? z;
-    // Nur wer den Skipass auf dieser Rechnung bezahlt, hat ein Depot (war die Person schon gratis, zählt der berechnete Preis), und zurück kommt nur, was wirklich wegfiel.
-    const zusatz = grund === null ? (f.ohneDepot[i] ? depotAendern(f.zusatz, 1, depot) : null) : mitDepot(z.gratis ? normal : z) ? depotAendern(f.zusatz, -1, depot) : null;
+    if (grund === null && f.gratis[i] !== null) betrag = betraegeAus(normal);
+    if (grund !== null && f.gratis[i] === null) betrag = { lager: "0", skipass: "0", kurtaxe: "0" };
+    const vorher = mitDepot(z), nachher = mitDepot({ ...z, skipass: { ...z.skipass, rappen: rappenAus(betrag.skipass) ?? null } });
+    // Ein umbenanntes oder gelöschtes Depot nicht von selbst wieder anlegen.
+    const anpassen = vorher !== nachher && (vorher || f.ohneDepot[i] || !mitDepot(normal));
+    const neu = anpassen ? depotAendern(f.zusatz, zeilen.filter(mitDepot).length, nachher ? 1 : -1, depot) : null;
     setze({
-      gratis, ohneDepot: f.ohneDepot.map((o, n) => (n === i ? grund !== null && !!zusatz : o)), betraege: f.betraege.map((b, n) => (n !== i ? b : grund === null ? betraegeAus(normal) : { lager: "0", skipass: "0", kurtaxe: "0" })),
-      zusatz: zusatz ?? f.zusatz,
+      gratis: f.gratis.with(i, grund), betraege: f.betraege.with(i, betrag),
+      ohneDepot: neu ? f.ohneDepot.with(i, !nachher) : f.ohneDepot, zusatz: neu ?? f.zusatz,
     });
   };
 
@@ -85,18 +88,18 @@ export function RechnungEditor({ rechnung: r, gesperrt, berechnet, depot, leiter
             <li key={i} className="grid items-end gap-x-3 gap-y-3 py-4 first:pt-0 md:grid-cols-[minmax(0,1fr)_repeat(3,7rem)_6rem]">
               <p className="self-center"><span className="block wrap-anywhere font-bold text-ink">{z.name}</span><span className="block text-sm text-muted">{z.kategorie}</span>
                 {leiter.includes(z.name) ? <span className="block text-sm font-semibold text-ink">{LEITER}</span> : null}
-                {f.gratis[i] === null ? <button type="button" aria-label={`${z.name} kommt gratis`} onClick={() => setGratis(i, "")} className="-ml-1 mt-0.5 inline-flex min-h-10 items-center gap-1.5 px-1 text-sm font-bold text-accent hover:underline"><Gift className="size-4" aria-hidden /> Gratis</button> : null}</p>
+                {f.gratis[i] === null ? <button type="button" aria-label={`${z.name} kommt gratis`} onClick={() => setZeile(i, f.betraege[i], "")} className="-ml-1 mt-0.5 inline-flex min-h-10 items-center gap-1.5 px-1 text-sm font-bold text-accent hover:underline"><Gift className="size-4" aria-hidden /> Gratis</button> : null}</p>
               <div className="grid grid-cols-3 gap-3 md:contents">
                 {ARTEN.map(([art, label]) => (
                   <label key={art} className="block">
                     <span className="block text-xs font-semibold text-muted">{label}<span className="block font-normal">{z[art].text || "–"}</span></span>
                     <Input aria-label={`${label}, ${z.name}`} inputMode="decimal" autoComplete="off" value={f.betraege[i][art]} aria-invalid={zeilen[i][art].rappen === null || undefined} placeholder="fehlt"
-                      onChange={(e) => setze({ betraege: f.betraege.map((b, n) => (n === i ? { ...b, [art]: e.target.value } : b)) })} className="mt-1 h-11 px-3 text-right tabular-nums aria-invalid:border-red-700" />
+                      onChange={(e) => setZeile(i, { ...f.betraege[i], [art]: e.target.value })} className="mt-1 h-11 px-3 text-right tabular-nums aria-invalid:border-red-700" />
                   </label>
                 ))}
               </div>
               <p className="pb-2.5 text-right font-bold tabular-nums text-ink">{franken(summe([zeilen[i]], []))}</p>
-              {f.gratis[i] === null ? null : <GratisWeil name={z.name} grund={f.gratis[i]} setGrund={(grund) => setGratis(i, grund)} />}
+              {f.gratis[i] === null ? null : <GratisWeil name={z.name} grund={f.gratis[i]} setGrund={(grund) => setZeile(i, f.betraege[i], grund)} />}
             </li>
           ))}
         </ul>

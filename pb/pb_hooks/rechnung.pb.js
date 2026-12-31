@@ -102,12 +102,12 @@ routerAdd("POST", "/api/rechnung/{id}/senden", (e) => {
 
 routerAdd("POST", "/api/rechnung/{id}/status", (e) => {
   require(`${__hooks}/zugang.js`).nurWebsite(e);
-  const { status, von } = e.requestInfo().body;
+  const { status, von, stand } = e.requestInfo().body;
   $app.runInTransaction((tx) => {
     const record = tx.findRecordById("rechnungen", e.request.pathValue("id"));
     // Ein stornierter Entwurf heisst: Diese Familie braucht keine Rechnung. Gelöscht käme er von selbst wieder.
     const erlaubt = { entwurf: ["storniert"], gesendet: ["bezahlt", "storniert"], bezahlt: ["gesendet"] };
-    if (record.getString("status") !== von || !(erlaubt[von] || []).includes(status)) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
+    if (record.getString("status") !== von || (von === "entwurf" && record.getString("updated") !== stand) || !(erlaubt[von] || []).includes(status)) throw new ApiError(409, require(`${__hooks}/cockpit.js`).GEAENDERT);
     record.set("status", status);
     record.set("bezahlt", status === "bezahlt" ? new Date() : "");
     tx.save(record);

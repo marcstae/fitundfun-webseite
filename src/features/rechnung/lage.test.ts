@@ -91,6 +91,9 @@ test("Eine Freigabe gilt nur für dieses Konto, diese Zusage und dieses Lagerdat
   assert.equal(geprueft(planung({ konto: { ...konto, iban: "CH5604835012345678009" } })), false, "anderes gültiges Konto");
   assert.equal(geprueft(planung(), a("x", { bestaetigt: "2027-12-20" })), false, "storniert und neu zugesagt");
   assert.equal(geprueft(planung(), { ...x, kontakt: { ...x.kontakt, email: "neu@example.ch" } }), false, "geht an eine andere Adresse");
+  const mitNummer = (telefon: string) => geprueft(planung(), { ...x, kontakt: { ...x.kontakt, telefon } });
+  assert.equal(mitNummer("+43 660 000 00 00"), false, "die Adresse fällt auf dem Zahlteil weg");
+  assert.equal(mitNummer("+41 79 000 00 00"), true, "gleicher Zahlteil");
   assert.equal(geprueft(planung(), x, { ...lager, datum_bis: "2028-02-13" }), false, "Lager verlängert");
   assert.equal(geprueft(planung({ mail_an: "neu@example.ch" })), true, "was nicht auf der Rechnung steht, ändert nichts");
   assert.equal(lage([x], [{ ...frei, geprueft_fuer: "" }]).eintraege[0].geprueft, false, "Freigaben von vor dieser Regel");

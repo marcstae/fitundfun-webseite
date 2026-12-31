@@ -21,7 +21,8 @@ export interface Anmeldung {
   updated: string;
 }
 
-export interface Postzeile { id: string; an: string; betreff: string; status: "wartend" | "sendet" | "gesendet" | "fehler" | "unklar"; fehler: string; gesendet: string; created: string; bezug: string }
+export const POST_FELDER = "id,an,betreff,status,fehler,gesendet,created,updated,bezug";
+export interface Postzeile { id: string; an: string; betreff: string; status: "wartend" | "sendet" | "gesendet" | "fehler" | "unklar"; fehler: string; gesendet: string; created: string; updated: string; bezug: string }
 
 const ID = /^[a-z0-9]{15}$/;
 
@@ -45,7 +46,7 @@ export async function offenePost(art: "anmeldungen" | "rechnungen" | "rundmails"
   const pb = await editorPB();
   const offen = new Map(eintraege.filter((e) => !["storniert", "bezahlt"].includes(e.status)).map((e) => [e.id, e]));
   const post = await pb.collection("post").getFullList<Postzeile>({
-    filter: pb.filter('bezug_art = {:art} && (status = "fehler" || status = "unklar")', { art }), fields: "id,an,betreff,status,fehler,gesendet,created,bezug",
+    filter: pb.filter('bezug_art = {:art} && (status = "fehler" || status = "unklar")', { art }), fields: POST_FELDER,
   });
   return post.filter((m) => {
     const e = offen.get(m.bezug);
@@ -60,7 +61,7 @@ export async function anmeldungLaden(id: string) {
     const anmeldung = await pb.collection("anmeldungen").getOne<Anmeldung>(id);
     const [lager, post] = await Promise.all([
       pb.collection("lager").getOne<LagerRecord>(anmeldung.lager),
-      pb.collection("post").getFullList<Postzeile>({ filter: pb.filter("bezug = {:id}", { id }), sort: "created", fields: "id,an,betreff,status,fehler,gesendet,created,bezug" }),
+      pb.collection("post").getFullList<Postzeile>({ filter: pb.filter("bezug = {:id}", { id }), sort: "created", fields: POST_FELDER }),
     ]);
     return { anmeldung, lager, post };
   } catch (e) {

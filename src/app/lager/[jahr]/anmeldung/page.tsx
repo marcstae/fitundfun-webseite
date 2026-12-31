@@ -37,7 +37,7 @@ export default async function AnmeldungPage({ params }: Props) {
         <p className={HINWEIS}>Die Anmeldung ist gerade nicht erreichbar. Bitte lade die Seite in ein paar Minuten neu.</p>
       ) : !offen ? (
         <p className={HINWEIS}>
-          {fenster.ab && zuerichTag() < fenster.ab ? `Die Anmeldung öffnet am ${formatTag(fenster.ab)}.` : "Die Anmeldung ist geschlossen. Melde dich bitte direkt bei der Lagerleitung."}
+          {zuerichTag() < fenster.ab && anmeldungOffen(lager, fenster, fenster.ab) ? `Die Anmeldung öffnet am ${formatTag(fenster.ab)}.` : "Die Anmeldung ist geschlossen. Melde dich bitte direkt bei der Lagerleitung."}
         </p>
       ) : zugang ? (
         <AnmeldeFormular lager={{ jahr: lager.jahr, von: lagerAngaben(lager).von, bis: lagerAngaben(lager).bis }} />

@@ -47,7 +47,7 @@ export function PostStatus({ post }: { post: Postzeile[] }) {
             <button type="button" disabled={laeuft} className={KNOPF}
               onClick={() => {
                 const an = window.prompt(m.status === "unklar" ? "Diese Mail kam vielleicht schon an. Trotzdem nochmals senden an:" : "Nochmals senden an:", m.an);
-                if (an) los(() => nochmalsSenden(m.id, an.trim()));
+                if (an) los(() => nochmalsSenden(m.id, m.updated, an.trim()));
               }}>
               Nochmals senden
             </button>

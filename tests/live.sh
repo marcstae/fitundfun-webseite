@@ -28,6 +28,7 @@ chmod +x "$T"/bin/*; export PATH="$T/bin:$PATH" SERVER=test
 git init -q --bare "$T/origin.git"; git -C "$T/origin.git" symbolic-ref HEAD refs/heads/main
 git clone -q "$T/origin.git" "$T/laptop" 2>/dev/null; cd "$T/laptop"; git checkout -q -b main
 mkdir -p scripts tests pb/pb_migrations; cp "$R/scripts/live.sh" "$R/scripts/schreibzugriffe.py" scripts/
+printf '.env\npb_data/\n' > .gitignore
 echo 'echo "deploy" >> "$T/deploy.log"' > scripts/deploy.sh; echo 'echo "geprüft" >> "$T/deploy.log"' > tests/produktion.sh
 echo '[ "$1" = daten ] && echo "probe" >> "$T/deploy.log"' > scripts/testseite.sh
 printf 'x: ${PFLICHT:?fehlt}\ny: ${WAHL:-}\n' > docker-compose.yml; echo alt > pb/pb_migrations/1.js
@@ -53,6 +54,12 @@ echo geändert > pb/pb_migrations/1.js; git commit -qam m; test_auf; soll "beste
 git reset -q --hard HEAD~1; sed -i.bak 's/$/ /;s/PFLICHT/ANDERE/' docker-compose.yml; rm docker-compose.yml.bak; git commit -qam c; test_auf; soll "Pflichtwert fehlt auf der echten Seite" 1 "fehlt ANDERE"
 git reset -q --hard HEAD~1; echo neu > pb/pb_migrations/2.js; sed -i.bak 's/deploy"/neues deploy"/' scripts/deploy.sh; rm scripts/deploy.sh.bak; git add -A; git commit -qm n; test_auf
 soll "Probe ersetzt Testdaten nur nach Rückfrage" 1 "Das ersetzt alle Testdaten"
+test="$T/server/docker-compose/fitundfun-test"
+echo anders > "$test/pb/pb_migrations/2.js"
+PROBE=ja soll "keine Probe mit lokalen Änderungen" 1 "läuft ein anderer Stand"
+git -C "$test" commit -qam "späterer Test-Build gescheitert"
+PROBE=ja soll "das Tag allein genügt für die Probe nicht" 1 "läuft ein anderer Stand"
+test_auf
 [ ! -e "$T/deploy.log" ] && [ ! -e "$T/pr" ] || { echo "✘ bis hier darf nichts passiert sein"; exit 1; }
 touch "$T/ci-rot"; PROBE=ja soll "rote CI hält an" 1 "CI ist nicht grün"
 touch "$T/kopf-alt"; PROBE=ja soll "die grüne CI des vorigen Stands zählt nicht" 1 "CI ist nicht grün"; rm "$T/ci-rot"
@@ -66,6 +73,10 @@ git fetch -q; git merge -q --no-edit origin/main; test_auf; PROBE=ja soll "nach 
 (cd "$T/server/docker-compose/fitundfun-webseite"; log /api/collections/seiten/records/x)
 soll "nicht, während jemand speichert" 1 "wurde gespeichert"
 (cd "$T/server/docker-compose/fitundfun-webseite"; log /api/files/token)
+echo lokal > "$T/server/docker-compose/fitundfun-webseite/lokal.js"
+soll "nicht mit ungeprüften Dateien auf dem Server" 1 "Live-Ordner geändert"
+[ -e "$T/server/docker-compose/fitundfun-webseite/lokal.js" ] && ! grep -q deploy "$T/deploy.log" || exit 1
+rm "$T/server/docker-compose/fitundfun-webseite/lokal.js"
 soll "nach dem Merge: ausrollen und prüfen" 0 "Live:"
 [ "$(tail -n 2 "$T/deploy.log" | tr '\n' ' ')" = "neues deploy geprüft " ] || { echo "✘ Reihenfolge oder altes deploy.sh"; cat "$T/deploy.log"; exit 1; }
 # Nächste Freigabe aus demselben Zweig: Der alte Pull Request ist gemergt, es braucht einen neuen.

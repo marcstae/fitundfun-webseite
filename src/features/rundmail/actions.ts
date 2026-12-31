@@ -36,32 +36,37 @@ export async function adressenEinfuegen(liste: Empfaenger[]): Promise<Antwort> {
 }
 
 /** `stand`: die Fassung auf dem Bildschirm. Hat jemand den Text seither geändert, lehnt PocketBase ab. */
-async function einlegen(id: string, stand: string, test: string | null, erwartet: string[]): Promise<Antwort> {
+async function einlegen(id: string, stand: string, zeitraum: string, test: string | null, erwartet: string[]): Promise<Antwort> {
   const daten = await rundmailLaden(id);
   if (!daten?.rundmail) return { ok: false, meldung: "Diese E-Mail gibt es nicht mehr." };
   const { rundmail: r, lager } = daten;
   if (r.status !== "entwurf") return { ok: false, meldung: "Diese E-Mail ist schon verschickt." };
   if (!lager.datum_von || !lager.datum_bis) return { ok: false, meldung: "Das Lager hat noch kein Datum." };
+  const angaben = lagerAngaben(lager);
+  if (zeitraum !== angaben.zeitraum) {
+    revalidatePath("/admin", "layout");
+    return { ok: false, meldung: "Der Lagerzeitraum hat sich geändert. Bitte die Vorschau nochmals prüfen." };
+  }
   const ohne = new Set(r.ohne ?? []);
   const an = test ? [test] : empfaengerListe(r.gruppe, daten.adressen, daten.angemeldete).map((e) => e.email).filter((e) => !ohne.has(e));
   // Seit dem Öffnen der Seite hat sich jemand angemeldet oder eine Adresse geändert: zuerst zeigen, dann senden.
   // Adressen vergleichen, nicht ihre Zahl: Kommt eine dazu und fällt eine weg, bleibt sie gleich.
   if (!test && (an.length !== erwartet.length || an.some((e) => !erwartet.includes(e)))) { revalidatePath("/admin", "layout"); return { ok: false, meldung: `Die Empfänger haben sich geändert, es sind jetzt ${an.length}. Bitte nochmals prüfen.` }; }
   if (!an.length) return { ok: false, meldung: "Es ist niemand ausgewählt." };
-  const mail = { betreff: (test ? "Test: " : "") + betreffZeile(r.betreff), ...rundmailInhalt(r, lagerAngaben(lager), daten.dokumente, siteUrl()) };
-  const antwort = await pbWebsite(`/api/rundmail/${id}/senden`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand, an, mail, test: !!test }) });
+  const mail = { betreff: (test ? "Test: " : "") + betreffZeile(r.betreff), ...rundmailInhalt(r, angaben, daten.dokumente, siteUrl()) };
+  const antwort = await pbWebsite(`/api/rundmail/${id}/senden`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stand, zeitraum: lager.datum_von + lager.datum_bis, an, mail, test: !!test }) });
   if (antwort.ok) after(postVersenden);
   revalidatePath("/admin", "layout");
   return antwort.ok ? { ok: true, meldung: test ? `Testmail an ${test} unterwegs` : an.length === 1 ? "1 E-Mail unterwegs" : `${an.length} E-Mails unterwegs` }
     : { ok: false, meldung: antwort.status === 409 ? "Diese E-Mail wurde inzwischen geändert oder verschickt. Bitte nochmals prüfen." : "Das hat nicht geklappt. Bitte die Adresse prüfen." };
 }
 
-export async function testSenden(id: string, stand: string, an: string): Promise<Antwort> {
+export async function testSenden(id: string, stand: string, zeitraum: string, an: string): Promise<Antwort> {
   await requireEditor();
-  return einlegen(id, stand, String(an).trim(), []);
+  return einlegen(id, stand, zeitraum, String(an).trim(), []);
 }
 
-export async function rundmailSenden(id: string, stand: string, erwartet: string[]): Promise<Antwort> {
+export async function rundmailSenden(id: string, stand: string, zeitraum: string, erwartet: string[]): Promise<Antwort> {
   await requireEditor();
-  return einlegen(id, stand, null, erwartet);
+  return einlegen(id, stand, zeitraum, null, erwartet);
 }

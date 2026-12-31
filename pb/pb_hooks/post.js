@@ -68,7 +68,7 @@ function einlegen(tx, mail, art, bezug) {
  */
 function nieBekommen(tx, id) {
   const rechnung = tx.findRecordById("rechnungen", id);
-  if (!rechnung.getString("gesendet") || tx.countRecords("post", $dbx.hashExp({ bezug: id }))) return;
+  if (rechnung.getString("status") === "bezahlt" || !rechnung.getString("gesendet") || tx.countRecords("post", $dbx.hashExp({ bezug: id }))) return;
   rechnung.set("status", "storniert");
   rechnung.set("gesendet", "");
   tx.save(rechnung);
@@ -88,7 +88,10 @@ function zuruecknehmen(tx, art, bezug) {
 function umadressieren(tx, art, bezug, alt, neu) {
   if (alt === neu) return;
   for (const mail of tx.findRecordsByFilter("post", 'bezug_art = {:art} && bezug = {:bezug} && (status = "wartend" || status = "fehler" || status = "sendet")', "", 0, 0, { art, bezug })) {
-    for (const feld of ["an", "antwort_an"]) if (mail.getString(feld) === alt) mail.set(feld, neu);
+    // Bei der Kopie für die Lagerleitung ist nur die Antwortadresse die der Familie.
+    const feld = mail.getString("antwort_an") ? "antwort_an" : "an";
+    if (mail.getString(feld) !== alt) continue;
+    mail.set(feld, neu);
     tx.save(mail);
   }
 }

@@ -26,7 +26,7 @@ main() {
   cd "$(dirname "$0")/.."
   set -a; . ./.env; set +a
   : "${DEPLOY_BACKUP_DIR:?in .env setzen: Ordner für die Kopie von pb_data vor jedem Deploy}"
-  local daten="${PB_DATA_DIR:-./pb_data}" alt neu ziel
+  local daten="${PB_DATA_DIR:-./pb_data}" alt neu ziel zustand
 
   # Der Tag «deployed» zeigt auf den Code, der läuft. HEAD kann nach einem abgebrochenen Lauf schon weiter sein.
   alt=$(git rev-parse --short refs/tags/deployed 2>/dev/null) ||
@@ -35,6 +35,9 @@ main() {
   # Von live.sh: Nur dieser Stand ist geprüft. Kam inzwischen noch ein Merge dazu, nichts bauen.
   [ -z "${ERWARTET:-}" ] || [ "$(git rev-parse 'HEAD^{tree}')" = "$ERWARTET" ] ||
     { echo "main ist seit der Prüfung weiter. Nichts gebaut, nichts geändert." >&2; exit 1; }
+  # Docker liest die Dateien im Arbeitsverzeichnis, auch solche ausserhalb des letzten Commits.
+  zustand=$(git status --porcelain -unormal)
+  [ -z "$zustand" ] || { echo "Lokale Änderungen auf dem Server. Nichts gebaut. Bitte git status prüfen." >&2; exit 1; }
   neu=$(git rev-parse --short HEAD)
   echo "Deploy $alt -> $neu"
 

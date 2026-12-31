@@ -11,8 +11,8 @@ import { lagerPfad } from "@/lib/pfade";
 import { cn } from "@/lib/utils";
 import { erfassen, korrigieren } from "./actions";
 import { KontaktFelder, neuePerson, PersonFelder, type Eingabe } from "./person-felder";
-import { formatZeitraum } from "@/lib/datum";
-import { alterAm, ausRaster, ausserhalb, datumAusText, jahre, rasterAus, type Fehler, type Kontakt } from "./personen";
+import { formatTagKurz, formatZeitraum } from "@/lib/datum";
+import { alterAm, ausRaster, ausserhalb, datumAusText, istDa, jahre, rasterAus, tage, type Fehler, type Kontakt } from "./personen";
 import type { Anmeldung } from "./queries";
 
 interface Formular { kontakt: Kontakt; personen: Eingabe[]; bemerkung: string; notiz: string }
@@ -37,6 +37,13 @@ export function AnmeldungEditor({ lager, anmeldung }: { lager: { id: string; von
   const vergessen = (praefix: string) => setFehler((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => !k.startsWith(praefix))));
 
   const save = async () => {
+    if (gekuerzt && anmeldung) {
+      const weg = anmeldung.personen.filter((p) => ausserhalb(p, lager)).map((p) => {
+        const fehlt = tage(p.anreise, p.abreise).filter((t) => istDa(p, t) && (t < lager.von || t > lager.bis));
+        return `${p.vorname} ${p.nachname} – ${fehlt.map(formatTagKurz).join(", ")}`;
+      });
+      if (!window.confirm(`Diese Tage fallen mit den zugehörigen Skipässen weg. Geprüfte Änderungen übernehmen?\n\n${weg.join("\n")}`)) return;
+    }
     setSaving(true);
     try {
       const angaben = { kontakt: f.kontakt, personen: f.personen, bemerkung: f.bemerkung };

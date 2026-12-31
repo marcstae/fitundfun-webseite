@@ -76,8 +76,8 @@ export function RundmailEditor({ rundmail, lager, dokumente, adressen, angemelde
     <div className="mt-6" inert={saving || laeuft}>
       {rundmail ? (
         <div className="mb-5 flex flex-wrap items-center gap-2">
-          <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, rundmail.updated, gewaehlt.map((e) => e.email))); }}><Send /> An {anzahl} senden</Button>
-          <Button variant="outline" className="bg-white" disabled={gesperrt} onClick={() => { const an = window.prompt("Testmail an:", ich); if (an) los(() => testSenden(rundmail.id, rundmail.updated, an)); }}>Testmail</Button>
+          <Button disabled={gesperrt || !gewaehlt.length} onClick={() => { if (window.confirm(`«${rundmail.betreff}» an ${anzahl} senden?`)) los(() => rundmailSenden(rundmail.id, rundmail.updated, lager.zeitraum, gewaehlt.map((e) => e.email))); }}><Send /> An {anzahl} senden</Button>
+          <Button variant="outline" className="bg-white" disabled={gesperrt} onClick={() => { const an = window.prompt("Testmail an:", ich); if (an) los(() => testSenden(rundmail.id, rundmail.updated, lager.zeitraum, an)); }}>Testmail</Button>
           <Button variant="dangerOutline" disabled={laeuft} onClick={() => { if (window.confirm("Diesen Entwurf löschen?")) los(async () => { await cockpit(`rundmails/${rundmail.id}`, "DELETE"); router.push(lagerPfad(lager.id, "emails")); return { ok: true, meldung: "Entwurf gelöscht" }; }); }}>Löschen</Button>
         </div>
       ) : null}

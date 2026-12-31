@@ -1,12 +1,17 @@
 import { alterAm, ganzeWoche, jahre, naechte, skitage, type Kontakt, type Person, type Preisart } from "../anmeldung/personen.ts";
+import { telefonLink } from "../../lib/telefon.ts";
 import { mehrzahl } from "../../lib/utils.ts";
 import { nachtpreis, rappenText, stufeFuer, stufenText, type Tarife } from "../planung/tarife.ts";
 
 /** Betrag in Rappen und wie er zustande kommt, etwa «6 Tage». null = Preis fehlt noch. */
 export interface Betrag { rappen: number | null; text: string }
-export interface Zeile { name: string; kategorie: string; lager: Betrag; skipass: Betrag; kurtaxe: Betrag; /** Grund, warum jemand nichts bezahlt, etwa «Ski-Leiter». */ gratis?: string; /** Mit «Gratis» fiel auch das Kartendepot dieser Person weg. */ ohne_depot?: boolean }
+export interface Zeile { name: string; kategorie: string; lager: Betrag; skipass: Betrag; kurtaxe: Betrag; /** Grund, warum jemand nichts bezahlt, etwa «Ski-Leiter». */ gratis?: string; /** Beim Wechsel auf 0 fiel das automatische Kartendepot dieser Person weg. */ ohne_depot?: boolean }
 export interface Zusatz { text: string; rappen: number }
 export interface Adresse { name: string; strasse: string; plz: string; ort: string }
+
+/** Auf dem Zahlteil bleibt die Adresse bei ausländischer Vorwahl oder PLZ (auch Liechtenstein) zum Ausfüllen leer. */
+export const zahlbarDurch = (an: Adresse, telefon: string) =>
+  !!(an.name && an.strasse && an.ort) && /^(?!94(8[5-9]|9[0-8]))\d{4}$/.test(an.plz) && !/^\+(?!41)/.test(telefonLink(telefon));
 
 export const summe = (zeilen: Zeile[], zusatz: Zusatz[]) =>
   zeilen.reduce((s, z) => s + (z.lager.rappen ?? 0) + (z.skipass.rappen ?? 0) + (z.kurtaxe.rappen ?? 0), 0) + zusatz.reduce((s, z) => s + z.rappen, 0);
@@ -21,15 +26,14 @@ export const kartendepot = (paesse: number, depot: number | null): Zusatz[] => (
  * Ein Depot weniger (`um` -1) oder mehr (1) in der Zeile, die von selbst entstand. null: Es gibt sie nicht, weil jemand sie
  * umbenannt, geändert oder gelöscht hat. Dann gibt es nichts wegzunehmen und später auch nichts zurückzuholen.
  */
-export function depotAendern(zusatz: { text: string; betrag: string }[], um: 1 | -1, depot: number | null) {
+export function depotAendern(zusatz: { text: string; betrag: string }[], bisher: number, um: 1 | -1, depot: number | null) {
   const zeile = (paesse: number) => kartendepot(paesse, depot).map((z) => ({ text: z.text, betrag: rappenText(z.rappen) }));
-  const paesse = (z: { text: string; betrag: string }) => {
-    const n = Number(z.text.match(/^Kartendepot, (\d+) × /)?.[1] ?? 0), [auto] = zeile(n);
-    return auto?.text === z.text && auto.betrag === z.betrag ? n : 0;
-  };
-  const stelle = zusatz.findIndex(paesse);
-  if (stelle < 0) return um < 0 ? null : [...zeile(1), ...zusatz];
-  return [...zusatz.slice(0, stelle), ...zeile(paesse(zusatz[stelle]) + um), ...zusatz.slice(stelle + 1)];
+  if (!depot) return null;
+  if (!bisher) return um > 0 ? [...zeile(1), ...zusatz] : null;
+  const [auto] = zeile(bisher);
+  const stelle = zusatz.findIndex((z) => auto.text === z.text && auto.betrag === z.betrag);
+  if (stelle < 0) return null;
+  return [...zusatz.slice(0, stelle), ...zeile(bisher + um), ...zusatz.slice(stelle + 1)];
 }
 
 /** Vorschlag aus Anmeldung und Tarifen. Es zählt das Alter am ersten Lagertag. Die Lagerleitung prüft und ändert. */
@@ -69,7 +73,7 @@ export function rechnungPruefen(roh: unknown): { an: Adresse; zeilen: Zeile[]; z
   const betrag = (b: unknown): Betrag => { const x = (b ?? {}) as Record<string, unknown>; return { rappen: rappen(x.rappen), text: text(x.text, 40) }; };
   return {
     an: { name: text(a.name, 80), strasse: text(a.strasse, 80), plz: text(a.plz, 10), ort: text(a.ort, 60) },
-    zeilen: r.zeilen.map((z) => { const x = (z ?? {}) as Record<string, unknown>, gratis = text(x.gratis, 40); return { name: text(x.name, 170), kategorie: text(x.kategorie, 60), lager: betrag(x.lager), skipass: betrag(x.skipass), kurtaxe: betrag(x.kurtaxe), ...(gratis ? { gratis } : {}), ...(gratis && x.ohne_depot === true ? { ohne_depot: true } : {}) }; }),
+    zeilen: r.zeilen.map((z) => { const x = (z ?? {}) as Record<string, unknown>, gratis = text(x.gratis, 40); return { name: text(x.name, 170), kategorie: text(x.kategorie, 60), lager: betrag(x.lager), skipass: betrag(x.skipass), kurtaxe: betrag(x.kurtaxe), ...(gratis ? { gratis } : {}), ...(x.ohne_depot === true ? { ohne_depot: true } : {}) }; }),
     zusatz: r.zusatz.map((z) => { const x = (z ?? {}) as Record<string, unknown>; return { text: text(x.text, 60), rappen: rappen(x.rappen) ?? 0 }; }).filter((z) => z.text || z.rappen),
     frist: typeof r.frist === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.frist) ? r.frist : "",
   };

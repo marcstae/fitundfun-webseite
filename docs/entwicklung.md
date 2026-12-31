@@ -101,7 +101,7 @@ Alle vier Wochen kommt jedes Produkt dran, auch die, die Dependabot prüft: Er m
 | Node.js, Alpine | [Dockerfile](../Dockerfile), [pb/Dockerfile](../pb/Dockerfile) | Dependabot | [Node.js](https://nodejs.org/en/blog/release), [Alpine](https://alpinelinux.org/releases/) |
 | Caddy (Testseite) | [compose.test.yml](../compose.test.yml) | Dependabot | [Caddy](https://github.com/caddyserver/caddy/releases) |
 | **PocketBase** | [pb/Dockerfile](../pb/Dockerfile) | **niemand** | [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase/releases) |
-| Adresssuche von swisstopo | [api/adresse](../src/app/api/adresse/route.ts) | **niemand**, ohne Version | [Dokumentation](https://docs.geo.admin.ch) |
+| Adresssuche von swisstopo | [api/adresse](../src/app/api/adresse/route.ts) | **niemand**, ohne Version | [Textsuche](https://docs.geo.admin.ch/access-data/search.html), [Verzeichnisse](https://docs.geo.admin.ch/access-data/find-features.html) |
 | Mailversand über SMTP2GO | [versand.ts](../src/features/post/versand.ts) | **niemand**, ohne Version | [Status](https://status.smtp2go.com), [Dokumentation](https://support.smtp2go.com) |
 | GitHub Actions | [ci.yml](../.github/workflows/ci.yml) | Dependabot | Releases der Action |
 | **Server:** Betriebssystem, Docker, Compose, cloudflared | auf dem Server | **niemand** | [Docker](https://docs.docker.com/engine/release-notes/), [Compose](https://github.com/docker/compose/releases), [cloudflared](https://github.com/cloudflare/cloudflared/releases) |

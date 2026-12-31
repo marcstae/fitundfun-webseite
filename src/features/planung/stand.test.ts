@@ -12,6 +12,9 @@ test("Offen nur veröffentlicht, mit Datum und vom ersten bis und mit letztem Ta
   assert.deepEqual(["2027-10-31", "2027-11-01", "2027-12-19", "2027-12-20"].map((t) => anmeldungOffen(lager(), fenster, t)), [false, true, true, false]);
   for (const zu of [lager({ status: "entwurf" }), lager({ status: "archiviert" }), lager({ datum_von: "", datum_bis: "" })]) assert.equal(anmeldungOffen(zu, fenster, "2027-11-15"), false);
   assert.equal(anmeldungOffen(lager(), { ab: "", bis: "" }, "2027-11-15"), false);
+  const tag = lager({ datum_bis: "2028-02-05 18:00:00.000Z" });
+  assert.equal(anmeldungOffen(tag, fenster, "2027-11-15"), false);
+  assert.match(anmeldestand({ lager: tag, planung: planung(), heute: "2027-11-15", lagerpasswort: true, wartetAuf: 0 }).text, /mindestens eine Nacht/);
 });
 
 test("Der Satz zur Anmeldung nennt genau, was fehlt, und widerspricht der Regel nie", () => {

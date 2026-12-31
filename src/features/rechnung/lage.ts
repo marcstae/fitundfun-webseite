@@ -3,7 +3,7 @@ import type { Anmeldung } from "../anmeldung/queries.ts";
 import { ausserhalb } from "../anmeldung/personen.ts";
 import { kontoFehlt } from "../planung/stand.ts";
 import type { Lagerplanung } from "../planung/tarife.ts";
-import { adresseAus, fehltPreis, vorschlag, type Adresse, type Betrag, type Zeile, type Zusatz } from "./rechnen.ts";
+import { adresseAus, fehltPreis, vorschlag, zahlbarDurch, type Adresse, type Betrag, type Zeile, type Zusatz } from "./rechnen.ts";
 
 /**
  * Einzige Stelle, die weiss, was eine Rechnung vorschlägt, ob sie noch stimmt und ob sie geprüft ist.
@@ -29,9 +29,9 @@ const kennung = ({ an, zeilen, zusatz }: Inhalt) => {
  * Was ausser dem Inhalt auf PDF und Zahlteil steht oder ihm zugrunde liegt: Konto, Lagerdatum, die Zusage und wohin die Mail
  * geht. Wechselt etwas davon, gilt eine Freigabe nicht mehr. Verschicktes betrifft das nicht. Ohne Zahlbetrag steht kein Konto darauf.
  */
-const grundlage = (total: number, a: Pick<Anmeldung, "bestaetigt" | "kontakt"> | null | undefined, { lager, planung }: Pick<Rahmen, "lager" | "planung">) => {
+const grundlage = ({ total, an }: Rechnung, a: Pick<Anmeldung, "bestaetigt" | "kontakt"> | null | undefined, { lager, planung }: Pick<Rahmen, "lager" | "planung">) => {
   const k = total > 0 ? planung?.konto : null;
-  return sha1([k?.name, k?.strasse, k?.plz, k?.ort, k?.iban, lager.datum_von.slice(0, 10), lager.datum_bis.slice(0, 10), a?.bestaetigt, a?.kontakt.email]);
+  return sha1([k?.name, k?.strasse, k?.plz, k?.ort, k?.iban, lager.datum_von.slice(0, 10), lager.datum_bis.slice(0, 10), a?.bestaetigt, a?.kontakt.email, ...(total > 0 ? [zahlbarDurch(an, a?.kontakt.telefon ?? "")] : [])]);
 };
 /** Kennung des Inhalts (40 Zeichen) und dahinter die Zahlungsfrist: Diese zählt nur bei Entwürfen. */
 export const standVon = (i: Inhalt) => kennung(i) + i.frist;
@@ -61,7 +61,7 @@ function hindernis(r: Rechnung, a: Anmeldung | null | undefined, neu: Inhalt | n
 export function rechnungsstand(r: Rechnung, a: Anmeldung | null | undefined, rahmen: Rahmen) {
   const entwurf = r.status === "entwurf", neu = a ? vorgeschlagen(a, rahmen) : null;
   const ist = kennung(r), soll = neu && kennung(neu), basis = r.stand_anmeldung.slice(0, 40), basisFrist = r.stand_anmeldung.slice(40);
-  const fehlt = entwurf ? hindernis(r, a, neu, rahmen) : "", fuer = grundlage(r.total, a, rahmen);
+  const fehlt = entwurf ? hindernis(r, a, neu, rahmen) : "", fuer = grundlage(r, a, rahmen);
   /** Anmeldung, Preise oder Frist haben sich geändert, seit die Rechnung entstand oder geprüft wurde. */
   const geaendert = !!neu && ((soll !== basis && soll !== ist) || (entwurf && neu.frist !== basisFrist && neu.frist !== r.frist));
   return {

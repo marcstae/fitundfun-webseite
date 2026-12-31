@@ -23,8 +23,8 @@ async function texte(allergien: string) {
 
 test("Allergien stehen vollständig und lesbar im PDF, auch auf mehreren Zeilen", async () => {
   assert.ok((await texte("Nüsse")).includes("Nüsse"), "kurz: in der Tabelle");
-  for (const lang of ["Nüsse\nMilch\nEi", "Haselnüsse, Erdnüsse und Sellerie"]) {
+  for (const lang of ["Nüsse\nMilch\nEi", "Haselnüsse, Erdnüsse und Sellerie", "MEERESFRÜCHTE/MOHN", "KOKOSNUSS/HÜHNEREI"]) {
     const alle = await texte(lang);
-    assert.ok(alle.includes(lang) && alle.includes("Allergie, siehe unten"), lang);
+    assert.ok(alle.includes(`Lina Muster – ${lang}`) && alle.includes("Allergie, siehe unten"), lang);
   }
 });

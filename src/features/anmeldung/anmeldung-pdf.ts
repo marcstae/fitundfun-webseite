@@ -35,8 +35,8 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
     if (art === "ohne") return;
     doc.moveTo(m - a, n - a).lineTo(m + a, n + a).moveTo(m + a, n - a).lineTo(m - a, n + a).lineWidth(1.9).strokeColor("white").stroke();
   };
-  // Passt in die Spalte. Längeres und Mehrzeiliges steht vollständig unter der Tabelle.
-  const kurz = (text: string) => text.length <= 18 && !text.includes("\n");
+  // Die Essensspalte hat gut 103 Punkte. In der grössten verwendeten Schrift messen.
+  const kurz = (text: string) => !text.includes("\n") && doc.font("halbfett").fontSize(11).widthOfString(text, { features: ["tnum"] }) <= 100;
   const haken = (x: number, y: number, hoehe: number) =>
     doc.moveTo(x + 2, y + hoehe / 2).lineTo(x + 5.5, y + hoehe / 2 + 3.5).lineTo(x + 12, y + hoehe / 2 - 4).lineWidth(1.8).strokeColor(FARBE.tinte).stroke();
 
@@ -78,7 +78,7 @@ export function anmeldungPdf({ lager, kontakt, personen, bemerkung, eingang }: {
     x += 42 + doc.font("normal").fontSize(10).widthOfString(text);
   }
   pdf.abstand(26);
-  for (const p of personen) if (p.allergien && !kurz(p.allergien)) pdf.stichwort(p.vorname, p.allergien);
+  for (const p of personen) if (p.allergien && !kurz(p.allergien)) pdf.stichwort("Allergie", `${p.vorname} ${p.nachname} – ${p.allergien}`);
   if (bemerkung) pdf.stichwort("Bemerkung", bemerkung);
   return pdf.fertig();
 }

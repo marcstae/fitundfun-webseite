@@ -95,6 +95,8 @@ SERVER=<ssh-name> bash scripts/live.sh
 2. **Merge** auf GitHub. Das ist die Freigabe.
 3. **Derselbe Aufruf nochmals.** Er rollt aus, wenn `main` genau dem getesteten Stand entspricht und gerade niemand speichert. Danach prüft er die öffentliche Seite.
 
+Vor der Migrationsprobe müssen der Tag `laeuft`, der ausgecheckte Stand im Testordner und der freigegebene Stand übereinstimmen. Auf der Testseite und vor dem Live-Build stoppen geänderte oder unversionierte Dateien den Ablauf. Mit `git status` prüfen und lokale Arbeit sichern. Ignorierte Dateien wie `.env` und die Datenbank bleiben im Ordner.
+
 Bei jedem Hindernis hält er an und sagt, was zu tun ist. Eine dringende Korrektur geht weiterhin über einen eigenen Zweig ab `main`.
 
 ### Deploy

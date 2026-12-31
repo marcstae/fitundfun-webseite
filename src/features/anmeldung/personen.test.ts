@@ -43,6 +43,7 @@ test("Aufenthalt und Skipass müssen zum Lager und zueinander passen", () => {
   assert.ok(pruefe({ anreise: LAGER.bis, abreise: LAGER.bis }).fehler["personen.0.anreise"]);
   assert.ok(pruefe({ anreise: "2028-02-08" }).fehler["personen.0.skipass_von"], "Skipass vor der Anreise");
   assert.ok(pruefe({ skipass_bis: "" }).fehler["personen.0.skipass_von"]);
+  assert.ok(pruefe({ skipass_von: "2028-01-26", skipass_bis: "2028-01-28" }).fehler["personen.0.skipass_von"], "Ein verschobenes Lager ist keine Abwahl");
   assert.ok(pruefe({ skipass_von: "2028-02-10", skipass_bis: "2028-02-08" }).fehler["personen.0.skipass_von"]);
   assert.deepEqual(pruefe({ skipass_von: "", skipass_bis: "" }).fehler, {});
   assert.deepEqual(tage("2028-02-12", "2028-02-05"), []);
@@ -146,6 +147,9 @@ const FALSCH = ["petra.@example.ch", ".petra@example.ch", "petra..muster@example
 const RICHTIG = ["petra@example.ch", "Petra.Muster+lager@sub.example.co.uk", "o'neill@example.ch", "müller@zürich.example", "a_b-c@ex-ample.ch", "1@2.ch", "petra@example.xn--p1ai"];
 
 test("E-Mail und Telefon: keine zweite Adresse einschleusen", () => {
+  const lang = "a".repeat(50) + "@" + "b".repeat(58) + ".example.com";
+  assert.ok(pruefe({}, { email: lang }).fehler["kontakt.email"], "121 Zeichen dürfen nicht aus .com eine andere Domain .co machen");
+  assert.deepEqual(pruefe({}, { email: ` ${lang.slice(1)} ` }).fehler, {});
   for (const email of ["", "petra", "a@b", "a@b.ch,c@d.ch", "a@b.ch\nBcc: c@d.ch", "<a@b.ch>", ...FALSCH]) assert.ok(pruefe({}, { email }).fehler["kontakt.email"], email);
   for (const email of RICHTIG) assert.equal(pruefe({}, { email }).fehler["kontakt.email"], undefined, email);
   for (const telefon of ["", "123", "Handy"]) assert.ok(pruefe({}, { telefon }).fehler["kontakt.telefon"], telefon);

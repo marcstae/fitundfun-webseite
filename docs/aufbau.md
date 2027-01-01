@@ -1,6 +1,6 @@
 # Aufbau
 
-Wie die Teile zusammenspielen, wo welche Daten liegen und wie sie geschützt sind. Das Bild dazu steht im [README](../README.md#durch-den-tunnel-ins-lagerhaus), die Begründungen stehen in den [Entscheidungen](entscheidungen.md).
+Wie die Teile zusammenspielen, wo welche Daten liegen und wie sie geschützt sind. Das Bild dazu steht im [README](../README.md#so-ist-sie-aufgebaut), die Begründungen stehen in den [Entscheidungen](entscheidungen.md).
 
 ## Verzeichnisse
 
